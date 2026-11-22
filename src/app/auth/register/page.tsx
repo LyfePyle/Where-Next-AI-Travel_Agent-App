@@ -268,7 +268,16 @@ export default function RegisterPage() {
 
         {/* Footer */}
         <div className="text-center text-sm text-gray-500">
-          <p>By creating an account, you agree to our Terms of Service and Privacy Policy</p>
+          <p>
+            By creating an account, you agree to our{' '}
+            <Link href="/terms" className="text-blue-600 underline hover:text-blue-500">
+              Terms of Service
+            </Link>{' '}
+            and{' '}
+            <Link href="/privacy" className="text-blue-600 underline hover:text-blue-500">
+              Privacy Policy
+            </Link>
+          </p>
         </div>
       </div>
     </div>

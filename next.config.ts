@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
       { source: '/pricing/:path*', destination: '/plan-trip', permanent: true },
       { source: '/tours', destination: '/walking-tour', permanent: true },
       { source: '/tours/:path*', destination: '/walking-tour', permanent: true },
+      { source: '/support/privacy-policy', destination: '/privacy', permanent: true },
+      { source: '/support/terms', destination: '/terms', permanent: true },
     ];
   },
 };

@@ -11,7 +11,7 @@ import BookTab from '@/components/trip-hub/BookTab';
 import {
   parseStoredSuggestions,
 } from '@/lib/trip-preview';
-import { normalizeTripStopsFromRow, serializeStopsForDb, tripKnownNights, validateStopsForSave } from '@/lib/trip-stops';
+import { daysUntilTrip, formatTripDate, normalizeTripStopsFromRow, serializeStopsForDb, tripKnownNights, validateStopsForSave } from '@/lib/trip-stops';
 import { useToast, ToastContainer } from '@/hooks/useToast';
 import TripHubStopsSection from '@/components/trip-hub/TripHubStopsSection';
 import TripChatPanel from '@/components/trip-hub/TripChatPanel';
@@ -70,7 +70,7 @@ interface TripHubProps {
 function fmt(d: string, opts?: Intl.DateTimeFormatOptions) {
   if (!d) return '—';
   try {
-    return new Date(d).toLocaleDateString('en-GB', opts ?? {
+    return formatTripDate(d, opts ?? {
       day: 'numeric', month: 'long', year: 'numeric',
     });
   } catch {
@@ -88,10 +88,6 @@ function nights(start: string, end: string) {
     0,
     Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86_400_000)
   );
-}
-
-function daysUntil(d: string) {
-  return Math.ceil((new Date(d).getTime() - Date.now()) / 86_400_000);
 }
 
 function bookingAmountCents(booking: Booking): number | null {
@@ -346,7 +342,7 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
   const totalTravelers = (trip.adults ?? 1) + (trip.kids ?? 0);
   const isConfirmed = booking?.status === 'confirmed';
   const paidCents = booking ? bookingAmountCents(booking) : null;
-  const countdownDays = trip.start_date ? daysUntil(trip.start_date) : null;
+  const countdownDays = trip.start_date ? daysUntilTrip(trip.start_date) : null;
   const countdownColor =
     countdownDays === null
       ? '#78716C'
@@ -794,7 +790,7 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
                       }}
                     >
                       {trip.start_date
-                        ? new Date(trip.start_date).toLocaleString('default', { month: 'long' })
+                        ? formatTripDate(trip.start_date, { month: 'long' })
                         : 'Your trip'}{' '}
                       forecast
                     </div>

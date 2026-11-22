@@ -228,6 +228,37 @@ export function groupStopsByCountry(stops: TripStop[]): CountryStopGroup[] {
   }));
 }
 
+const DATE_ONLY = /^(\d{4}-\d{2}-\d{2})$/;
+
+/**
+ * Date-only strings parse as UTC midnight, which is the previous evening
+ * west of UTC. Anchor them at local noon so the calendar day stays put.
+ */
+export function parseTripDate(value: string): Date {
+  const trimmed = value.trim();
+  const match = DATE_ONLY.exec(trimmed);
+  if (match) return new Date(`${match[1]}T12:00:00`);
+  return new Date(trimmed);
+}
+
+export function formatTripDate(
+  value: string,
+  opts: Intl.DateTimeFormatOptions,
+  locale = 'en-GB',
+): string {
+  const date = parseTripDate(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString(locale, opts);
+}
+
+/** Whole calendar days from local noon today until a stored trip date. */
+export function daysUntilTrip(value: string, now = new Date()): number {
+  const target = parseTripDate(value);
+  const today = new Date(now);
+  today.setHours(12, 0, 0, 0);
+  return Math.round((target.getTime() - today.getTime()) / 86_400_000);
+}
+
 export function isoAddDays(iso: string, days: number): string {
   const d = new Date(`${iso}T12:00:00`);
   d.setDate(d.getDate() + days);

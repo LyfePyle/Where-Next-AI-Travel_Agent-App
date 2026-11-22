@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { daysUntilTrip, formatTripDate } from '@/lib/trip-stops';
 
 interface Trip {
   id: string;
@@ -22,10 +23,6 @@ interface Trip {
   vibe?: string;
   stops?: unknown[];
   status?: string;
-}
-
-function daysUntil(d: string) {
-  return Math.ceil((new Date(d).getTime() - Date.now()) / 86_400_000);
 }
 
 function nightsBetween(start: string, end: string) {
@@ -193,7 +190,7 @@ export default function SavedPage() {
             const start = trip.start_date ?? '';
             const end = trip.end_date ?? '';
             const nightsNum = start && end ? nightsBetween(start, end) : null;
-            const daysLeft = start ? daysUntil(start) : null;
+            const daysLeft = start ? daysUntilTrip(start) : null;
             const multiStop = Array.isArray(trip.stops) && trip.stops.length > 1;
             const isDeleting = deleting === trip.id;
             const isConfirming = confirmDelete === trip.id;
@@ -320,12 +317,12 @@ export default function SavedPage() {
 
                 {start && (
                   <p style={{ fontSize: 12, color: '#6B7280', marginBottom: 4 }}>
-                    {new Date(start).toLocaleDateString('en-GB', {
+                    {formatTripDate(start, {
                       day: 'numeric',
                       month: 'short',
                     })}
                     {end &&
-                      ` – ${new Date(end).toLocaleDateString('en-GB', {
+                      ` – ${formatTripDate(end, {
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric',

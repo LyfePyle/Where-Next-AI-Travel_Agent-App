@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import Footer from '@/components/marketing/Footer';
 
-export const OPERATOR_NAME = 'Evan';
+export const OPERATOR_NAME = 'Evan Nielsen';
 export const CONTACT_EMAIL = 'privacy@wherenextai.com';
 export const EFFECTIVE_DATE = 'November 22, 2026';
 

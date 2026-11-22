@@ -16,13 +16,13 @@ describe('isAmadeusHotelsEnabled', () => {
     expect(isAmadeusHotelsEnabled()).toBe(false);
   });
 
-  it('is off for any value other than true', () => {
+  it('is off when the env flag is false', () => {
     process.env.NEXT_PUBLIC_ENABLE_AMADEUS_HOTELS = 'false';
     expect(isAmadeusHotelsEnabled()).toBe(false);
   });
 
-  it('is on only when set to true', () => {
+  it('stays off even when the env flag is true', () => {
     process.env.NEXT_PUBLIC_ENABLE_AMADEUS_HOTELS = 'true';
-    expect(isAmadeusHotelsEnabled()).toBe(true);
+    expect(isAmadeusHotelsEnabled()).toBe(false);
   });
 });

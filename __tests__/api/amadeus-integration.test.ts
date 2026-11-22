@@ -35,7 +35,6 @@ jest.mock('@/lib/amadeus', () => ({
 describe('Amadeus API Integration Tests', () => {
   let mockAmadeus: any
   let mockSearchFlights: jest.MockedFunction<any>
-  let mockSearchHotels: jest.MockedFunction<any>
   let mockCheckAmadeusConfig: jest.MockedFunction<any>
 
   beforeEach(() => {
@@ -45,7 +44,6 @@ describe('Amadeus API Integration Tests', () => {
     
     const amadeusLib = require('@/lib/amadeus')
     mockSearchFlights = amadeusLib.searchFlights
-    mockSearchHotels = amadeusLib.searchHotels
     mockCheckAmadeusConfig = amadeusLib.checkAmadeusConfig
   })
 
@@ -59,14 +57,6 @@ describe('Amadeus API Integration Tests', () => {
     travelClass: 'ECONOMY',
     currencyCode: 'USD',
     max: 10
-  }
-
-  const validHotelSearchParams = {
-    cityCode: 'LON',
-    checkInDate: '2024-12-01',
-    checkOutDate: '2024-12-05',
-    adults: 2,
-    rooms: 1
   }
 
   describe('Flight Search API', () => {
@@ -323,149 +313,6 @@ describe('Amadeus API Integration Tests', () => {
       const oneWayResponse = await POST(oneWayRequest)
 
       expect(oneWayResponse.status).toBe(200)
-    })
-  })
-
-  describe('Hotel Search API', () => {
-    const previousFlag = process.env.NEXT_PUBLIC_ENABLE_AMADEUS_HOTELS
-
-    beforeAll(() => {
-      process.env.NEXT_PUBLIC_ENABLE_AMADEUS_HOTELS = 'true'
-    })
-
-    afterAll(() => {
-      if (previousFlag === undefined) {
-        delete process.env.NEXT_PUBLIC_ENABLE_AMADEUS_HOTELS
-      } else {
-        process.env.NEXT_PUBLIC_ENABLE_AMADEUS_HOTELS = previousFlag
-      }
-    })
-
-    it('should search hotels successfully with Amadeus API', async () => {
-      const mockHotelData = [
-        {
-          hotel: {
-            hotelId: 'HLLON123',
-            name: 'Grand Hotel London',
-            rating: 5,
-            cityCode: 'LON'
-          },
-          offers: [{
-            id: 'offer_123',
-            price: {
-              total: '200.00',
-              currency: 'USD'
-            },
-            room: {
-              type: 'DELUXE',
-              description: 'Deluxe Room with City View'
-            }
-          }]
-        }
-      ]
-
-      mockCheckAmadeusConfig.mockReturnValue(true)
-      mockSearchHotels.mockResolvedValue(mockHotelData)
-
-      const { POST } = await import('@/app/api/amadeus-direct/hotels/route')
-      
-      const request = new NextRequest('http://localhost:3000/api/amadeus-direct/hotels', {
-        method: 'POST',
-        body: JSON.stringify(validHotelSearchParams),
-        headers: { 'Content-Type': 'application/json' }
-      })
-
-      const response = await POST(request)
-      const data = await response.json()
-
-      expect(response.status).toBe(200)
-      expect(data.hotels).toHaveLength(1)
-      expect(data.hotels[0].hotel.name).toBe('Grand Hotel London')
-    })
-
-    it('should fallback to mock hotels when Amadeus fails', async () => {
-      mockCheckAmadeusConfig.mockReturnValue(true)
-      mockSearchHotels.mockRejectedValue(new Error('Hotel search failed'))
-
-      const { POST } = await import('@/app/api/amadeus-direct/hotels/route')
-      
-      const request = new NextRequest('http://localhost:3000/api/amadeus-direct/hotels', {
-        method: 'POST',
-        body: JSON.stringify(validHotelSearchParams),
-        headers: { 'Content-Type': 'application/json' }
-      })
-
-      const response = await POST(request)
-      const data = await response.json()
-
-      expect(response.status).toBe(200)
-      expect(data.source).toBe('fallback')
-      expect(data.hotels).toBeDefined()
-    })
-
-    it('should validate hotel search parameters', async () => {
-      const invalidHotelParams = {
-        // Missing required cityCode
-        checkInDate: '2024-12-01',
-        checkOutDate: '2024-12-05'
-      }
-
-      const { POST } = await import('@/app/api/amadeus-direct/hotels/route')
-      
-      const request = new NextRequest('http://localhost:3000/api/amadeus-direct/hotels', {
-        method: 'POST',
-        body: JSON.stringify(invalidHotelParams),
-        headers: { 'Content-Type': 'application/json' }
-      })
-
-      const response = await POST(request)
-      const data = await response.json()
-
-      expect(response.status).toBe(400)
-      expect(data.error).toContain('Missing required parameters')
-    })
-
-    it('should handle different room configurations', async () => {
-      const roomConfigurations = [
-        { adults: 1, rooms: 1 },
-        { adults: 2, rooms: 1 },
-        { adults: 4, rooms: 2 },
-        { adults: 2, children: 2, rooms: 1 }
-      ]
-
-      mockCheckAmadeusConfig.mockReturnValue(true)
-
-      for (const config of roomConfigurations) {
-        const mockHotelData = [
-          {
-            hotel: { hotelId: 'TEST123', name: 'Test Hotel' },
-            offers: [{
-              price: { total: '150.00', currency: 'USD' },
-              room: { type: 'STANDARD' }
-            }]
-          }
-        ]
-
-        mockSearchHotels.mockResolvedValueOnce(mockHotelData)
-
-        const { POST } = await import('@/app/api/amadeus-direct/hotels/route')
-        
-        const request = new NextRequest('http://localhost:3000/api/amadeus-direct/hotels', {
-          method: 'POST',
-          body: JSON.stringify({
-            ...validHotelSearchParams,
-            ...config
-          }),
-          headers: { 'Content-Type': 'application/json' }
-        })
-
-        const response = await POST(request)
-
-        expect(response.status).toBe(200)
-        expect(mockSearchHotels).toHaveBeenCalledWith(
-          expect.objectContaining(config)
-        )
-      }
     })
   })
 

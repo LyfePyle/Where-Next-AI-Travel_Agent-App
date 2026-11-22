@@ -1,9 +1,9 @@
 /**
- * Kill switch for Amadeus hotel search (and the UI that calls it).
- * Default OFF — fabricated fallback rows ("Grand BKK Hotel") must not reach users.
- * Duffel Stays is intended to replace this later. Set
- * NEXT_PUBLIC_ENABLE_AMADEUS_HOTELS=true to re-enable the existing code.
+ * Amadeus hotel search stays off.
+ * The old routes invented hotels ("Grand {city} Hotel") when live inventory
+ * was missing. Duffel Stays is the intended replacement, and it is not live.
+ * NEXT_PUBLIC_ENABLE_AMADEUS_HOTELS cannot turn this back on.
  */
 export function isAmadeusHotelsEnabled(): boolean {
-  return process.env.NEXT_PUBLIC_ENABLE_AMADEUS_HOTELS === 'true';
+  return false;
 }

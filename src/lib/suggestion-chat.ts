@@ -10,6 +10,21 @@ export type TripBrief = {
 
 export const ANON_SUGGESTION_CHAT_LIMIT = 5;
 export const SIGNED_IN_SUGGESTION_CHAT_LIMIT = 40;
+export const SUGGESTION_CHAT_COUNT_COOKIE = 'wn_suggest_chat';
+
+export type SuggestionChatCount = { n: number; userId: string | null };
+
+export function readSuggestionChatCount(raw: string | undefined): SuggestionChatCount {
+  try {
+    const parsed = JSON.parse(raw ?? '') as SuggestionChatCount;
+    if (typeof parsed.n === 'number') {
+      return { n: parsed.n, userId: parsed.userId ?? null };
+    }
+  } catch {
+    /* fresh visitor */
+  }
+  return { n: 0, userId: null };
+}
 
 export const SUGGESTION_CHAT_CHIPS = [
   'Cities in Japan',

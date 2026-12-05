@@ -121,7 +121,7 @@ export default function MultiStopSelectionPreview({
             {preview.flightBand && (
               <div className="bg-white/90 p-2 rounded-lg border border-gray-100">
                 <div className="text-gray-600 text-xs mb-1">✈️ Airfare</div>
-                <div className="font-semibold text-sm">
+                <div className="font-semibold text-sm text-gray-900">
                   {formatMoney(preview.flightBand.min, preview.currency)}-
                   {formatMoney(preview.flightBand.max, preview.currency)}
                 </div>
@@ -130,7 +130,7 @@ export default function MultiStopSelectionPreview({
             {preview.hotelBand && (
               <div className="bg-white/90 p-2 rounded-lg border border-gray-100">
                 <div className="text-gray-600 text-xs mb-1">🏨 Hotel</div>
-                <div className="font-semibold text-sm">
+                <div className="font-semibold text-sm text-gray-900">
                   {formatMoney(preview.hotelBand.min, preview.currency)}-
                   {formatMoney(preview.hotelBand.max, preview.currency)}/night
                 </div>
@@ -143,8 +143,8 @@ export default function MultiStopSelectionPreview({
             )}
             <div className="bg-white/90 p-2 rounded-lg border border-gray-100 hidden sm:block">
               <div className="text-gray-600 text-xs mb-1">🚗 Transport</div>
-              <div className="font-semibold text-sm">Included</div>
-              <div className="text-[11px] text-gray-500 line-clamp-1">
+              <div className="font-semibold text-sm text-gray-900">Included</div>
+              <div className="text-[11px] text-gray-800 line-clamp-1">
                 Local transit + transfers (est.)
               </div>
             </div>

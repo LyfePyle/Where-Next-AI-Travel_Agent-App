@@ -15,6 +15,9 @@ import {
 } from '@/lib/suggestion-drilldown';
 import SuggestionCityCard from '@/components/suggestions/SuggestionCityCard';
 import MultiStopSelectionPreview from '@/components/suggestions/MultiStopSelectionPreview';
+import AddMorePlaces from '@/components/suggestions/AddMorePlaces';
+import { selectionIsFarApart } from '@/lib/nearby-places';
+import type { TripStop } from '@/types/trip';
 
 interface SuggestionsDrillDownProps {
   mode: DrillDownMode;
@@ -29,6 +32,14 @@ interface SuggestionsDrillDownProps {
   tripStart: string;
   tripEnd: string;
   travelerCount: number;
+  nearbyContext: {
+    adults: number;
+    kids: number;
+    vibes: string[];
+    budgetAmount: number;
+    tripDuration: number;
+  };
+  onAddStop: (stop: TripStop) => void;
 }
 
 function SaveSelectedBar({
@@ -84,6 +95,8 @@ export default function SuggestionsDrillDown({
   tripStart,
   tripEnd,
   travelerCount,
+  nearbyContext,
+  onAddStop,
 }: SuggestionsDrillDownProps) {
   const citiesByCountry = useMemo(
     () => citiesForGroups(countryGroups, primarySuggestion),
@@ -142,19 +155,43 @@ export default function SuggestionsDrillDown({
     });
   };
 
+  const selectedStops = useMemo(() => {
+    const picked: TripStop[] = [];
+    for (const group of countryGroups) {
+      for (const city of citiesByCountry.get(group.country) ?? []) {
+        if (selectedCityIds.has(city.id)) picked.push(city);
+      }
+    }
+    return picked;
+  }, [countryGroups, citiesByCountry, selectedCityIds]);
+
+  const farApart = selectionIsFarApart(selectedStops);
+
   const renderCityGrid = (country: string) => {
     const cities = citiesByCountry.get(country) ?? [];
+    const existingNames = cities.map(
+      (c) => c.city || c.destination.split(',')[0].trim()
+    );
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 pb-1">
-        {cities.map((city) => (
-          <SuggestionCityCard
-            key={city.id}
-            city={city}
-            selected={selectedCityIds.has(city.id)}
-            onToggle={() => onToggleCity(city.id)}
-          />
-        ))}
-      </div>
+      <>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 pb-1">
+          {cities.map((city) => (
+            <SuggestionCityCard
+              key={city.id}
+              city={city}
+              selected={selectedCityIds.has(city.id)}
+              onToggle={() => onToggleCity(city.id)}
+            />
+          ))}
+        </div>
+        <AddMorePlaces
+          region={country}
+          anchor={existingNames[0]}
+          existingNames={existingNames}
+          context={nearbyContext}
+          onAddStop={onAddStop}
+        />
+      </>
     );
   };
 
@@ -184,6 +221,18 @@ export default function SuggestionsDrillDown({
             />
           ))}
         </div>
+        <AddMorePlaces
+          region={country}
+          anchor={cities[0]?.city || cities[0]?.destination.split(',')[0].trim()}
+          existingNames={cities.map((c) => c.city || c.destination.split(',')[0].trim())}
+          context={nearbyContext}
+          onAddStop={onAddStop}
+        />
+        {farApart && (
+          <p className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            These are far apart. Save as separate trips?
+          </p>
+        )}
         <SelectionPreviewBlock preview={selectionPreview} travelerCount={travelerCount} />
         <SaveSelectedBar
           count={selectedCityIds.size}
@@ -265,6 +314,11 @@ export default function SuggestionsDrillDown({
         })}
       </div>
 
+      {farApart && (
+        <p className="mt-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          These are far apart. Save as separate trips?
+        </p>
+      )}
       <SelectionPreviewBlock preview={selectionPreview} travelerCount={travelerCount} />
       <SaveSelectedBar
         count={selectedCityIds.size}

@@ -26,7 +26,7 @@ async function enrichWeather(suggestion: any): Promise<any> {
   try {
     const cityName = suggestion.city || suggestion.destination;
     if (!cityName) return suggestion;
-    const weather = await getWeatherForCity(cityName);
+    const weather = await getWeatherForCity(cityName, suggestion.country);
     return {
       ...suggestion,
       weather: {

@@ -16,6 +16,7 @@ import {
   buildStopsFromSelection,
   suggestionPayloadForSelection,
 } from '@/lib/suggestion-drilldown';
+import { mergeExtraStopsIntoGroups } from '@/lib/nearby-places';
 import { redirectToLoginForTripSave } from '@/lib/pending-trip-save';
 import { planTripHrefFromSearchParams } from '@/lib/plan-trip-params';
 import SuggestionsChat from '@/components/suggestions/SuggestionsChat';
@@ -197,11 +198,20 @@ function SuggestionsContent() {
   const skipCacheOnFetch = useRef(false);
   const [activeLane, setActiveLane] = useState<string | null>(null);
   const [selectedCityIds, setSelectedCityIds] = useState<Set<string>>(() => new Set());
+  const [extraStops, setExtraStops] = useState<TripStop[]>([]);
   const [isSavingSelection, setIsSavingSelection] = useState(false);
 
   const drillDownView = useMemo(
     () => buildDrillDownView(stops, suggestions, compareSummary, destination),
     [stops, suggestions, compareSummary, destination]
+  );
+
+  const countryGroups = useMemo(
+    () =>
+      drillDownView
+        ? mergeExtraStopsIntoGroups(drillDownView.countryGroups, extraStops)
+        : [],
+    [drillDownView, extraStops]
   );
 
   const primarySuggestion = useMemo(() => {
@@ -246,7 +256,7 @@ function SuggestionsContent() {
     }
 
     const builtStops = buildStopsFromSelection(
-      drillDownView.countryGroups,
+      countryGroups,
       selectedCityIds,
       primarySuggestion,
       startDate,
@@ -331,6 +341,7 @@ function SuggestionsContent() {
     }
   }, [
     drillDownView,
+    countryGroups,
     selectedCityIds,
     startDate,
     endDate,
@@ -347,6 +358,7 @@ function SuggestionsContent() {
   useEffect(() => {
     setActiveLane(null);
     setSelectedCityIds(new Set());
+    setExtraStops([]);
   }, [prefsKey, refreshKey]);
 
   useEffect(() => {
@@ -607,7 +619,7 @@ function SuggestionsContent() {
         {drillDownView && suggestions.length > 0 && (
           <SuggestionsDrillDown
             mode={drillDownView.mode}
-            countryGroups={drillDownView.countryGroups}
+            countryGroups={countryGroups}
             primarySuggestion={primarySuggestion}
             compareSummary={compareSummary}
             activeLane={activeLane}
@@ -618,6 +630,23 @@ function SuggestionsContent() {
             tripStart={startDate}
             tripEnd={effectiveEndDate}
             travelerCount={travelerCount}
+            nearbyContext={{
+              adults,
+              kids,
+              vibes,
+              budgetAmount,
+              tripDuration,
+            }}
+            onAddStop={(stop) => {
+              setExtraStops((prev) =>
+                prev.some((s) => s.id === stop.id) ? prev : [...prev, stop]
+              );
+              setSelectedCityIds((prev) => {
+                const next = new Set(prev);
+                next.add(stop.id);
+                return next;
+              });
+            }}
           />
         )}
 
@@ -725,23 +754,23 @@ function SuggestionsContent() {
                 <div className="grid grid-cols-3 gap-2 mt-3 text-sm">
                   <div className="bg-gray-50 p-2 rounded-lg">
                     <div className="text-gray-600 text-xs mb-1">✈️ Airfare</div>
-                    <div className="font-semibold text-sm">
+                    <div className="font-semibold text-sm text-gray-900">
                       {formatMoney(suggestion.flightBand.min, suggestion.currency ?? 'USD')}-
                       {formatMoney(suggestion.flightBand.max, suggestion.currency ?? 'USD')}
                     </div>
                   </div>
                   <div className="bg-gray-50 p-2 rounded-lg">
                     <div className="text-gray-600 text-xs mb-1">🏨 Hotel</div>
-                    <div className="font-semibold text-sm">
+                    <div className="font-semibold text-sm text-gray-900">
                       {formatMoney(suggestion.hotelBand.min, suggestion.currency ?? 'USD')}-
                       {formatMoney(suggestion.hotelBand.max, suggestion.currency ?? 'USD')}/night
                     </div>
-                    <div className="text-[11px] text-gray-500 line-clamp-1">{suggestion.hotelBand.style} • {suggestion.hotelBand.area}</div>
+                    <div className="text-[11px] text-gray-800 line-clamp-1">{suggestion.hotelBand.style} • {suggestion.hotelBand.area}</div>
                   </div>
                   <div className="bg-gray-50 p-2 rounded-lg">
                     <div className="text-gray-600 text-xs mb-1">🚗 Transport</div>
-                    <div className="font-semibold text-sm">Included</div>
-                    <div className="text-[11px] text-gray-500 line-clamp-1">Local transit + transfers (est.)</div>
+                    <div className="font-semibold text-sm text-gray-900">Included</div>
+                    <div className="text-[11px] text-gray-800 line-clamp-1">Local transit + transfers (est.)</div>
                   </div>
                 </div>
               </div>

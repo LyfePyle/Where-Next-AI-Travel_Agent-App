@@ -2,6 +2,8 @@
 // Fetches real weather data from OpenWeatherMap API
 // Free tier: 1,000 calls/day — https://openweathermap.org/api
 
+import { geocodeOpenWeather } from '@/lib/geocode-place';
+
 const OPENWEATHER_BASE = 'https://api.openweathermap.org/data/2.5';
 
 export type WeatherData = {
@@ -38,8 +40,13 @@ function titleCase(str: string): string {
 const weatherCache = new Map<string, { data: WeatherData; expiresAt: number }>();
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
-export async function getWeatherForCity(city: string): Promise<WeatherData> {
-  const key = city.toLowerCase().trim();
+export async function getWeatherForCity(
+  city: string,
+  country?: string
+): Promise<WeatherData> {
+  const place = city.trim();
+  const region = country?.trim() ?? '';
+  const key = `${place.toLowerCase()}|${region.toLowerCase()}`;
 
   // Return cached result if fresh
   const cached = weatherCache.get(key);
@@ -50,16 +57,27 @@ export async function getWeatherForCity(city: string): Promise<WeatherData> {
   const apiKey = process.env.OPENWEATHER_API_KEY;
   if (!apiKey) {
     console.warn('⚠️  OPENWEATHER_API_KEY not set — using fallback weather');
-    return fallbackWeather(city);
+    return fallbackWeather(`${place} ${region}`.trim());
   }
 
   try {
-    const url = `${OPENWEATHER_BASE}/weather?q=${encodeURIComponent(city)}&appid=${apiKey}&units=metric`;
+    // "Victoria" alone is not Victoria, Canada. OpenWeather's name search
+    // often returns Victoria, Seychelles (~26°C) or Victoria, Australia.
+    // Resolve the city inside the suggestion's country, then read weather
+    // at those coordinates. Never fall back to the bare city name.
+    let url: string;
+    if (region) {
+      const geo = await geocodeOpenWeather(place, region);
+      if (!geo) return fallbackWeather(`${place} ${region}`);
+      url = `${OPENWEATHER_BASE}/weather?lat=${geo.lat}&lon=${geo.lon}&appid=${apiKey}&units=metric`;
+    } else {
+      url = `${OPENWEATHER_BASE}/weather?q=${encodeURIComponent(place)}&appid=${apiKey}&units=metric`;
+    }
     const res = await fetch(url, { next: { revalidate: 1800 } }); // Next.js cache 30 min
 
     if (!res.ok) {
-      console.warn(`⚠️  OpenWeather returned ${res.status} for "${city}"`);
-      return fallbackWeather(city);
+      console.warn(`⚠️  OpenWeather returned ${res.status} for "${place}${region ? `, ${region}` : ''}"`);
+      return fallbackWeather(`${place} ${region}`.trim());
     }
 
     const json = await res.json();
@@ -78,7 +96,7 @@ export async function getWeatherForCity(city: string): Promise<WeatherData> {
 
   } catch (err) {
     console.error(`❌ OpenWeather fetch error for "${city}":`, err);
-    return fallbackWeather(city);
+    return fallbackWeather(`${place} ${region}`.trim());
   }
 }
 

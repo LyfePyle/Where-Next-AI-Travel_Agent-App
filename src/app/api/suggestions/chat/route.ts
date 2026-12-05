@@ -6,26 +6,12 @@ import {
   formatTripBrief,
   nextSuggestionChatCount,
   normalizeTripBrief,
+  readSuggestionChatCount,
+  SUGGESTION_CHAT_COUNT_COOKIE,
   type TripBrief,
 } from '@/lib/suggestion-chat';
 
 export const dynamic = 'force-dynamic';
-
-const COUNT_COOKIE = 'wn_suggest_chat';
-
-type StoredCount = { n: number; userId: string | null };
-
-function readCount(raw: string | undefined): StoredCount {
-  try {
-    const parsed = JSON.parse(raw ?? '') as StoredCount;
-    if (typeof parsed.n === 'number') {
-      return { n: parsed.n, userId: parsed.userId ?? null };
-    }
-  } catch {
-    /* fresh visitor */
-  }
-  return { n: 0, userId: null };
-}
 
 export async function POST(req: NextRequest) {
   const cookieStore = await cookies();
@@ -44,7 +30,9 @@ export async function POST(req: NextRequest) {
     userId = data.user?.id ?? null;
   }
 
-  const previous = readCount(cookieStore.get(COUNT_COOKIE)?.value);
+  const previous = readSuggestionChatCount(
+    cookieStore.get(SUGGESTION_CHAT_COUNT_COOKIE)?.value
+  );
   const gate = nextSuggestionChatCount({
     previous: previous.n,
     previousUserId: previous.userId,
@@ -124,8 +112,8 @@ export async function POST(req: NextRequest) {
     kids: typeof parsed.kids === 'number' ? parsed.kids : null,
   });
   response.cookies.set(
-    COUNT_COOKIE,
-    JSON.stringify({ n: gate.count, userId } satisfies StoredCount),
+    SUGGESTION_CHAT_COUNT_COOKIE,
+    JSON.stringify({ n: gate.count, userId }),
     { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 }
   );
   return response;

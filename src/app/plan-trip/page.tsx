@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import PlaceSuggestInput from '@/components/PlaceSuggestInput';
 import StopsBuilder, { makeEmptyStop } from '@/components/StopsBuilder';
 import type { PlaceSuggestion } from '@/lib/place-suggest';
+import { cleanDestinationText, isRegionDestination } from '@/lib/home-trip-hints';
 import { parsePlanTripSearchParams } from '@/lib/plan-trip-params';
 import {
   applyConfirmedPlace,
@@ -126,18 +127,19 @@ export default function PlanTripPage() {
       const filled = multiStops.filter((stop) => stop.destination.trim());
       if (filled.length > 0) return filled;
     }
-    if (!destination.trim()) return [];
+    const cleaned = cleanDestinationText(destination);
+    if (!cleaned) return [];
     if (
       confirmedStop &&
-      confirmedStop.destination === destination.trim() &&
+      cleanDestinationText(confirmedStop.destination) === cleaned &&
       stopAlreadyConfirmed(confirmedStop)
     ) {
-      return [{ ...confirmedStop, startDate: startDate || '', endDate: endDate || '' }];
+      return [{ ...confirmedStop, destination: cleaned, startDate: startDate || '', endDate: endDate || '' }];
     }
     return [
       {
         id: 'stop-main',
-        destination: destination.trim(),
+        destination: cleaned,
         startDate: startDate || '',
         endDate: endDate || '',
       },
@@ -161,9 +163,12 @@ export default function PlanTripPage() {
     | { ok: true; stops: TripStop[] }
     | { ok: false; gate: ConfirmGate; stops: TripStop[] }
   > {
-    const next = stops.map((stop) => ({ ...stop }));
+    const next = stops.map((stop) => ({
+      ...stop,
+      destination: cleanDestinationText(stop.destination),
+    }));
     for (const stop of next) {
-      if (stopAlreadyConfirmed(stop)) continue;
+      if (stopAlreadyConfirmed(stop) || isRegionDestination(stop.destination)) continue;
       const res = await fetch('/api/places/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

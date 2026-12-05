@@ -68,8 +68,8 @@ function writeCache(key: string, suggestions: PlaceSuggestion[]) {
   suggestCache.set(key, { at: Date.now(), suggestions });
 }
 
-async function searchPhoton(query: string, bias: PlaceBias | null): Promise<PhotonFeature[]> {
-  const res = await fetch(photonSearchUrl(query, bias), {
+async function searchPhoton(query: string): Promise<PhotonFeature[]> {
+  const res = await fetch(photonSearchUrl(query), {
     cache: 'no-store',
     signal: AbortSignal.timeout(3000),
     headers: { 'User-Agent': 'WhereNextAI/1.0 (https://www.wherenextai.com; place suggest)' },
@@ -105,7 +105,7 @@ export async function GET(req: NextRequest) {
   try {
     const suggestions = mergePlaceSuggestions(
       query,
-      suggestionsFromPhoton(await searchPhoton(query, bias)),
+      suggestionsFromPhoton(await searchPhoton(query)),
       bias
     );
     writeCache(key, suggestions);

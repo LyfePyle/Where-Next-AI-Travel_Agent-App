@@ -29,6 +29,11 @@ export type PlaceSuggestion = {
   storable: boolean;
   /** City and Town are stored but not shown as a tag. */
   type?: PlaceSuggestionType;
+  /**
+   * Higher is a more prominent place. Photon's own importance field when it
+   * sends one, otherwise its unbiased result order.
+   */
+  importance?: number;
 };
 
 export type PlaceBias = { lat: number; lng: number };
@@ -36,11 +41,10 @@ export type PlaceBias = { lat: number; lng: number };
 export const PLACE_SUGGEST_LIMIT = 5;
 export const PLACE_SUGGEST_MIN_CHARS = 3;
 /**
- * Wider than the five rows we show. Fifteen still missed Vancouver, Washington
- * under a Vancouver bias, because Photon filled that window with facilities.
- * Twenty includes the city.
+ * Wider than the five rows we show, so a major city is still in the set after
+ * hamlets and duplicate names are dropped.
  */
-export const PHOTON_SUGGEST_FETCH_LIMIT = 20;
+export const PHOTON_SUGGEST_FETCH_LIMIT = 15;
 
 /**
  * Photon still needs the other layer for national parks. Facilities arrive on
@@ -92,15 +96,29 @@ function distanceKm(a: PlaceBias, b: PlaceBias): number {
   return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 }
 
-function suggestionTier(item: PlaceSuggestion): number {
-  if (item.type === 'City' || item.type === 'Town') return 0;
-  if (item.type === 'District') return 1;
-  return 2;
+/** Capital and city outrank a town, which outranks a village, then a hamlet. */
+function placeTypeWeight(type?: PlaceSuggestionType): number {
+  switch (type) {
+    case 'City':
+      return 50;
+    case 'Town':
+      return 40;
+    case 'Village':
+      return 30;
+    case 'District':
+      return 20;
+    case 'Hamlet':
+    case 'Locality':
+    case 'Area':
+      return 10;
+    default:
+      return 15;
+  }
 }
 
 /**
- * Cities and towns come first, then a matching district, then everything else.
- * Distance breaks ties, so a Costa Rica bias still prefers the nearer town.
+ * Place type first, then prominence. Distance only breaks a true tie, so a
+ * nearby hamlet cannot pass a major city.
  */
 export function orderSuggestionsByBias(
   items: PlaceSuggestion[],
@@ -108,8 +126,10 @@ export function orderSuggestionsByBias(
 ): PlaceSuggestion[] {
   const hasBias = !!bias && Number.isFinite(bias.lat) && Number.isFinite(bias.lng);
   return [...items].sort((a, b) => {
-    const tier = suggestionTier(a) - suggestionTier(b);
-    if (tier !== 0) return tier;
+    const type = placeTypeWeight(b.type) - placeTypeWeight(a.type);
+    if (type !== 0) return type;
+    const importance = (b.importance ?? 0) - (a.importance ?? 0);
+    if (importance !== 0) return importance;
     if (!hasBias || !bias) return 0;
     return distanceKm(bias, a) - distanceKm(bias, b);
   });
@@ -166,6 +186,8 @@ export type PhotonFeature = {
     type?: string;
     osm_key?: string;
     osm_value?: string;
+    /** Nominatim-style score. Photon does not send this today. */
+    importance?: number;
     /** Photon copies OSM admin_level here for boundary=administrative. */
     extra?: { admin_level?: string | number };
   };
@@ -256,7 +278,8 @@ export function isSuggestablePhotonPlace(
 export function suggestionsFromPhoton(features: PhotonFeature[] | undefined): PlaceSuggestion[] {
   if (!features) return [];
   const out: PlaceSuggestion[] = [];
-  for (const feature of features) {
+  for (let index = 0; index < features.length; index++) {
+    const feature = features[index];
     const props = feature.properties ?? {};
     if (!isSuggestablePhotonPlace(props)) continue;
     const city = props.name?.trim() ?? '';
@@ -269,6 +292,7 @@ export function suggestionsFromPhoton(features: PhotonFeature[] | undefined): Pl
     const region = state || county;
     const type = placeKindFromOsm(props);
     if (!type) continue;
+    const explicit = props.importance;
     out.push({
       label: placeSuggestionLabel(city, region, country),
       city,
@@ -278,22 +302,17 @@ export function suggestionsFromPhoton(features: PhotonFeature[] | undefined): Pl
       lng,
       storable: true,
       type,
+      importance: typeof explicit === 'number' ? explicit : features.length - index,
     });
   }
   return out;
 }
 
-export function photonSearchUrl(query: string, bias?: PlaceBias | null): string {
+export function photonSearchUrl(query: string): string {
   const url = new URL('https://photon.komoot.io/api/');
   url.searchParams.set('q', query);
   url.searchParams.set('limit', String(PHOTON_SUGGEST_FETCH_LIMIT));
   url.searchParams.set('lang', 'en');
   for (const layer of PHOTON_PLACE_LAYERS) url.searchParams.append('layer', layer);
-  if (bias && Number.isFinite(bias.lat) && Number.isFinite(bias.lng)) {
-    url.searchParams.set('lat', String(bias.lat));
-    url.searchParams.set('lon', String(bias.lng));
-    url.searchParams.set('zoom', '6');
-    url.searchParams.set('location_bias_scale', '0');
-  }
   return url.toString();
 }

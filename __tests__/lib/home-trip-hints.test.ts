@@ -1,7 +1,9 @@
 import {
   buildPlanTripHrefFromHints,
+  cleanDestinationText,
   guessDestinationFromText,
   guessHomeTripHints,
+  isRegionDestination,
   planTripHrefFromPrompt,
 } from '@/lib/home-trip-hints';
 import {
@@ -10,6 +12,17 @@ import {
 } from '@/lib/plan-trip-params';
 
 const SEA_CHIP = '6 countries in Southeast Asia, ~6 weeks, mid budget';
+
+describe('region destinations', () => {
+  it('strips a trailing comma and treats the name as a region, not a city', () => {
+    expect(cleanDestinationText('North America,')).toBe('North America');
+    expect(cleanDestinationText('  Southeast Asia,  ')).toBe('Southeast Asia');
+    expect(isRegionDestination('North America,')).toBe(true);
+    expect(isRegionDestination('Europe')).toBe(true);
+    expect(isRegionDestination('London')).toBe(false);
+    expect(cleanDestinationText('London, England')).toBe('London, England');
+  });
+});
 
 describe('guessHomeTripHints', () => {
   it('keeps the Southeast Asia chip as a multi-city region, not Bali', () => {

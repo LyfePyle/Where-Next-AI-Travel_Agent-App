@@ -280,17 +280,77 @@ describe('suggestionsFromPhoton', () => {
 });
 
 describe('photonSearchUrl', () => {
-  it('asks Photon for place layers and a lat/lon bias', () => {
-    const url = new URL(photonSearchUrl('Dominical', { lat: 9.93, lng: -84.09 }));
+  it('asks Photon for place layers and does not send a location bias', () => {
+    const url = new URL(photonSearchUrl('Dominical'));
     expect(url.searchParams.get('lang')).toBe('en');
-    expect(url.searchParams.get('lat')).toBe('9.93');
-    expect(url.searchParams.get('lon')).toBe('-84.09');
-    expect(url.searchParams.get('location_bias_scale')).toBe('0');
+    expect(url.searchParams.get('lat')).toBeNull();
+    expect(url.searchParams.get('lon')).toBeNull();
+    expect(url.searchParams.get('location_bias_scale')).toBeNull();
     expect(url.searchParams.getAll('layer')).toEqual(
       expect.arrayContaining(['city', 'locality', 'other'])
     );
     expect(url.searchParams.getAll('layer')).not.toContain('street');
     expect(url.searchParams.getAll('layer')).not.toContain('house');
-    expect(url.searchParams.get('limit')).toBe('20');
+    expect(url.searchParams.get('limit')).toBe('15');
+  });
+});
+
+const vancouverBias = { lat: 49.28, lng: -123.12 };
+
+describe('prominent places outrank same-name hamlets', () => {
+  function ranked(query: string, rows: ReturnType<typeof feature>[]) {
+    return mergePlaceSuggestions(query, suggestionsFromPhoton(rows), vancouverBias).map(
+      (row) => row.label
+    );
+  }
+
+  it('lists London, England first and London, Ontario in the top 3', () => {
+    const labels = ranked('London', [
+      feature('London', 'Oregon', 'United States', -122.98, 42.98, 'place', 'hamlet', 'locality'),
+      feature('London', 'England', 'United Kingdom', -0.13, 51.51, 'place', 'city', 'city'),
+      feature('London', 'Ontario', 'Canada', -81.25, 42.98, 'place', 'city', 'city'),
+      feature('London', 'Kentucky', 'United States', -84.08, 37.13, 'place', 'city', 'city'),
+    ]);
+    expect(labels[0]).toBe('London, England, United Kingdom');
+    expect(labels.slice(0, 3)).toContain('London, Ontario, Canada');
+    expect(labels[0]).not.toMatch(/Oregon/);
+  });
+
+  it('lists Paris, France ahead of Paris, Texas', () => {
+    const labels = ranked('Paris', [
+      feature('Paris', 'Texas', 'United States', -95.55, 33.66, 'place', 'town', 'city'),
+      feature('Paris', 'Île-de-France', 'France', 2.35, 48.86, 'place', 'city', 'city'),
+      feature('Paris', 'Kentucky', 'United States', -84.25, 38.21, 'place', 'city', 'city'),
+    ]);
+    expect(labels[0]).toBe('Paris, Île-de-France, France');
+  });
+
+  it('lists Vancouver, BC ahead of the island and Vancouver, Washington', () => {
+    const labels = ranked('Vancouver', [
+      feature('Vancouver Island', 'British Columbia', 'Canada', -125.7, 49.6, 'place', 'island', 'locality'),
+      feature('Vancouver', 'British Columbia', 'Canada', -123.12, 49.28, 'place', 'city', 'city'),
+      feature('Vancouver', 'Washington', 'United States', -122.67, 45.63, 'place', 'city', 'city'),
+      feature('Vancouver', 'Cundinamarca', 'Colombia', -74.6, 4.6, 'place', 'hamlet', 'locality'),
+    ]);
+    expect(labels[0]).toBe('Vancouver, British Columbia, Canada');
+  });
+
+  it('lists Sydney, Australia ahead of Sydney, Nova Scotia', () => {
+    const labels = ranked('Sydney', [
+      feature('Sydney', 'Florida', 'United States', -81.3, 27.7, 'place', 'hamlet', 'locality'),
+      feature('Sydney', 'New South Wales', 'Australia', 151.21, -33.87, 'place', 'city', 'city'),
+      feature('Sydney', 'Nova Scotia', 'Canada', -60.2, 46.1, 'place', 'city', 'city'),
+    ]);
+    expect(labels[0]).toBe('Sydney, New South Wales, Australia');
+  });
+
+  it('lists Oaxaca City ahead of the Sonora hamlet', () => {
+    const labels = ranked('Oaxaca', [
+      feature('Oaxaca', 'Sonora', 'Mexico', -110.3, 29.1, 'place', 'hamlet', 'locality'),
+      feature('Oaxaca City', 'Oaxaca', 'Mexico', -96.72, 17.07, 'place', 'city', 'city'),
+      feature('Oaxaca', 'Sonora', 'Mexico', -109.5, 27.5, 'place', 'village', 'locality'),
+    ]);
+    expect(labels[0]).toBe('Oaxaca City, Oaxaca, Mexico');
+    expect(labels[0]).not.toMatch(/Sonora/);
   });
 });

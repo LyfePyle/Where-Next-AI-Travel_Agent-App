@@ -93,6 +93,25 @@ export function isMultiCountryPrompt(text: string): boolean {
   return KNOWN_REGIONS.some((region) => new RegExp(`\\b${escapeRegExp(region)}\\b`, 'i').test(text));
 }
 
+const CONTINENTS = ['Europe', 'Asia', 'Africa'];
+
+/** Drop a leftover comma from the place popup, then trim. */
+export function cleanDestinationText(value: string): string {
+  return value.replace(/[,\s]+$/g, '').replace(/^[,\s]+/g, '').trim();
+}
+
+/** True when the whole destination is a known region or a continent, not a city. */
+export function isRegionDestination(value: string): boolean {
+  const cleaned = cleanDestinationText(value).toLowerCase();
+  if (!cleaned) return false;
+  const names = [
+    ...KNOWN_REGIONS,
+    ...CONTINENTS,
+    ...Object.values(REGION_DISPLAY),
+  ];
+  return names.some((name) => name.toLowerCase() === cleaned);
+}
+
 const REGION_DISPLAY: Record<string, string> = {
   'South East Asia': 'Southeast Asia',
   'the Middle East': 'Middle East',

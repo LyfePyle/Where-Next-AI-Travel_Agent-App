@@ -1,3 +1,5 @@
+import { travelPlaceSuggestions } from '@/lib/travel-places';
+
 /** Shown beside a row that is not a city or a town. */
 export type PlaceSuggestionType =
   | 'City'
@@ -15,7 +17,10 @@ export type PlaceSuggestionType =
   | 'Bay'
   | 'Peninsula'
   | 'Volcano'
-  | 'Landmark';
+  | 'Landmark'
+  | 'Continent'
+  | 'Region'
+  | 'Country';
 
 /** One row in the place dropdown. Coordinates come from Photon and may be stored. */
 export type PlaceSuggestion = {
@@ -72,6 +77,11 @@ const PLACE_TYPES: Record<string, PlaceSuggestionType> = {
   archipelago: 'Island',
   locality: 'Locality',
 };
+
+/** A village-scale Photon hit. Hidden when a continent, region, country, or real city matched. */
+function isMinorPlace(item: PlaceSuggestion): boolean {
+  return item.type === 'Village' || item.type === 'Hamlet' || item.type === 'Locality';
+}
 
 /** Two rows this close, with the same name and region, are one place. */
 const DUPLICATE_KM = 5;
@@ -162,18 +172,23 @@ export function mergePlaceSuggestions(
   const q = query.trim().toLowerCase();
   if (q.length < PLACE_SUGGEST_MIN_CHARS) return [];
 
+  const catalog = travelPlaceSuggestions(q);
+  const catalogNames = new Set(catalog.map((item) => item.city.toLowerCase()));
   const matched = photon.filter(
     (item) =>
       item.city.toLowerCase().startsWith(q) &&
+      !catalogNames.has(item.city.toLowerCase()) &&
       item.country.trim() &&
       Number.isFinite(item.lat) &&
       Number.isFinite(item.lng) &&
       (item.type !== 'District' || nameCloselyMatches(item.city, q))
   );
-  return dedupePlaceSuggestions(orderSuggestionsByBias(matched, bias)).slice(
-    0,
-    PLACE_SUGGEST_LIMIT
-  );
+  const better = matched.filter((item) => !isMinorPlace(item));
+  const photonRows = catalog.length > 0 || better.length > 0 ? better : matched;
+  return [
+    ...catalog,
+    ...dedupePlaceSuggestions(orderSuggestionsByBias(photonRows, bias)).slice(0, PLACE_SUGGEST_LIMIT),
+  ];
 }
 
 export type PhotonFeature = {

@@ -352,5 +352,57 @@ describe('prominent places outrank same-name hamlets', () => {
     ]);
     expect(labels[0]).toBe('Oaxaca City, Oaxaca, Mexico');
     expect(labels[0]).not.toMatch(/Sonora/);
+    expect(labels.some((label) => label.includes('Sonora'))).toBe(false);
+  });
+});
+
+describe('continents, regions, and countries', () => {
+  function rows(query: string, photon: ReturnType<typeof feature>[] = []) {
+    return mergePlaceSuggestions(query, suggestionsFromPhoton(photon));
+  }
+
+  it('lists Asia and its regions ahead of villages named Asia', () => {
+    const suggestions = rows('asia', [
+      feature('Asia', 'Lombardy', 'Italy', 10.1, 45.5, 'place', 'village', 'locality'),
+      feature('Asia', 'Piura', 'Peru', -80.6, -4.6, 'place', 'hamlet', 'locality'),
+    ]);
+    expect(suggestions.slice(0, 5).map((row) => `${row.label} (${row.type})`)).toEqual([
+      'Asia (Continent)',
+      'Southeast Asia (Region)',
+      'East Asia (Region)',
+      'Central Asia (Region)',
+      'South Asia (Region)',
+    ]);
+    expect(suggestions.some((row) => row.country === 'Italy' || row.country === 'Peru')).toBe(false);
+    expect(suggestions[0].storable).toBe(false);
+  });
+
+  it('lists Japan as a country before any city', () => {
+    const suggestions = rows('jap', [
+      feature('Japaratinga', 'Alagoas', 'Brazil', -35.2, -9.1, 'place', 'town', 'city'),
+    ]);
+    expect(suggestions[0].label).toBe('Japan');
+    expect(suggestions[0].type).toBe('Country');
+  });
+
+  it('lists Europe first', () => {
+    const suggestions = rows('europe');
+    expect(suggestions[0].label).toBe('Europe');
+    expect(suggestions[0].type).toBe('Continent');
+  });
+
+  it('still lists London, England first', () => {
+    const labels = rows('london', [
+      feature('London', 'Oregon', 'United States', -122.98, 42.98, 'place', 'hamlet', 'locality'),
+      feature('London', 'England', 'United Kingdom', -0.13, 51.51, 'place', 'city', 'city'),
+      feature('London', 'Ontario', 'Canada', -81.25, 42.98, 'place', 'city', 'city'),
+    ]).map((row) => row.label);
+    expect(labels[0]).toBe('London, England, United Kingdom');
+  });
+
+  it('lists the Caribbean for carib', () => {
+    const suggestions = rows('carib');
+    expect(suggestions[0].label).toBe('the Caribbean');
+    expect(suggestions[0].type).toBe('Region');
   });
 });

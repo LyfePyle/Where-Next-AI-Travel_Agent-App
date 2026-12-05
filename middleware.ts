@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import { shouldPassAuthCallbackThrough } from '@/lib/auth-return';
 
 // Routes that require authentication
 const PROTECTED_ROUTES = [
@@ -154,6 +155,11 @@ export async function middleware(request: NextRequest) {
       );
     }
     
+    // A waking database used to swallow the OAuth code and dump people on the homepage.
+    if (shouldPassAuthCallbackThrough(pathname)) {
+      return NextResponse.next();
+    }
+
     // For page routes, redirect to error page or homepage
     return NextResponse.redirect(new URL('/', request.url));
   }

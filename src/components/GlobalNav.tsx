@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useApp } from '@/contexts/AppContext';
+import { safeNextPath } from '@/lib/auth-return';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -226,6 +227,15 @@ export default function GlobalNav() {
     router.refresh();
   }
 
+  function goToAuth(kind: 'login' | 'register', event: React.MouseEvent) {
+    const path = window.location.pathname + window.location.search;
+    if (path.startsWith('/auth/')) return;
+    event.preventDefault();
+    const next = safeNextPath(path, '');
+    const base = kind === 'login' ? '/auth/login' : '/auth/register';
+    window.location.assign(next ? `${base}?next=${encodeURIComponent(next)}` : base);
+  }
+
   function closeMobileMenu() {
     setMobileOpen(false);
   }
@@ -276,12 +286,14 @@ export default function GlobalNav() {
               <div className="flex items-center gap-2">
                 <Link
                   href="/auth/login"
+                  onClick={(event) => goToAuth('login', event)}
                   className="text-sm font-semibold text-slate-600 hover:text-slate-900 px-4 py-2 rounded-lg hover:bg-slate-100 transition-colors"
                 >
                   Sign in
                 </Link>
                 <Link
                   href="/auth/register"
+                  onClick={(event) => goToAuth('register', event)}
                   className="text-sm font-semibold text-white bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded-lg transition-colors shadow-sm"
                 >
                   Sign up
@@ -367,14 +379,20 @@ export default function GlobalNav() {
                 <div className="flex flex-col gap-2">
                   <Link
                     href="/auth/register"
-                    onClick={closeMobileMenu}
+                    onClick={(event) => {
+                      closeMobileMenu();
+                      goToAuth('register', event);
+                    }}
                     className="w-full text-center bg-purple-600 text-white py-3.5 rounded-xl text-sm font-semibold hover:bg-purple-700 transition-colors"
                   >
                     Sign up free
                   </Link>
                   <Link
                     href="/auth/login"
-                    onClick={closeMobileMenu}
+                    onClick={(event) => {
+                      closeMobileMenu();
+                      goToAuth('login', event);
+                    }}
                     className="w-full text-center text-slate-700 py-3.5 rounded-xl text-sm font-medium hover:bg-slate-100 transition-colors"
                   >
                     Sign in

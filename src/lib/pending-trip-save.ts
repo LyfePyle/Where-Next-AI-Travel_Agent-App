@@ -124,6 +124,8 @@ export function resumePendingTripSaveOnce(): Promise<ResumePendingTripSaveResult
   return resumeInFlight;
 }
 
+export const TRIP_SAVE_FAILED_MESSAGE = "We couldn't save your trip, please try again";
+
 export function destinationAfterPendingSave(result: ResumePendingTripSaveResult): string | null {
   if (result.status !== 'saved') return null;
   if (result.tripId) return `/my-trip/${result.tripId}?saved=1`;

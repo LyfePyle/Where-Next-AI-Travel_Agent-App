@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { createClient } from '../utils/supabase/client';
+import { safeNextPath } from '@/lib/auth-return';
 import { User } from '@supabase/supabase-js';
 import type { WalkingTour } from '../types/walkingTourSimple';
 
@@ -443,11 +444,10 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
       console.log(`Attempting ${provider} OAuth sign in...`);
 
       const params = new URLSearchParams(window.location.search);
-      const returnPath =
-        params.get('redirectTo') ||
-        params.get('redirect') ||
-        params.get('next') ||
-        '/dashboard';
+      const returnPath = safeNextPath(
+        params.get('redirectTo') || params.get('redirect') || params.get('next'),
+        '/dashboard'
+      );
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(returnPath)}`;
       
       const supabase = createClient();

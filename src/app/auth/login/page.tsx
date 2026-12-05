@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff, Mail, Lock, ArrowRight } from 'lucide-react';
 import { useApp } from '@/contexts/AppContext';
 import SocialAuthButtons from '@/components/auth/SocialAuthButtons';
 import { createClient } from '@/utils/supabase/client';
+import { SIGN_IN_INCOMPLETE_MESSAGE } from '@/lib/auth-return';
 import {
   destinationAfterPendingSave,
   resumePendingTripSaveOnce,
@@ -30,6 +31,13 @@ export default function LoginPage() {
   const redirectStarted = useRef(false);
   
   const { handleSignIn } = useApp();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('error') === 'signin') {
+      setError(SIGN_IN_INCOMPLETE_MESSAGE);
+    }
+  }, []);
 
   async function finishLoginRedirect() {
     if (redirectStarted.current) return;

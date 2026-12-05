@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronUp, Mail, Twitter, Facebook, Plane } from 'lucide-react';
+import { CONTACT_EMAIL } from '@/lib/contact';
 
 const footerSections = [
   {
@@ -17,8 +18,6 @@ const footerSections = [
     title: 'Company', 
     links: [
       { label: 'About Us', href: '/about' },
-      { label: 'Careers', href: '/careers' },
-      { label: 'Press Kit', href: '/press' },
       { label: 'Blog', href: '/blog' },
     ]
   },
@@ -133,7 +132,7 @@ export default function Footer() {
           
           <div className="flex items-center space-x-4">
             <a
-              href="mailto:hello@wherenext.com"
+              href={`mailto:${CONTACT_EMAIL}`}
               className="text-gray-400 hover:text-white transition-colors tap-lg"
               aria-label="Email us"
             >

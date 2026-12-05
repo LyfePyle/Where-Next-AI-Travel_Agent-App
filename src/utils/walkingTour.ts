@@ -203,7 +203,7 @@ export const shareTour = (tour: GeneratedTour): void => {
   const shareData = {
     title: tour.title,
     text: `Check out this ${tour.theme.name} tour in ${tour.destination}!`,
-    url: `https://wherenext.com/tours/${tour.id}`
+    url: `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://wherenextai.com').replace(/\/$/, '')}/tours/${tour.id}`
   };
 
   if (navigator.share && navigator.canShare(shareData)) {

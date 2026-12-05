@@ -689,7 +689,7 @@ Base URL: `https://where-next-ai-travel-staging.vercel.app/api`
 ```json
 {
   "demo_user": {
-    "email": "demo@wherenext.com",
+    "email": "admin@lyfepyle.com",
     "password": "demo123"
   }
 }

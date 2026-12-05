@@ -11,6 +11,7 @@ import {
   Award,
   TrendingUp
 } from 'lucide-react';
+import { CONTACT_EMAIL } from '@/lib/contact';
 
 export const metadata: Metadata = {
   title: "Press Kit | Where Next",
@@ -32,13 +33,13 @@ const founders = [
     name: "Sarah Chen",
     title: "Co-Founder & CEO",
     bio: "Former product lead at Airbnb with 8+ years in travel tech. Stanford CS graduate. Passionate about making travel accessible to everyone.",
-    contact: "sarah@wherenext.com"
+    contact: CONTACT_EMAIL
   },
   {
     name: "Marcus Rodriguez", 
     title: "Co-Founder & CTO",
     bio: "Ex-Google engineer specializing in AI and travel APIs. MIT graduate. Digital nomad for 5+ years across 40+ countries.",
-    contact: "marcus@wherenext.com"
+    contact: CONTACT_EMAIL
   }
 ];
 
@@ -49,7 +50,7 @@ export default function PressKitPage() {
         title="Press resources & brand assets"
         subtitle="Logos, screenshots, and a one-page overview."
         cta={{ label: "Download All Assets", href: "#download-all" }}
-        secondaryCta={{ label: "Contact Press Team", href: "mailto:press@wherenext.com" }}
+        secondaryCta={{ label: "Contact Press Team", href: `mailto:${CONTACT_EMAIL}` }}
       />
 
       {/* Fact Sheet */}
@@ -250,11 +251,11 @@ export default function PressKitPage() {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
             <a
-              href="mailto:press@wherenext.com"
+              href={`mailto:${CONTACT_EMAIL}`}
               className="tap-lg inline-flex items-center px-8 py-4 bg-purple-600 text-white font-bold rounded-2xl hover:bg-purple-700 transition-colors"
             >
               <Mail className="w-5 h-5 mr-2" />
-              press@wherenext.com
+              {CONTACT_EMAIL}
             </a>
             <a
               href="#download-all"

@@ -12,6 +12,7 @@ import {
   Paperclip,
   Send
 } from 'lucide-react';
+import { CONTACT_EMAIL } from '@/lib/contact';
 
 // Note: This would normally be export const metadata, but since we're using 'use client', 
 // we'll handle metadata in a parent server component or via Next.js head
@@ -80,8 +81,8 @@ export default function ContactPage() {
               We've Got Your Message
             </h2>
             <p className="text-gray-600 mb-6">
-              Our support team typically responds within 4-6 hours during business hours. 
-              For urgent issues, you can also reach us at help@wherenext.com.
+              We usually reply within a couple of days. 
+              For urgent issues, you can also reach us at {CONTACT_EMAIL}.
             </p>
             <div className="bg-blue-50 rounded-2xl p-6">
               <h3 className="font-semibold text-gray-900 mb-2">What happens next?</h3>
@@ -101,9 +102,9 @@ export default function ContactPage() {
     <>
       <Hero
         title="How can we help?"
-        subtitle="We typically reply within 24 hours."
+        subtitle="We usually reply within a couple of days."
         cta={{ label: "Browse Help Articles", href: "/support" }}
-        secondaryCta={{ label: "Emergency? Email Us", href: "mailto:help@wherenext.com" }}
+        secondaryCta={{ label: "Emergency? Email Us", href: `mailto:${CONTACT_EMAIL}` }}
       />
 
       <Section>
@@ -226,7 +227,7 @@ export default function ContactPage() {
                 <h3 className="font-semibold text-gray-900">Response Time</h3>
               </div>
               <p className="text-sm text-gray-600">
-                We typically respond within 4-6 hours during business hours (9 AM - 6 PM PST, Monday-Friday).
+                We usually reply within a couple of days.
               </p>
             </div>
             
@@ -237,8 +238,8 @@ export default function ContactPage() {
               </div>
               <p className="text-sm text-gray-600">
                 For urgent matters, email us directly at{' '}
-                <a href="mailto:help@wherenext.com" className="text-green-700 font-medium hover:underline">
-                  help@wherenext.com
+                <a href={`mailto:${CONTACT_EMAIL}`} className="text-green-700 font-medium hover:underline">
+                  {CONTACT_EMAIL}
                 </a>
               </p>
             </div>

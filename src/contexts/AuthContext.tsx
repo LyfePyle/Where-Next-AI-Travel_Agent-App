@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.log('🔧 DEMO MODE: Using mock authentication (Supabase not configured)')
       const mockUser = {
         id: 'demo-user-123',
-        email: 'demo@wherenext.com',
+        email: 'demo@example.com',
         user_metadata: {
           full_name: 'Demo User',
           avatar_url: null

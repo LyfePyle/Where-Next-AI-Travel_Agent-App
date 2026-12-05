@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import Footer from '@/components/marketing/Footer';
+import { CONTACT_EMAIL } from '@/lib/contact';
 
 export const OPERATOR_NAME = 'Evan Nielsen';
-export const CONTACT_EMAIL = 'privacy@wherenextai.com';
+export { CONTACT_EMAIL };
 export const EFFECTIVE_DATE = 'November 22, 2026';
 
 export function LegalPage({

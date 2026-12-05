@@ -86,8 +86,7 @@ export default function AboutPage() {
       <Hero
         title="We believe planning should feel like possibility—not paperwork."
         subtitle="Where Next started with a simple idea: travel tools should help you travel, not slow you down."
-        cta={{ label: "Join the Journey", href: "/company/careers" }}
-        secondaryCta={{ label: "See Our Open Roles", href: "/company/careers#jobs" }}
+        cta={{ label: "Start Planning", href: "/plan-trip" }}
       />
 
       {/* Our Story */}
@@ -198,10 +197,10 @@ export default function AboutPage() {
               To make travel planning as exciting as the trip itself. We believe everyone deserves access to smart, honest, and beautifully designed travel tools that respect their time, money, and privacy.
             </p>
             <a
-              href="/company/careers"
+              href="/plan-trip"
               className="tap-lg inline-flex items-center px-8 py-4 bg-white text-blue-600 font-bold rounded-2xl hover:bg-gray-100 transition-colors"
             >
-              Join Our Mission
+              Start Planning
             </a>
           </div>
         </div>

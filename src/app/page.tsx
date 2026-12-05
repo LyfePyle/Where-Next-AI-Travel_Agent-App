@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { CONTACT_EMAIL } from '@/lib/contact';
 import { 
   Plane, 
   DollarSign, 
@@ -892,7 +893,7 @@ export default function NewHomePage() {
               Discover destinations, build a route, refine it in chat — then book with partners when you&apos;re ready.
             </p>
             <div className="flex justify-center gap-4 lg:gap-6">
-              <a href="mailto:hello@wherenext.app" className="w-12 h-12 bg-gray-800 rounded-full flex items-center justify-center hover:bg-purple-600 transition-all duration-200 cursor-pointer shadow-md hover:shadow-lg text-white" aria-label="Email">
+              <a href={`mailto:${CONTACT_EMAIL}`} className="w-12 h-12 bg-gray-800 rounded-full flex items-center justify-center hover:bg-purple-600 transition-all duration-200 cursor-pointer shadow-md hover:shadow-lg text-white" aria-label="Email">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
               </a>
               <a href="https://x.com/wherenextapp" target="_blank" rel="noopener noreferrer" className="w-12 h-12 bg-gray-800 rounded-full flex items-center justify-center hover:bg-purple-600 transition-all duration-200 cursor-pointer shadow-md hover:shadow-lg text-white" aria-label="X (Twitter)">
@@ -920,8 +921,6 @@ export default function NewHomePage() {
               <h3 className="text-2xl font-bold mb-8 text-white">Company</h3>
               <ul className="space-y-4 list-none p-0 m-0">
                 <li><Link href="/about" className="text-gray-300 hover:text-white transition-colors text-lg block">About Us</Link></li>
-                <li><Link href="/careers" className="text-gray-300 hover:text-white transition-colors text-lg block">Careers</Link></li>
-                <li><Link href="/press" className="text-gray-300 hover:text-white transition-colors text-lg block">Press Kit</Link></li>
                 <li><Link href="/blog" className="text-gray-300 hover:text-white transition-colors text-lg block">Blog</Link></li>
               </ul>
             </div>

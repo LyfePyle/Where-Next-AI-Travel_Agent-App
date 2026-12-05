@@ -3,6 +3,7 @@ import Hero from '@/components/marketing/Hero';
 import Section from '@/components/marketing/Section';
 import CardGrid from '@/components/marketing/CardGrid';
 import jobsData from '@/data/marketing/jobs.sample.json';
+import { CONTACT_EMAIL } from '@/lib/contact';
 import { 
   MapPin, 
   Clock, 
@@ -186,7 +187,7 @@ export default function CareersPage() {
                 </div>
                 <div className="md:ml-6 flex-shrink-0">
                   <a
-                    href={job.applyUrl}
+                    href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(job.applySubject)}`}
                     className="tap-lg w-full md:w-auto inline-flex items-center justify-center px-6 py-3 bg-purple-600 text-white font-bold rounded-xl hover:bg-purple-700 transition-colors"
                   >
                     Apply Now
@@ -206,7 +207,7 @@ export default function CareersPage() {
               We're always looking for exceptional people. Send us your resume and tell us how you'd like to contribute.
             </p>
             <a
-              href="mailto:careers@wherenext.com?subject=General Application"
+              href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('General Application')}`}
               className="tap-lg inline-flex items-center px-6 py-3 bg-gray-900 text-white font-bold rounded-xl hover:bg-gray-800 transition-colors"
             >
               Send General Application

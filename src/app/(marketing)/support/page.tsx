@@ -3,6 +3,7 @@
 import Hero from '@/components/marketing/Hero';
 import Section from '@/components/marketing/Section';
 import helpData from '@/data/marketing/help.sample.json';
+import { CONTACT_EMAIL } from '@/lib/contact';
 import { 
   Search, 
   BookOpen, 
@@ -187,15 +188,15 @@ export default function SupportPage() {
               Contact Support
             </a>
             <a
-              href="mailto:help@wherenext.com"
+              href={`mailto:${CONTACT_EMAIL}`}
               className="tap-lg inline-flex items-center px-8 py-4 bg-blue-700 text-white font-bold rounded-2xl hover:bg-blue-800 transition-colors border-2 border-blue-400"
             >
               <Phone className="w-5 h-5 mr-2" />
-              help@wherenext.com
+              {CONTACT_EMAIL}
             </a>
           </div>
           <p className="text-sm text-blue-200 mt-6">
-            Average response time: 4 hours • Available 24/7
+            We usually reply within a couple of days.
           </p>
         </div>
       </Section>

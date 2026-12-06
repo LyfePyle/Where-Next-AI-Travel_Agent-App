@@ -19,9 +19,31 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const description =
+  "Plan a day trip from home or a dream trip anywhere. Where Next suggests places, builds an itinerary, and links you out to book.";
+
 export const metadata: Metadata = {
-  title: "Where Next - AI Travel Planning",
-  description: "Plan your perfect trip with AI-powered travel recommendations",
+  metadataBase: new URL("https://www.wherenextai.com"),
+  title: {
+    default: "Plan a trip with AI | Where Next",
+    template: "%s | Where Next",
+  },
+  description,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: "Where Next",
+    title: "Plan a trip with AI | Where Next",
+    description,
+    url: "https://www.wherenextai.com",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Where Next" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Plan a trip with AI | Where Next",
+    description,
+    images: ["/og.png"],
+  },
 };
 
 export const viewport = {

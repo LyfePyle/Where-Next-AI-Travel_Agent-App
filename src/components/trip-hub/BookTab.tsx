@@ -117,6 +117,7 @@ function OfferCard({
   adults,
   origin,
   tripId,
+  tripType,
 }: {
   card: BookOfferCard;
   linkDestination: string;
@@ -125,6 +126,7 @@ function OfferCard({
   adults: number;
   origin?: string;
   tripId: string;
+  tripType?: string;
 }) {
   return (
     <article className="book-card">
@@ -152,6 +154,7 @@ function OfferCard({
             adults={adults}
             origin={origin}
             tripId={tripId}
+            tripType={tripType}
             className={index === 0 ? 'book-btn book-btn-primary' : 'book-btn'}
           >
             {partner.label}
@@ -283,6 +286,12 @@ export default function BookTab({
           origin,
           stayLocal,
         });
+        const tripType =
+          stayLocal || overview.tripType === 'stay-local'
+            ? 'stay-local'
+            : stops.length > 1
+              ? 'multi-city'
+              : 'single';
 
         return (
           <section key={stop.id} style={{ marginBottom: '1.75rem' }}>
@@ -312,6 +321,7 @@ export default function BookTab({
                   adults={adults}
                   origin={origin}
                   tripId={tripId}
+                  tripType={tripType}
                 />
               ))}
             </div>

@@ -24,6 +24,10 @@ export interface AffiliateRedirectParams {
   tripId?: string;
   /** Optional. Hotels: expedia | booking. Tours: viator | expedia. Omit to keep the category default. */
   partner?: string;
+  /** single | multi-city | multi-country | stay-local */
+  tripType?: string;
+  /** Path the click happened on, e.g. /my-trip/abc */
+  page?: string;
 }
 
 /**
@@ -44,6 +48,8 @@ export function buildAffiliateRedirectUrl(
   if (params.origin) sp.set('origin', params.origin);
   if (params.tripId) sp.set('tripId', params.tripId);
   if (params.partner) sp.set('partner', params.partner);
+  if (params.tripType) sp.set('tripType', params.tripType);
+  if (params.page) sp.set('page', params.page);
   return `/api/affiliate/redirect?${sp.toString()}`;
 }
 
@@ -53,5 +59,12 @@ export function openAffiliateRedirect(
   params: AffiliateRedirectParams
 ): void {
   if (typeof window === 'undefined') return;
-  window.open(buildAffiliateRedirectUrl(type, params), '_blank', 'noopener,noreferrer');
+  window.open(
+    buildAffiliateRedirectUrl(type, {
+      ...params,
+      page: params.page ?? window.location.pathname,
+    }),
+    '_blank',
+    'noopener,noreferrer'
+  );
 }

@@ -7,7 +7,6 @@ import { shouldPassAuthCallbackThrough } from '@/lib/auth-return';
 const PROTECTED_ROUTES = [
   '/dashboard',
   '/saved',
-  '/plan-trip',
   '/trip-details',
   '/budgets',
   '/profile',

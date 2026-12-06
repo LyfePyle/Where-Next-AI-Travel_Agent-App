@@ -7,6 +7,7 @@
  */
 
 import type { CSSProperties, ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 import type { AffiliateType } from '@/lib/affiliates';
 import { buildAffiliateRedirectUrl } from '@/lib/payments';
 
@@ -18,6 +19,10 @@ export interface AffiliateLinkProps {
   adults?: number;
   origin?: string;
   tripId?: string;
+  /** single | multi-city | multi-country | stay-local */
+  tripType?: string;
+  /** Override the path stored with the click. Defaults to the current page. */
+  page?: string;
   /** Display label (used when children not provided) */
   label?: string;
   partner?: string;
@@ -34,12 +39,15 @@ export default function AffiliateLink({
   adults,
   origin,
   tripId,
+  tripType,
+  page,
   partner,
   label,
   className,
   style,
   children,
 }: AffiliateLinkProps) {
+  const pathname = usePathname();
   const href = buildAffiliateRedirectUrl(type, {
     destination,
     startDate,
@@ -48,6 +56,8 @@ export default function AffiliateLink({
     origin,
     tripId,
     partner,
+    tripType,
+    page: page ?? pathname,
   });
 
   return (

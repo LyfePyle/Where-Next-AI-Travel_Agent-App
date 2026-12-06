@@ -24,6 +24,10 @@ const nextConfig: NextConfig = {
       { source: '/company/press-kit', destination: '/', permanent: false },
       { source: '/company/careers', destination: '/', permanent: false },
       { source: '/company/careers/:path*', destination: '/', permanent: false },
+      { source: '/careers', destination: '/', permanent: false },
+      { source: '/careers/:path*', destination: '/', permanent: false },
+      { source: '/press', destination: '/', permanent: false },
+      { source: '/press/:path*', destination: '/', permanent: false },
     ];
   },
 };

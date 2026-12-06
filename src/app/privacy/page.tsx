@@ -10,8 +10,9 @@ import {
 } from '@/components/legal/LegalPage';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy | Where Next',
+  title: 'Privacy policy',
   description: 'How Where Next collects, uses, and shares personal information.',
+  alternates: { canonical: '/privacy' },
 };
 
 const PROVIDERS: Array<[string, string, string]> = [

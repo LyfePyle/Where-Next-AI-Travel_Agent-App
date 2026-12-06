@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import {
+  clipClickText,
   isValidTripId,
   normalizePartner,
   type AffiliateClickPayload,
@@ -10,7 +11,7 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-const ITEM_TYPES = new Set<AffiliateItemType>(['flight', 'hotel', 'tour', 'car']);
+const ITEM_TYPES = new Set<AffiliateItemType>(['flight', 'hotel', 'tour', 'car', 'insurance']);
 
 async function getSupabase() {
   const cookieStore = await cookies();
@@ -36,7 +37,10 @@ export async function POST(req: NextRequest) {
     const partner = typeof body.partner === 'string' ? body.partner.trim() : '';
 
     if (!itemType || !ITEM_TYPES.has(itemType)) {
-      return NextResponse.json({ error: 'itemType must be flight, hotel, tour, or car' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'itemType must be flight, hotel, tour, car, or insurance' },
+        { status: 400 }
+      );
     }
     if (!url || !partner) {
       return NextResponse.json({ error: 'url and partner are required' }, { status: 400 });
@@ -55,6 +59,9 @@ export async function POST(req: NextRequest) {
       item_type: itemType,
       partner: normalizePartner(partner),
       url,
+      trip_type: clipClickText(body.tripType, 40),
+      page: clipClickText(body.page, 200),
+      destination: clipClickText(body.destination, 200),
     });
 
     if (error) {

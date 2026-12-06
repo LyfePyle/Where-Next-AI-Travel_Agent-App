@@ -10,8 +10,9 @@ import {
 } from '@/components/legal/LegalPage';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service | Where Next',
+  title: 'Terms of service',
   description: 'Terms for using Where Next, the AI travel planning service at wherenextai.com.',
+  alternates: { canonical: '/terms' },
 };
 
 export default function TermsPage() {

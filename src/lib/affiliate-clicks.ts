@@ -5,12 +5,12 @@
 
 import type { AffiliateType } from '@/lib/affiliates';
 
-export type AffiliateItemType = 'flight' | 'hotel' | 'tour' | 'car';
+export type AffiliateItemType = 'flight' | 'hotel' | 'tour' | 'car' | 'insurance';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Map AffiliateType → DB item_type enum. Returns null for types we don't track. */
+/** Map AffiliateType → DB item_type. Every bookable category is logged, including insurance. */
 export function toItemType(type: AffiliateType): AffiliateItemType | null {
   switch (type) {
     case 'flights':
@@ -22,9 +22,18 @@ export function toItemType(type: AffiliateType): AffiliateItemType | null {
       return 'tour';
     case 'cars':
       return 'car';
+    case 'insurance':
+      return 'insurance';
     default:
       return null;
   }
+}
+
+/** Trim a click field so a long path or place name cannot blow the row. */
+export function clipClickText(value: string | null | undefined, max: number): string | null {
+  const text = value?.trim() ?? '';
+  if (!text) return null;
+  return text.slice(0, max);
 }
 
 /** Normalize display partner names to stable slugs for the DB. */
@@ -51,4 +60,7 @@ export interface AffiliateClickPayload {
   itemType: AffiliateItemType;
   partner: string;
   url: string;
+  tripType?: string | null;
+  page?: string | null;
+  destination?: string | null;
 }

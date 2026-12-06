@@ -15,6 +15,7 @@ import {
   type TripPreview,
 } from '@/lib/trip-preview';
 import type { TripStop } from '@/types/trip';
+import type { LocalRange } from '@/lib/stay-local';
 
 function nightsBetween(start?: string, end?: string): number {
   if (!start || !end) return 0;
@@ -168,6 +169,7 @@ export default function BookTab({
   stops,
   overview,
   stopPreviews,
+  stayLocal,
 }: {
   tripId: string;
   adults: number;
@@ -175,6 +177,7 @@ export default function BookTab({
   stops: TripStop[];
   overview: TripPreview;
   stopPreviews: StopPreview[];
+  stayLocal?: LocalRange | null;
 }) {
   return (
     <div className="book-tab">
@@ -278,6 +281,7 @@ export default function BookTab({
           linkDestination,
           preview,
           origin,
+          stayLocal,
         });
 
         return (

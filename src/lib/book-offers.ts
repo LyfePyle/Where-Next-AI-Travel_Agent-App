@@ -13,6 +13,7 @@ import {
 import { bookableDestinationFromStop } from '@/lib/bookable-place';
 import { titleCasePlace } from '@/lib/display-place';
 import type { TripPreview } from '@/lib/trip-preview';
+import { stayLocalBookTypes, type LocalRange } from '@/lib/stay-local';
 
 export interface CostEstimate {
   /** Figure already stored on the trip, e.g. "$90–$160". */
@@ -85,6 +86,8 @@ export function buildBookOffers(params: {
   linkDestination: string;
   preview?: TripPreview | null;
   origin?: string;
+  /** Stay-local trips omit flights. In town also omits car hire. */
+  stayLocal?: LocalRange | null;
 }): BookOfferCard[] {
   const place = titleCasePlace(params.place.trim());
   const dest = params.linkDestination.trim();
@@ -96,11 +99,15 @@ export function buildBookOffers(params: {
   const car = carLink(dest || place, '', '');
   const insurance = insuranceLink(dest || place, '', '');
 
-  return [
+  const hotelsTitle = params.stayLocal === 'in-town'
+    ? `A hotel in ${place}, if you stay over`
+    : `Hotels in ${place}`;
+
+  const cards: BookOfferCard[] = [
     {
       type: 'hotels',
       emoji: '🏨',
-      title: `Hotels in ${place}`,
+      title: hotelsTitle,
       estimate: bandEstimate(preview?.hotelBand, 'per night'),
       partners: [
         { partner: 'expedia', label: 'Expedia' },
@@ -146,4 +153,10 @@ export function buildBookOffers(params: {
       partners: [{ label: insurance.partner }],
     },
   ];
+
+  if (!params.stayLocal) return cards;
+  const allowed = new Set(stayLocalBookTypes(params.stayLocal));
+  return stayLocalBookTypes(params.stayLocal)
+    .map((type) => cards.find((card) => card.type === type))
+    .filter((card): card is BookOfferCard => !!card && allowed.has(card.type));
 }

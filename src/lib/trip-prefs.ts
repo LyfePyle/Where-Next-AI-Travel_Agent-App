@@ -4,8 +4,8 @@ import { z } from "zod";
  * Single source of truth for trip preferences schema
  * Aligned with TripPlannerFormData field names
  */
-/** single = one place; multi-city = several cities in one country; multi-country = region (e.g. Europe) */
-export const tripTypeEnum = z.enum(["single", "multi-city", "multi-country"]);
+/** single = one place; multi-city = several cities in one country; multi-country = region; stay-local = home city, no flights */
+export const tripTypeEnum = z.enum(["single", "multi-city", "multi-country", "stay-local"]);
 export type TripType = z.infer<typeof tripTypeEnum>;
 
 export const TripPrefsSchema = z.object({
@@ -24,6 +24,8 @@ export const TripPrefsSchema = z.object({
   tripType: tripTypeEnum.optional().default("single"),
   /** 2–15 stops; only used when tripType is multi-city or multi-country. 7 = "6-9", 10 = "10+" */
   numberOfStops: z.number().int().min(2).max(15).optional(),
+  /** stay-local only: in-town, day (~2h), or weekend (~5h by car, ferry, or train) */
+  localRange: z.enum(["in-town", "day", "weekend"]).optional(),
   vibes: z.union([z.array(z.string()), z.string()]).transform((val) => {
     // Handle both array and comma-separated string
     if (Array.isArray(val)) return val;

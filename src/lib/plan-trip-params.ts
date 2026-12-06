@@ -2,7 +2,7 @@
  * Shared Plan Trip URL prefill — the same keys Suggestions already writes forward.
  */
 
-export type PlanTripStyle = 'single' | 'multi' | 'surprise';
+export type PlanTripStyle = 'single' | 'multi' | 'surprise' | 'local';
 
 export type PlanTripPrefill = {
   tripStyle?: PlanTripStyle;
@@ -17,6 +17,7 @@ export type PlanTripPrefill = {
   adults?: number;
   kids?: number;
   stops?: { id: string; destination: string; startDate: string; endDate: string }[];
+  localRange?: 'in-town' | 'day' | 'weekend';
 };
 
 const BUDGET_MIN = 500;
@@ -63,6 +64,7 @@ export function parseTripStyleParam(raw: string | null): PlanTripStyle | undefin
   const v = raw.trim().toLowerCase();
   if (v === 'multi-city' || v === 'multi') return 'multi';
   if (v === 'surprise') return 'surprise';
+  if (v === 'stay-local' || v === 'local') return 'local';
   if (v === 'single') return 'single';
   return undefined;
 }
@@ -88,6 +90,12 @@ export function parsePlanTripSearchParams(
 
   const style = parseTripStyleParam(params.get('tripType') ?? params.get('mode'));
   if (style) out.tripStyle = style;
+
+  const range = params.get('localRange')?.trim().toLowerCase();
+  if (range === 'in-town' || range === 'day' || range === 'weekend') {
+    out.localRange = range;
+    if (!out.tripStyle) out.tripStyle = 'local';
+  }
 
   const details = params.get('additionalDetails')?.trim();
   if (details) out.additionalDetails = details.slice(0, 400);

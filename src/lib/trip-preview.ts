@@ -12,6 +12,14 @@
  * keeps its own AI content when reopened from Saved Trips (not just URL params).
  */
 
+import {
+  isStayLocalTripType,
+  normalizeGroundTravel,
+  parseLocalRange,
+  type GroundTravel,
+  type LocalRange,
+} from '@/lib/stay-local';
+
 export interface TripPreview {
   description?: string;
   whyItFits?: string;
@@ -24,6 +32,11 @@ export interface TripPreview {
   flightBand?: { min: number; max: number };
   hotelBand?: { min: number; max: number; style?: string; area?: string };
   from?: string;
+  tripType?: 'stay-local';
+  localRange?: LocalRange;
+  originCountry?: string;
+  destinationCountry?: string;
+  groundTravel?: GroundTravel;
 }
 
 export interface StopPreview extends TripPreview {
@@ -91,10 +104,13 @@ export function buildTripPreview(src: Record<string, unknown> | null | undefined
   const weatherIcon = str(src.weatherIcon) ?? str(weather?.icon);
   if (weatherIcon) p.weatherIcon = weatherIcon;
 
-  const flightBand = src.flightBand as Record<string, unknown> | undefined;
-  const fbMin = num(flightBand?.min) ?? num(src.flightMin);
-  const fbMax = num(flightBand?.max) ?? num(src.flightMax);
-  if (fbMin != null && fbMax != null) p.flightBand = { min: fbMin, max: fbMax };
+  const stayLocal = isStayLocalTripType(str(src.tripType));
+  if (!stayLocal) {
+    const flightBand = src.flightBand as Record<string, unknown> | undefined;
+    const fbMin = num(flightBand?.min) ?? num(src.flightMin);
+    const fbMax = num(flightBand?.max) ?? num(src.flightMax);
+    if (fbMin != null && fbMax != null) p.flightBand = { min: fbMin, max: fbMax };
+  }
 
   const hotelBand = src.hotelBand as Record<string, unknown> | undefined;
   const hbMin = num(hotelBand?.min) ?? num(src.hotelMin);
@@ -110,6 +126,19 @@ export function buildTripPreview(src: Record<string, unknown> | null | undefined
 
   const from = str(src.from);
   if (from) p.from = from;
+
+  if (stayLocal) {
+    p.tripType = 'stay-local';
+    const range = parseLocalRange(str(src.localRange));
+    if (range) {
+      p.localRange = range;
+      p.groundTravel = normalizeGroundTravel(src.groundTravel, range);
+    }
+    const originCountry = str(src.originCountry);
+    if (originCountry) p.originCountry = originCountry;
+    const destinationCountry = str(src.destinationCountry) ?? str(src.country);
+    if (destinationCountry) p.destinationCountry = destinationCountry;
+  }
 
   return p;
 }

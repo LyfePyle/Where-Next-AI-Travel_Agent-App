@@ -4,6 +4,7 @@ export type PlanTripStepId =
   | 'kind'
   | 'origin'
   | 'destination'
+  | 'range'
   | 'dates'
   | 'stops'
   | 'party'
@@ -14,7 +15,8 @@ export type PlanTripStepId =
 /** Visible Plan Trip steps for a style, in display order. */
 export function visiblePlanTripSteps(style: PlanTripStyle): PlanTripStepId[] {
   const steps: PlanTripStepId[] = ['kind', 'origin'];
-  if (style !== 'surprise') steps.push('destination');
+  if (style === 'local') steps.push('range');
+  else if (style !== 'surprise') steps.push('destination');
   steps.push('dates');
   if (style === 'multi') steps.push('stops');
   steps.push('party', 'budget', 'vibes', 'details');

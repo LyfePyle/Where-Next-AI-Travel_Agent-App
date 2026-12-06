@@ -11,6 +11,10 @@ export interface TravelNoteContext {
   isLastStop: boolean;
   prevCity?: string | null;
   nextCity?: string | null;
+  /** Set for stay-local trips so notes stay on the ground. */
+  stayLocal?: 'in-town' | 'day' | 'weekend' | null;
+  homeCity?: string | null;
+  groundLabel?: string | null;
 }
 
 export function resolveTravelNoteKind(input: {
@@ -50,6 +54,30 @@ export function fallbackTravelNote(
   const city = ctx.city.trim() || 'town';
   const nextCity = ctx.nextCity?.trim() || 'the next stop';
   const from = ctx.prevCity?.trim();
+
+  if (ctx.stayLocal) {
+    const home = ctx.homeCity?.trim() || 'home';
+    const how = ctx.groundLabel?.trim() || (ctx.stayLocal === 'in-town' ? 'Transit' : 'Drive');
+    const arrivalLocal =
+      ctx.stayLocal === 'in-town'
+        ? `You're already in ${city}. Start from home or a nearby bus stop and keep the first block easy.`
+        : `From ${home}, ${how.toLowerCase()} is the way into ${city}. Keep the first afternoon light.`;
+    const departureLocal =
+      ctx.stayLocal === 'in-town'
+        ? `Leave time to get home by transit or a short ride.`
+        : `Leave time for the ${how.toLowerCase()} back to ${home}. Check out before you head out.`;
+    const onwardLocal = `Checkout is the next morning. Pack tonight; ${how.toLowerCase()} is the hop to ${nextCity}.`;
+    switch (kind) {
+      case 'arrival':
+        return arrivalLocal;
+      case 'departure':
+        return departureLocal;
+      case 'onward':
+        return onwardLocal;
+      case 'both':
+        return ctx.isLastStop ? `${arrivalLocal} ${departureLocal}` : `${arrivalLocal} ${onwardLocal}`;
+    }
+  }
 
   const arrival = from
     ? `From ${from}, you'll typically arrive at ${city}'s airport or main station — taxi or the airport train/bus is the straightforward hop to your hotel. Keep the first afternoon light.`
@@ -99,7 +127,12 @@ export function applyTravelNotesToDays<
       delete next.travel_note_kind;
       return next;
     }
-    const text = day.travel_note?.trim() || fallbackTravelNote(kind, ctx);
+    const fallback = fallbackTravelNote(kind, ctx);
+    const written = day.travel_note?.trim();
+    const text =
+      written && (!ctx.stayLocal || !/\b(airports?|airfares?|flights?|flying)\b/i.test(written))
+        ? written
+        : fallback;
     return { ...day, travel_note: text, travel_note_kind: kind };
   });
 }

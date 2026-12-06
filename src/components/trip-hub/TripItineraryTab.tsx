@@ -20,11 +20,14 @@ import TourDaySuggestionCard, {
 import type { ItineraryBlock, TripItineraryDay } from '@/types/itinerary';
 import type { TripStop } from '@/types/trip';
 import { tripKnownNights } from '@/lib/trip-stops';
+import type { LocalRange } from '@/lib/stay-local';
+import Link from 'next/link';
 
 interface TripItineraryTabProps {
   tripId: string;
   stops: TripStop[];
   active: boolean;
+  stayLocal?: LocalRange | null;
 }
 
 const TIME_ICON: Record<string, string> = {
@@ -50,7 +53,7 @@ function stopLabel(stop: TripStop): string {
   return shortStopLabel(stop);
 }
 
-export default function TripItineraryTab({ tripId, stops, active }: TripItineraryTabProps) {
+export default function TripItineraryTab({ tripId, stops, active, stayLocal }: TripItineraryTabProps) {
   const router = useRouter();
   const [days, setDays] = useState<TripItineraryDay[]>([]);
   const [loading, setLoading] = useState(true);
@@ -559,6 +562,27 @@ export default function TripItineraryTab({ tripId, stops, active }: TripItinerar
         highlightedPointId={highlightedPointId}
         onSelectDay={selectDay}
       />
+
+      {stayLocal === 'in-town' && stops[0] && (
+        <Link
+          href={`/tour?city=${encodeURIComponent(stops[0].city?.trim() || stops[0].destination.split(',')[0]?.trim() || stops[0].destination)}&country=${encodeURIComponent(stops[0].country?.trim() || '')}&trip_id=${encodeURIComponent(tripId)}`}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 16,
+            padding: '10px 14px',
+            borderRadius: 10,
+            background: '#1C1917',
+            color: '#fff',
+            fontSize: 14,
+            fontWeight: 600,
+            textDecoration: 'none',
+          }}
+        >
+          Walking tour in {stops[0].city?.trim() || stops[0].destination.split(',')[0]?.trim()}
+        </Link>
+      )}
 
       {(generating || (!complete && !needsDayCount && days.length > 0)) && (
         <div

@@ -15,7 +15,11 @@ export interface TripSuggestion {
   crowdLevel: 'Low' | 'Medium' | 'High';
   seasonality: string;
   estimatedTotal: number;
-  flightBand: { min: number; max: number };
+  flightBand?: { min: number; max: number };
+  tripType?: 'stay-local';
+  localRange?: 'in-town' | 'day' | 'weekend';
+  originCountry?: string;
+  groundTravel?: { mode: 'drive' | 'ferry' | 'transit' | 'train'; minutes: number; label: string };
   hotelBand: { min: number; max: number; style: string; area: string };
   highlights: string[];
   whyItFits: string;
@@ -137,6 +141,7 @@ export function useStreamingSuggestions(): UseStreamingSuggestionsReturn {
                 setIsStreaming(false);
               } else if (event.type === 'error') {
                 console.warn('Stream error event:', event.message);
+                setError({ message: event.message || 'Could not find ideas. Try again.' });
               }
             } catch {
               // Ignore malformed lines

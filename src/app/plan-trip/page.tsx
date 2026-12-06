@@ -52,18 +52,27 @@ const VIBES = [
 
 const MAX_VIBES = 3;
 
-type TripStyle = 'single' | 'multi' | 'surprise';
+type TripStyle = 'single' | 'multi' | 'surprise' | 'local';
+type LocalRange = 'in-town' | 'day' | 'weekend';
 
 const TRIP_STYLES: { value: TripStyle; label: string; sub: string; icon: string }[] = [
   { value: 'single', label: 'One destination', sub: 'A single place to explore', icon: '📍' },
   { value: 'multi', label: 'Multi-city', sub: 'Several cities in one trip', icon: '🧭' },
   { value: 'surprise', label: 'Surprise me', sub: 'Let the AI choose', icon: '✦' },
+  { value: 'local', label: 'Stay local', sub: 'No flights from home', icon: '🏡' },
+];
+
+const LOCAL_RANGES: { value: LocalRange; label: string; sub: string }[] = [
+  { value: 'in-town', label: 'In town', sub: 'A plan in your own city' },
+  { value: 'day', label: 'Day trips', sub: 'Within about 2 hours' },
+  { value: 'weekend', label: 'Weekend away', sub: 'About 5 hours by car, ferry, or train' },
 ];
 
 export default function PlanTripPage() {
   const router = useRouter();
 
   const [tripStyle, setTripStyle] = useState<TripStyle>('single');
+  const [localRange, setLocalRange] = useState<LocalRange>('day');
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
   const [confirmedStop, setConfirmedStop] = useState<TripStop | null>(null);
@@ -92,6 +101,7 @@ export default function PlanTripPage() {
     );
     if (prefill.destination) setDestination(prefill.destination);
     if (prefill.tripStyle) setTripStyle(prefill.tripStyle);
+    if (prefill.localRange) setLocalRange(prefill.localRange);
     if (prefill.budget != null) setBudget(prefill.budget);
     if (prefill.additionalDetails) setAdditionalDetails(prefill.additionalDetails);
     if (prefill.vibes?.length) setVibes(prefill.vibes.slice(0, MAX_VIBES));
@@ -111,6 +121,7 @@ export default function PlanTripPage() {
 
   const isSurprise = tripStyle === 'surprise';
   const isMulti = tripStyle === 'multi';
+  const isLocal = tripStyle === 'local';
   const step = (id: PlanTripStepId) => planTripStepNumber(tripStyle, id);
 
   function toggleVibe(value: string) {
@@ -122,7 +133,19 @@ export default function PlanTripPage() {
   }
 
   function typedStops(): TripStop[] {
-    if (isSurprise) return [];
+    if (isSurprise || (isLocal && localRange !== 'in-town')) return [];
+    if (isLocal) {
+      const cleaned = cleanDestinationText(origin);
+      if (!cleaned) return [];
+      return [
+        {
+          id: 'stop-home',
+          destination: cleaned,
+          startDate: startDate || '',
+          endDate: endDate || '',
+        },
+      ];
+    }
     if (isMulti) {
       const filled = multiStops.filter((stop) => stop.destination.trim());
       if (filled.length > 0) return filled;
@@ -213,7 +236,20 @@ export default function PlanTripPage() {
     params.set('from', origin.trim());
 
     // Trip style → backend tripType. "surprise" has no destination, single trip.
-    if (isMulti) {
+    if (isLocal) {
+      params.set('tripType', 'stay-local');
+      params.set('localRange', localRange);
+      if (localRange === 'in-town' && origin.trim()) {
+        const homeStop = {
+          id: 'stop-home',
+          destination: origin.trim(),
+          startDate: startDate || '',
+          endDate: endDate || '',
+        };
+        params.set('destination', origin.trim());
+        params.set('stops', JSON.stringify([homeStop]));
+      }
+    } else if (isMulti) {
       params.set('tripType', 'multi-city');
       params.set('numberOfStops', String(Math.max(2, multiStops.length)));
     } else {
@@ -221,7 +257,7 @@ export default function PlanTripPage() {
     }
 
     // Destination only applies to single + multi (a region is fine for multi).
-    if (!isSurprise && resolvedStops.length > 0) {
+    if (!isSurprise && !isLocal && resolvedStops.length > 0) {
       if (isMulti) {
         params.set('stops', JSON.stringify(resolvedStops));
         params.set('destination', resolvedStops.map((s) => s.destination).join(' → '));
@@ -281,7 +317,7 @@ export default function PlanTripPage() {
     e.preventDefault();
 
     if (!origin.trim()) {
-      setOriginError('Please enter your home city so we can calculate flights.');
+      setOriginError('Please enter your home city.');
       return;
     }
     setOriginError('');
@@ -382,7 +418,7 @@ export default function PlanTripPage() {
             title="What kind of trip?"
             subtitle="Pick a style — you can change it any time"
           >
-            <div className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
               {TRIP_STYLES.map((style) => {
                 const active = tripStyle === style.value;
                 return (
@@ -425,7 +461,7 @@ export default function PlanTripPage() {
           <FormSection
             step={step('origin')}
             title="Where are you based?"
-            subtitle="Your home city — we use this to find flights"
+            subtitle="Your home city — used for travel times and flights"
           >
             <div>
               <PlaceSuggestInput
@@ -457,7 +493,50 @@ export default function PlanTripPage() {
             </div>
           </FormSection>
 
-          {!isSurprise && (
+          {isLocal && (
+            <FormSection
+              step={step('range')}
+              title="How far?"
+              subtitle="Travel is a drive, ferry, or train."
+            >
+              <div className="grid grid-cols-1 gap-2.5">
+                {LOCAL_RANGES.map((range) => {
+                  const active = localRange === range.value;
+                  return (
+                    <button
+                      key={range.value}
+                      type="button"
+                      onClick={() => setLocalRange(range.value)}
+                      style={{
+                        padding: '14px 16px',
+                        borderRadius: 12,
+                        border: `1.5px solid ${active ? '#1C1917' : '#E2DDD6'}`,
+                        background: active ? '#1C1917' : '#fff',
+                        color: active ? '#fff' : '#44403C',
+                        cursor: 'pointer',
+                        fontFamily: 'inherit',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <div style={{ fontSize: 14, fontWeight: 600 }}>{range.label}</div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          fontFamily: 'monospace',
+                          color: active ? 'rgba(255,255,255,0.65)' : '#9CA3AF',
+                          marginTop: 2,
+                        }}
+                      >
+                        {range.sub}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </FormSection>
+          )}
+
+          {!isSurprise && !isLocal && (
             <FormSection
               step={step('destination')}
               title={isMulti ? 'Which region or cities?' : 'Where do you want to go?'}
@@ -903,7 +982,13 @@ export default function PlanTripPage() {
             ) : (
               <>
                 <span>✦</span>
-                {isSurprise
+                {isLocal
+                  ? localRange === 'in-town'
+                    ? `Plan my days in ${origin.trim() || 'town'}`
+                    : localRange === 'day'
+                      ? `Find day trips from ${origin.trim() || 'home'}`
+                      : `Find a weekend away from ${origin.trim() || 'home'}`
+                  : isSurprise
                   ? 'Surprise me — find my perfect trip'
                   : isMulti
                     ? destination.trim()

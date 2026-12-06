@@ -33,6 +33,9 @@ import {
 export interface TripItineraryContext {
   vibes?: string | null;
   additionalDetails?: string | null;
+  stayLocal?: 'in-town' | 'day' | 'weekend' | null;
+  homeCity?: string | null;
+  groundLabel?: string | null;
 }
 
 function str(v: unknown): string {
@@ -147,6 +150,20 @@ export function extractTripItineraryContext(
     trip.suggestions && typeof trip.suggestions === 'object'
       ? (trip.suggestions as Record<string, unknown>)
       : {};
+  const overview =
+    suggestions.overview && typeof suggestions.overview === 'object'
+      ? (suggestions.overview as Record<string, unknown>)
+      : suggestions;
+  const range = str(overview.localRange);
+  const stayLocal =
+    str(overview.tripType) === 'stay-local' &&
+    (range === 'in-town' || range === 'day' || range === 'weekend')
+      ? range
+      : null;
+  const ground =
+    overview.groundTravel && typeof overview.groundTravel === 'object'
+      ? (overview.groundTravel as Record<string, unknown>)
+      : {};
 
   return {
     vibes: str(trip.vibe) || str(prefs.vibe) || null,
@@ -156,6 +173,9 @@ export function extractTripItineraryContext(
       str(suggestions.additionalDetails) ||
       str(suggestions.additional_details) ||
       null,
+    stayLocal,
+    homeCity: str(overview.from) || null,
+    groundLabel: str(ground.label) || null,
   };
 }
 
@@ -280,6 +300,9 @@ export async function generateItineraryForStop(
         isLastStop: stopIndex === stopCount - 1,
         prevCity: options?.prevCity,
         nextCity: options?.nextCity,
+        stayLocal: context.stayLocal,
+        homeCity: context.homeCity,
+        groundLabel: context.groundLabel,
       })
     ),
     cityFromStop(stop),
@@ -526,6 +549,9 @@ export async function applyItineraryToolCalls(
               isLastStop: idx === stops.length - 1,
               prevCity: neighbors.prevCity,
               nextCity: neighbors.nextCity,
+              stayLocal: context.stayLocal,
+              homeCity: context.homeCity,
+              groundLabel: context.groundLabel,
               dayIndex,
               currentBlocks: existing?.blocks ?? [],
               guidance,

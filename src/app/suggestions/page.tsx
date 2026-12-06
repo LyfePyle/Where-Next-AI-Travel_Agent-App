@@ -19,10 +19,11 @@ import {
 import { mergeExtraStopsIntoGroups } from '@/lib/nearby-places';
 import { redirectToLoginForTripSave } from '@/lib/pending-trip-save';
 import { planTripHrefFromSearchParams } from '@/lib/plan-trip-params';
+import { formatGroundTravel, parseLocalRange } from '@/lib/stay-local';
 import SuggestionsChat from '@/components/suggestions/SuggestionsChat';
 
 function getItineraryTeaser(suggestion: TripSuggestion): string[] {
-  if (suggestion.itineraryTeaser?.length) {
+  if (Array.isArray(suggestion.itineraryTeaser) && suggestion.itineraryTeaser.length) {
     return suggestion.itineraryTeaser.filter(Boolean).slice(0, 3);
   }
   if (suggestion.stops?.length) {
@@ -37,6 +38,19 @@ function resolveStopsForSave(
   startDate: string,
   endDate: string
 ): TripStop[] | undefined {
+  if (suggestion.tripType === 'stay-local' || suggestion.localRange) {
+    const placeName = suggestion.city?.trim() || suggestion.destination;
+    return [
+      {
+        id: 'stop-local',
+        destination: placeName,
+        city: suggestion.city,
+        country: suggestion.country,
+        startDate: startDate || '',
+        endDate: endDate || '',
+      },
+    ];
+  }
   const filledUrlStops = urlStops.filter((s) => s.destination.trim());
   const place = { city: suggestion.city, country: suggestion.country };
   if (filledUrlStops.length > 1) {
@@ -131,11 +145,18 @@ function SuggestionsContent() {
   );
   const tripTypeParam = searchParams.get('tripType');
   const tripType =
-    tripTypeParam === 'multi-city' || tripTypeParam === 'multi-country'
+    tripTypeParam === 'stay-local'
+      ? 'stay-local'
+      : tripTypeParam === 'multi-city' || tripTypeParam === 'multi-country'
       ? tripTypeParam
       : stops.length > 1
         ? 'multi-city'
         : 'single';
+  const localRange =
+    tripType === 'stay-local'
+      ? parseLocalRange(searchParams.get('localRange')) ??
+        (destination && destination.toLowerCase() === from.toLowerCase() ? 'in-town' : 'day')
+      : undefined;
   const numberOfStops = searchParams.get('numberOfStops')
     ? parseInt(searchParams.get('numberOfStops')!, 10)
     : stops.length > 1
@@ -167,6 +188,7 @@ function SuggestionsContent() {
       adults,
       kids,
       tripType,
+      localRange,
       numberOfStops:
         numberOfStops && numberOfStops >= 2 && numberOfStops <= 15 ? numberOfStops : undefined,
       maxFlightTime: searchParams.get('maxFlightTime')
@@ -188,6 +210,7 @@ function SuggestionsContent() {
       adults,
       kids,
       tripType,
+      localRange,
       numberOfStops,
       searchParams,
     ]
@@ -202,8 +225,11 @@ function SuggestionsContent() {
   const [isSavingSelection, setIsSavingSelection] = useState(false);
 
   const drillDownView = useMemo(
-    () => buildDrillDownView(stops, suggestions, compareSummary, destination),
-    [stops, suggestions, compareSummary, destination]
+    () =>
+      tripType === 'stay-local'
+        ? null
+        : buildDrillDownView(stops, suggestions, compareSummary, destination),
+    [tripType, stops, suggestions, compareSummary, destination]
   );
 
   const countryGroups = useMemo(
@@ -451,11 +477,22 @@ function SuggestionsContent() {
         <div className="text-center max-w-sm">
           <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mb-4"></div>
           <h2 className="text-xl font-semibold mb-2">
-            {destination ? `Finding trips to ${destination}…` : 'Finding perfect destinations'}
+            {localRange === 'in-town'
+              ? `Planning your days in ${from}…`
+              : localRange === 'day'
+                ? `Finding day trips from ${from}…`
+                : localRange === 'weekend'
+                  ? `Finding weekends away from ${from}…`
+                  : destination
+                    ? `Finding trips to ${destination}…`
+                    : 'Finding perfect destinations'}
           </h2>
           <p className="text-gray-600 text-sm">Our AI is analysing your preferences...</p>
           <div className="mt-6 space-y-2">
-            {['Checking flight routes...', 'Comparing hotel options...', 'Calculating your budget fit...'].map((msg, i) => (
+            {(localRange
+              ? ['Checking drive, ferry, and transit times...', 'Matching places to your vibes...', 'Keeping each idea to one stop...']
+              : ['Checking flight routes...', 'Comparing hotel options...', 'Calculating your budget fit...']
+            ).map((msg, i) => (
               <div
                 key={msg}
                 className="flex items-center gap-2 text-sm text-gray-500 justify-center"
@@ -716,8 +753,8 @@ function SuggestionsContent() {
                 <div className="flex items-center justify-between mt-3">
                   <div className="flex items-center space-x-4">
                     <div className="flex items-center space-x-2">
-                      <span className="text-lg">{suggestion.weather.icon}</span>
-                      <span className="text-sm text-gray-700">{suggestion.weather.temp}°C</span>
+                      <span className="text-lg">{suggestion.weather?.icon}</span>
+                      <span className="text-sm text-gray-700">{suggestion.weather?.temp}°C</span>
                     </div>
                     <div className={`px-2 py-1 rounded-full text-xs font-medium ${getCrowdLevelColor(suggestion.crowdLevel)}`}>
                       Crowd: {suggestion.crowdLevel}
@@ -753,25 +790,44 @@ function SuggestionsContent() {
                 {/* Price bands */}
                 <div className="grid grid-cols-3 gap-2 mt-3 text-sm">
                   <div className="bg-gray-50 p-2 rounded-lg">
-                    <div className="text-gray-600 text-xs mb-1">✈️ Airfare</div>
-                    <div className="font-semibold text-sm text-gray-900">
-                      {formatMoney(suggestion.flightBand.min, suggestion.currency ?? 'USD')}-
-                      {formatMoney(suggestion.flightBand.max, suggestion.currency ?? 'USD')}
-                    </div>
+                    {suggestion.localRange && suggestion.groundTravel ? (
+                      <>
+                        <div className="text-gray-600 text-xs mb-1">
+                          {suggestion.localRange === 'in-town' ? 'In town' : 'Getting there'}
+                        </div>
+                        <div className="font-semibold text-sm text-gray-900">
+                          {formatGroundTravel(suggestion.groundTravel)}
+                        </div>
+                      </>
+                    ) : suggestion.flightBand ? (
+                      <>
+                        <div className="text-gray-600 text-xs mb-1">✈️ Airfare</div>
+                        <div className="font-semibold text-sm text-gray-900">
+                          {formatMoney(suggestion.flightBand.min, suggestion.currency ?? 'USD')}-
+                          {formatMoney(suggestion.flightBand.max, suggestion.currency ?? 'USD')}
+                        </div>
+                      </>
+                    ) : null}
                   </div>
+                  {suggestion.hotelBand && (
                   <div className="bg-gray-50 p-2 rounded-lg">
-                    <div className="text-gray-600 text-xs mb-1">🏨 Hotel</div>
+                    <div className="text-gray-600 text-xs mb-1">
+                      {suggestion.localRange === 'in-town' ? 'Optional hotel' : '🏨 Hotel'}
+                    </div>
                     <div className="font-semibold text-sm text-gray-900">
                       {formatMoney(suggestion.hotelBand.min, suggestion.currency ?? 'USD')}-
                       {formatMoney(suggestion.hotelBand.max, suggestion.currency ?? 'USD')}/night
                     </div>
                     <div className="text-[11px] text-gray-800 line-clamp-1">{suggestion.hotelBand.style} • {suggestion.hotelBand.area}</div>
                   </div>
+                  )}
+                  {!suggestion.localRange && (
                   <div className="bg-gray-50 p-2 rounded-lg">
                     <div className="text-gray-600 text-xs mb-1">🚗 Transport</div>
                     <div className="font-semibold text-sm text-gray-900">Included</div>
                     <div className="text-[11px] text-gray-800 line-clamp-1">Local transit + transfers (est.)</div>
                   </div>
+                  )}
                 </div>
               </div>
 
@@ -892,7 +948,15 @@ function SuggestionsContent() {
                           endDate: endDate || undefined,
                           vibe: vibe || vibes[0] || undefined,
                           additionalDetails: additionalDetails || undefined,
-                          suggestion,
+                          suggestion: {
+                            ...suggestion,
+                            tripType: tripType === 'stay-local' ? 'stay-local' : suggestion.tripType,
+                            localRange: localRange ?? suggestion.localRange,
+                            from,
+                          },
+                          from,
+                          tripType: tripType === 'stay-local' ? 'stay-local' : undefined,
+                          localRange,
                           stops: resolvedStops,
                         };
                         const response = await fetch('/api/trips/saved', {
@@ -962,7 +1026,9 @@ function SuggestionsContent() {
                 {/* Affiliate footer */}
                 <div className="mt-3 text-center">
                   <p className="text-xs text-gray-500">
-                    Prices via <span className="text-blue-600">Booking.com</span> • <span className="text-blue-600">Skyscanner</span>
+                    {suggestion.localRange
+                      ? <>Prices via <span className="text-blue-600">Booking.com</span></>
+                      : <>Prices via <span className="text-blue-600">Booking.com</span> • <span className="text-blue-600">Skyscanner</span></>}
                   </p>
                 </div>
               </div>

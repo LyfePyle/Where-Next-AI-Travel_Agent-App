@@ -8,6 +8,15 @@ import { rateLimit } from '@/lib/rate-limit';
 import { hasCompareIntent } from '@/lib/compare-intent';
 import { fetchCompareSummary } from '@/lib/compare-summary';
 import seedSuggestions from '@/data/seed/suggestions.json';
+import {
+  isStayLocalTripType,
+  isHomePlace,
+  normalizeStayLocalSuggestion,
+  parseLocalRange,
+  stayLocalSystemPrompt,
+  stayLocalUserPrompt,
+  type LocalRange,
+} from '@/lib/stay-local';
 
 export const runtime = 'nodejs';
 
@@ -103,7 +112,17 @@ async function prepareSuggestion(
   exchange: { rate: number; target: string; source: 'live' | 'fallback' },
   prefs: ReturnType<typeof normalizePrefs>
 ): Promise<any> {
-  const enriched = await enrichWeather(suggestion);
+  const shaped = isStayLocalTripType(prefs.tripType)
+    ? {
+        ...normalizeStayLocalSuggestion(
+          suggestion,
+          parseLocalRange(prefs.localRange) ?? 'day',
+          prefs.from
+        ),
+        from: prefs.from,
+      }
+    : suggestion;
+  const enriched = await enrichWeather(shaped);
   const travelers = prefs.adults + prefs.kids;
   const normalizedTotal = normalizeEstimatedTotal(
     enriched.estimatedTotal,
@@ -122,6 +141,7 @@ async function maybeEnqueueCompare(
 ): Promise<void> {
   if (
     !openai ||
+    isStayLocalTripType(prefs.tripType) ||
     !hasCompareIntent(prefs.additionalDetails, prefs.destination ?? undefined)
   ) {
     return;
@@ -197,7 +217,9 @@ export async function POST(req: Request) {
     vibes: prefs.vibes,
     adults: prefs.adults,
     kids: prefs.kids,
-    tripType: prefs.tripType ?? 'single',
+    tripType: isStayLocalTripType(prefs.tripType)
+      ? `stay-local:${parseLocalRange(prefs.localRange) ?? 'day'}`
+      : prefs.tripType ?? 'single',
     numberOfStops: prefs.numberOfStops,
     destination: prefs.destination ?? undefined,
     stopsKey,
@@ -235,6 +257,12 @@ export async function POST(req: Request) {
     const stream = new ReadableStream({
       async start(controller) {
         const enc = new TextEncoder();
+        if (isStayLocalTripType(prefs.tripType)) {
+          controller.enqueue(enc.encode(JSON.stringify({ type: 'error', message: 'Stay-local ideas need the AI planner.' }) + '\n'));
+          controller.enqueue(enc.encode(JSON.stringify({ type: 'done' }) + '\n'));
+          controller.close();
+          return;
+        }
         for (const s of getDefaultSuggestions()) {
           const priced = await prepareSuggestion(s, exchange, prefs);
           controller.enqueue(enc.encode(JSON.stringify({ type: 'suggestion', data: priced, source: 'fallback' }) + '\n'));
@@ -254,7 +282,11 @@ export async function POST(req: Request) {
     ? { daily: prefs.budgetDaily, flights: prefs.budgetFlights, hotels: prefs.budgetHotels, total: prefs.budgetAmount }
     : null;
 
-  const isMulti = prefs.tripType === 'multi-city' || prefs.tripType === 'multi-country';
+  const stayLocalRange: LocalRange | null = isStayLocalTripType(prefs.tripType)
+    ? parseLocalRange(prefs.localRange) ?? 'day'
+    : null;
+  const stayLocalCap = stayLocalRange === 'in-town' ? 1 : 6;
+  const isMulti = !stayLocalRange && (prefs.tripType === 'multi-city' || prefs.tripType === 'multi-country');
   const numStopsRaw = (isMulti && prefs.numberOfStops) ? Math.min(15, Math.max(2, prefs.numberOfStops)) : 2;
   const stopsLabel = numStopsRaw === 7 ? '6-9 stops' : numStopsRaw >= 10 ? '10+ stops' : `${numStopsRaw} stops`;
   const stopsInstruction =
@@ -293,7 +325,7 @@ USER HAS ALREADY CHOSEN WHERE TO GO. Do NOT suggest unrelated countries or citie
 - destination field = itinerary title; city/country = primary place in that option.`
     : '';
 
-  const systemPrompt = `You are an expert travel planner. Output exactly 4 ${hasChosenDestination ? 'trip itinerary options' : 'travel destination suggestions'} as a JSON array.
+  const flightSystemPrompt = `You are an expert travel planner. Output exactly 4 ${hasChosenDestination ? 'trip itinerary options' : 'travel destination suggestions'} as a JSON array.
 CRITICAL RULES:
 1. estimatedTotal = TOTAL trip cost for ALL ${totalTravelers} travelers combined
 2. flightBand = per person round-trip costs
@@ -312,7 +344,24 @@ ${destinationInstruction}
 Output ONLY a raw JSON array of 4 objects â€” no wrapper, no markdown, no explanation.
 Each object must have: id, destination, country, city, fitScore, description, weather{temp,condition,icon}, crowdLevel, seasonality, estimatedTotal, flightBand{min,max}, hotelBand{min,max,style,area}, highlights, whyItFits, itineraryTeaser (array of 2-3 day-preview strings)${isMulti ? ', stops (array of city names), stopPreviews (array of per-city preview objects)' : ''}`;
 
-  const userPrompt = [
+  const systemPrompt = stayLocalRange
+    ? stayLocalSystemPrompt(stayLocalRange, prefs.from)
+    : flightSystemPrompt;
+
+  const userPrompt = stayLocalRange
+    ? stayLocalUserPrompt({
+        range: stayLocalRange,
+        from: prefs.from,
+        startDate: prefs.startDate,
+        endDate: prefs.endDate,
+        tripDuration: prefs.tripDuration,
+        adults: prefs.adults,
+        kids: prefs.kids,
+        budgetAmount: prefs.budgetAmount,
+        vibes: prefs.vibes,
+        additionalDetails: prefs.additionalDetails,
+      })
+    : [
     `Origin: ${prefs.from}`,
     hasChosenDestination ? `Chosen destination(s) — MUST appear in every suggestion:\n${chosenDestinationsLine}` : null,
     prefs.startDate && prefs.endDate
@@ -342,7 +391,7 @@ Each object must have: id, destination, country, city, fitScore, description, we
         const aiStream = await openai!.chat.completions.create({
           model: 'gpt-4o-mini',
           temperature: skipCache ? 0.85 : 0.7,
-          max_tokens: 2000,
+          max_tokens: stayLocalRange ? 3200 : 2000,
           stream: true,
           messages: [
             { role: 'system', content: systemPrompt },
@@ -373,6 +422,18 @@ Each object must have: id, destination, country, city, fitScore, description, we
             try {
               const s = JSON.parse(objStr);
               if (s.destination && s.city) {
+                if (
+                  stayLocalRange &&
+                  stayLocalRange !== 'in-town' &&
+                  (isHomePlace(s.city, prefs.from) || isHomePlace(s.destination, prefs.from))
+                ) {
+                  found = true;
+                  continue;
+                }
+                if (stayLocalRange && collected.length >= stayLocalCap) {
+                  found = true;
+                  continue;
+                }
                 s.id = s.id || `ai_${Date.now()}_${collected.length}`;
                 const priced = await prepareSuggestion(s, exchange, prefs);
                 collected.push(priced);
@@ -390,6 +451,7 @@ Each object must have: id, destination, country, city, fitScore, description, we
             let all = JSON.parse(clean);
             if (!Array.isArray(all)) all = all.suggestions ?? [];
             for (const s of all) {
+              if (stayLocalRange && collected.length >= stayLocalCap) break;
               s.id = s.id || `ai_${Date.now()}_${collected.length}`;
               const priced = await prepareSuggestion(s, exchange, prefs);
               collected.push(priced);
@@ -403,17 +465,25 @@ Each object must have: id, destination, country, city, fitScore, description, we
 
         if (collected.length > 0) {
           suggestionCache.set(cacheKey, collected);
-        } else {
+        } else if (!stayLocalRange) {
           for (const s of getDefaultSuggestions()) {
             const priced = await prepareSuggestion(s, exchange, prefs);
             enqueue({ type: 'suggestion', data: priced, source: 'fallback' });
             await new Promise((r) => setTimeout(r, 100));
           }
+        } else {
+          enqueue({ type: 'error', message: 'Could not find stay-local ideas. Try again.' });
         }
 
         enqueue({ type: 'done', count: collected.length });
       } catch (err: any) {
         console.error('Streaming AI error:', err?.message);
+        if (stayLocalRange) {
+          enqueue({ type: 'error', message: 'Could not find stay-local ideas. Try again.' });
+          enqueue({ type: 'done', count: collected.length, fallback: true });
+          controller.close();
+          return;
+        }
         for (const s of getDefaultSuggestions()) {
           const priced = await prepareSuggestion(s, exchange, prefs);
           enqueue({ type: 'suggestion', data: priced, source: 'fallback' });

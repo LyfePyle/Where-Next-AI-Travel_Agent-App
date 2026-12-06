@@ -8,6 +8,7 @@ import { useState, Suspense, useCallback, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import BookTab from '@/components/trip-hub/BookTab';
+import { stayLocalChecklist } from '@/lib/stay-local';
 import {
   parseStoredSuggestions,
 } from '@/lib/trip-preview';
@@ -829,18 +830,25 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
                   overflow: 'hidden',
                 }}
               >
-                {[
-                  'Book flights',
-                  'Book accommodation',
-                  'Check passport expiry (6 months from travel)',
-                  'Arrange travel insurance',
-                  'Notify bank of travel dates',
-                  'Check visa requirements',
-                  'Book airport transfer',
-                  'Download offline maps',
-                  'Pack travel adaptor / charger',
-                  'Add confirmations to Documents tab',
-                ].map((item) => (
+                {(tripOverview.tripType === 'stay-local' && tripOverview.localRange
+                  ? stayLocalChecklist(
+                      tripOverview.localRange,
+                      tripOverview.originCountry,
+                      tripOverview.destinationCountry
+                    )
+                  : [
+                      'Book flights',
+                      'Book accommodation',
+                      'Check passport expiry (6 months from travel)',
+                      'Arrange travel insurance',
+                      'Notify bank of travel dates',
+                      'Check visa requirements',
+                      'Book airport transfer',
+                      'Download offline maps',
+                      'Pack travel adaptor / charger',
+                      'Add confirmations to Documents tab',
+                    ]
+                ).map((item) => (
                   <ChecklistItem key={item} label={item} />
                 ))}
               </div>
@@ -884,6 +892,9 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
             stops={displayStops}
             overview={tripOverview}
             stopPreviews={stopPreviews}
+            stayLocal={
+              tripOverview.tripType === 'stay-local' ? tripOverview.localRange : null
+            }
           />
         )}
 
@@ -969,7 +980,14 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
         )}
 
         {activeTab === 'itinerary' && (
-          <TripItineraryTab tripId={trip.id} stops={stops} active={activeTab === 'itinerary'} />
+          <TripItineraryTab
+            tripId={trip.id}
+            stops={stops}
+            active={activeTab === 'itinerary'}
+            stayLocal={
+              tripOverview.tripType === 'stay-local' ? tripOverview.localRange : null
+            }
+          />
         )}
 
         {activeTab === 'budget' && (

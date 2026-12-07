@@ -12,8 +12,10 @@
  *   NEXT_PUBLIC_RENTALCARS_AFFILIATE_ID=            <- pending
  *   NEXT_PUBLIC_WORLDNOMADS_AFFILIATE_ID=           <- pending
  *   NEXT_PUBLIC_TP_MARKER / NEXT_PUBLIC_TP_TRS     <- Travelpayouts
+ *   NEXT_PUBLIC_CJ_PID                             <- CJ site id (Expedia Canada)
  */
 
+import { cjDeepLink, cjPublisherId } from '@/lib/cj';
 import { airaloLink, klookLink } from '@/lib/travelpayouts';
 
 const IDS = {
@@ -26,13 +28,15 @@ const IDS = {
 };
 
 /**
- * Creator-program homepage shortlink. Use only when we have no destination to
- * search — it cannot carry a city/region (that's why Bali used to land on
- * generic Expedia). Destination-aware links use Expedia's public search URLs.
+ * Creator-program homepage shortlink. Used only when CJ tracking is off and
+ * we have no city to search. Destination searches use expedia.ca, then the
+ * CJ deep link when NEXT_PUBLIC_CJ_PID is set.
  */
 const EXPEDIA_TRACKED_URL =
   process.env.NEXT_PUBLIC_EXPEDIA_AFFILIATE_URL ??
   'https://expedia.com/affiliates/expedia-home.oTHKuON';
+
+const EXPEDIA_CA_ORIGIN = 'https://www.expedia.ca';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -40,7 +44,12 @@ function isIsoDate(value: string | undefined): value is string {
   return !!value && ISO_DATE.test(value);
 }
 
-/** Build an expedia.com URL with correctly encoded query params. */
+/** Homepage when there is nothing to search. CJ uses expedia.ca; otherwise the creator shortlink. */
+function expediaFallbackUrl(): string {
+  return cjPublisherId() ? `${EXPEDIA_CA_ORIGIN}/` : EXPEDIA_TRACKED_URL;
+}
+
+/** Build an expedia.ca URL with correctly encoded query params. */
 function expediaSearchUrl(
   path: string,
   params: Record<string, string | undefined>
@@ -51,7 +60,7 @@ function expediaSearchUrl(
     sp.set(key, value);
   }
   const qs = sp.toString();
-  return `https://www.expedia.com${path}${qs ? `?${qs}` : ''}`;
+  return `${EXPEDIA_CA_ORIGIN}${path}${qs ? `?${qs}` : ''}`;
 }
 
 function expediaLink(
@@ -66,7 +75,7 @@ function expediaLink(
     label,
     sublabel: 'via Expedia',
     emoji,
-    url,
+    url: cjDeepLink(url),
   };
 }
 
@@ -108,7 +117,7 @@ export function expediaHotelLink(
         rooms: '1',
         adults: String(adults || 2),
       })
-    : EXPEDIA_TRACKED_URL;
+    : expediaFallbackUrl();
   return expediaLink('hotels', `Hotels in ${dest}`, '🏨', url);
 }
 
@@ -150,7 +159,7 @@ export function expediaFlightLink(
   const to = dest.trim().split(',')[0]?.trim() || dest.trim();
   const from = origin.trim() || 'Vancouver';
   if (!to) {
-    return expediaLink('flights', `Flights to ${dest}`, '✈️', EXPEDIA_TRACKED_URL);
+    return expediaLink('flights', `Flights to ${dest}`, '✈️', expediaFallbackUrl());
   }
 
   const roundtrip = isIsoDate(returnDate);
@@ -254,7 +263,7 @@ function expediaThingsToDoUrl(dest: string): string {
   const location = dest.trim();
   return location
     ? expediaSearchUrl('/things-to-do/search', { location })
-    : EXPEDIA_TRACKED_URL;
+    : expediaFallbackUrl();
 }
 
 export function expediaActivityLink(dest: string): AffiliateLink {
@@ -282,17 +291,17 @@ export function expediaCarLink(
         date1: isIsoDate(pickupDate) ? pickupDate : undefined,
         date2: isIsoDate(dropoffDate) ? dropoffDate : undefined,
       })
-    : EXPEDIA_TRACKED_URL;
+    : expediaFallbackUrl();
   return expediaLink('cars', `Car hire in ${dest}`, '🚗', url);
 }
 
-/** Insurance has no destination search on Expedia — keep the tracked homepage. */
+/** Insurance has no destination search on Expedia — Canada homepage until World Nomads. */
 export function expediaInsuranceLink(dest: string): AffiliateLink {
   return expediaLink(
     'insurance',
     `Travel insurance for ${dest}`,
     '🛡️',
-    EXPEDIA_TRACKED_URL
+    expediaFallbackUrl()
   );
 }
 

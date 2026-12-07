@@ -8,15 +8,26 @@ import {
   viatorLink,
 } from '@/lib/affiliates';
 
+/** CJ wraps the expedia.ca page in ?url=. Tests assert on that inner page. */
+function expediaPage(url: string): URL {
+  const outer = new URL(url);
+  if (outer.hostname === 'www.jdoqocy.com') {
+    const inner = outer.searchParams.get('url');
+    if (!inner) throw new Error('CJ link missing url');
+    return new URL(inner);
+  }
+  return outer;
+}
+
 function destParam(url: string, key: string): string | null {
-  return new URL(url).searchParams.get(key);
+  return expediaPage(url).searchParams.get(key);
 }
 
 describe('expediaHotelLink', () => {
   it('puts Bali in Expedia Hotel-Search destination (not the homepage shortlink)', () => {
     const link = expediaHotelLink('Bali', '2026-10-01', '2026-10-08', 2);
-    const url = new URL(link.url);
-    expect(url.hostname).toBe('www.expedia.com');
+    const url = expediaPage(link.url);
+    expect(url.hostname).toBe('www.expedia.ca');
     expect(url.pathname).toBe('/Hotel-Search');
     expect(url.pathname).not.toBe('/Hotels-Search');
     expect(destParam(link.url, 'destination')).toBe('Bali');
@@ -34,7 +45,24 @@ describe('expediaHotelLink', () => {
   it('is not Bali-specific — Bangkok uses the same destination query', () => {
     const link = expediaHotelLink('Bangkok', '2026-12-01', '2026-12-06', 2);
     expect(destParam(link.url, 'destination')).toBe('Bangkok');
-    expect(new URL(link.url).pathname).toBe('/Hotel-Search');
+    expect(expediaPage(link.url).pathname).toBe('/Hotel-Search');
+  });
+
+  it('wraps the expedia.ca search in the CJ click URL when the publisher id is set', () => {
+    const prev = process.env.NEXT_PUBLIC_CJ_PID;
+    process.env.NEXT_PUBLIC_CJ_PID = '101760865';
+    try {
+      const link = expediaHotelLink('Lisbon', '2027-07-16', '2027-07-24', 2);
+      const target =
+        'https://www.expedia.ca/Hotel-Search?destination=Lisbon&startDate=2027-07-16&endDate=2027-07-24&rooms=1&adults=2';
+      expect(link.url).toBe(
+        `https://www.jdoqocy.com/click-101760865-13859169?url=${encodeURIComponent(target)}`
+      );
+      expect(link.url).toContain('url=');
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_CJ_PID;
+      else process.env.NEXT_PUBLIC_CJ_PID = prev;
+    }
   });
 });
 
@@ -54,7 +82,8 @@ describe('expediaFlightLink', () => {
       '2026-12-06',
       2
     );
-    expect(new URL(bali.url).pathname).toBe('/Flights-Search');
+    expect(expediaPage(bali.url).pathname).toBe('/Flights-Search');
+    expect(expediaPage(bali.url).hostname).toBe('www.expedia.ca');
     expect(destParam(bali.url, 'leg1')).toContain('to:Bali');
     expect(destParam(bali.url, 'leg1')).toContain('from:Vancouver');
     expect(destParam(bangkok.url, 'leg1')).toContain('to:Bangkok');

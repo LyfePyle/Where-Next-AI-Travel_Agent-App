@@ -51,6 +51,10 @@ AFFILIATES_ENABLED=true
 # back to this until a partner below is approved). Generate in the Expedia
 # Creator dashboard; paste the full URL here.
 NEXT_PUBLIC_EXPEDIA_AFFILIATE_URL=https://expedia.com/affiliates/expedia-home.oTHKuON
+# CJ publisher website id. Wraps Expedia Canada links as
+# https://www.jdoqocy.com/click-{PID}-13859169?url={expedia.ca page}
+# Vercel: Project → Settings → Environment Variables. Production, type Config.
+NEXT_PUBLIC_CJ_PID=
 # Add real IDs only when approved — a placeholder would build a broken link.
 NEXT_PUBLIC_BOOKING_AFFILIATE_ID=
 NEXT_PUBLIC_SKYSCANNER_AFFILIATE_ID=

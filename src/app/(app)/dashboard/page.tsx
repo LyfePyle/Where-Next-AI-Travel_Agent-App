@@ -179,10 +179,10 @@ function PlannedTripCard({ trip }: { trip: PlannedTrip }) {
         </div>
         <div className="flex items-center gap-2">
           <Link
-            href={`/my-trip/${trip.id}?tab=book`}
+            href={`/my-trip/${trip.id}?tab=bookings`}
             className="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-slate-400 transition-colors"
           >
-            Book
+            Bookings
           </Link>
           <Link
             href={`/my-trip/${trip.id}`}

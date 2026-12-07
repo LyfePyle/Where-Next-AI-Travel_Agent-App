@@ -7,8 +7,7 @@
 import { useState, Suspense, useCallback, useEffect, useRef, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import BookTab from '@/components/trip-hub/BookTab';
-import { stayLocalChecklist } from '@/lib/stay-local';
+import BookingsTab from '@/components/trip-hub/BookingsTab';
 import {
   parseStoredSuggestions,
 } from '@/lib/trip-preview';
@@ -61,7 +60,13 @@ export interface Booking {
   traveler_email?: string;
 }
 
-type TabId = 'overview' | 'book' | 'documents' | 'itinerary' | 'budget';
+type TabId = 'overview' | 'bookings' | 'itinerary' | 'budget';
+
+function resolveTab(value: string | null): TabId {
+  if (value === 'book' || value === 'documents' || value === 'bookings') return 'bookings';
+  if (value === 'itinerary' || value === 'budget' || value === 'overview') return value;
+  return 'overview';
+}
 
 interface TripHubProps {
   trip: Trip;
@@ -90,72 +95,6 @@ function bookingAmountCents(booking: Booking): number | null {
   if (typeof booking.total_amount_cents === 'number') return booking.total_amount_cents;
   if (typeof booking.total_amount === 'number') return booking.total_amount;
   return null;
-}
-
-function ChecklistItem({ label }: { label: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <label
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        padding: '9px 12px',
-        borderBottom: '1px solid #F5F0E8',
-        cursor: 'pointer',
-        fontSize: 13,
-        color: done ? '#78716C' : '#44403C',
-        textDecoration: done ? 'line-through' : 'none',
-      }}
-    >
-      <input
-        type="checkbox"
-        checked={done}
-        onChange={() => setDone((v) => !v)}
-        style={{ width: 15, height: 15, accentColor: '#D97706', cursor: 'pointer' }}
-      />
-      {label}
-    </label>
-  );
-}
-
-function DocSlot({ icon, label }: { icon: string; label: string }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        background: '#fff',
-        border: '1px dashed #D6CFC4',
-        borderRadius: 8,
-        padding: '12px 14px',
-      }}
-    >
-      <span style={{ fontSize: '1.1rem' }}>{icon}</span>
-      <span style={{ flex: 1, fontSize: 13, color: '#44403C' }}>{label}</span>
-      <button
-        type="button"
-        style={{
-          fontSize: 11,
-          fontFamily: 'monospace',
-          textTransform: 'uppercase',
-          letterSpacing: '0.05em',
-          padding: '4px 10px',
-          borderRadius: 6,
-          border: '1px solid #D6CFC4',
-          background: '#F5F0E8',
-          color: '#78716C',
-          cursor: 'pointer',
-        }}
-        onClick={() =>
-          alert('Document upload coming soon — connect Supabase Storage to enable this.')
-        }
-      >
-        + Add
-      </button>
-    </div>
-  );
 }
 
 function UtilBtn({
@@ -210,9 +149,8 @@ function UtilBtn({
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'overview', label: '🗺 Overview' },
-  { id: 'book', label: '🔗 Book' },
-  { id: 'documents', label: '📄 Documents' },
   { id: 'itinerary', label: '📅 Itinerary' },
+  { id: 'bookings', label: '🎟️ Bookings' },
   { id: 'budget', label: '💰 Budget' },
 ];
 
@@ -220,10 +158,11 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toasts, addToast, removeToast } = useToast();
-  const tabParam = searchParams.get('tab') as TabId | null;
-  const [activeTab, setActiveTab] = useState<TabId>(
-    tabParam && TABS.some((t) => t.id === tabParam) ? tabParam : 'overview'
-  );
+  const tabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<TabId>(resolveTab(tabParam));
+  useEffect(() => {
+    if (tabParam) setActiveTab(resolveTab(tabParam));
+  }, [tabParam]);
   const [isSaving, setIsSaving] = useState(false);
   const [nightsInput, setNightsInput] = useState('');
   const [draftFlexibleMonths, setDraftFlexibleMonths] = useState<string[]>([]);
@@ -1027,40 +966,6 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
             </div>
 
             <div style={{ marginBottom: '1.75rem' }}>
-              <SectionTitle>Pre-trip checklist</SectionTitle>
-              <div
-                style={{
-                  background: '#fff',
-                  borderRadius: 12,
-                  border: '1px solid #EAE3D5',
-                  overflow: 'hidden',
-                }}
-              >
-                {(tripOverview.tripType === 'stay-local' && tripOverview.localRange
-                  ? stayLocalChecklist(
-                      tripOverview.localRange,
-                      tripOverview.originCountry,
-                      tripOverview.destinationCountry
-                    )
-                  : [
-                      'Book flights',
-                      'Book accommodation',
-                      'Check passport expiry (6 months from travel)',
-                      'Arrange travel insurance',
-                      'Notify bank of travel dates',
-                      'Check visa requirements',
-                      'Book airport transfer',
-                      'Download offline maps',
-                      'Pack travel adaptor / charger',
-                      'Add confirmations to Documents tab',
-                    ]
-                ).map((item) => (
-                  <ChecklistItem key={item} label={item} />
-                ))}
-              </div>
-            </div>
-
-            <div style={{ marginBottom: '1.75rem' }}>
               <SectionTitle>Quick tools</SectionTitle>
               <div
                 style={{
@@ -1090,99 +995,26 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
           </>
         )}
 
-        {activeTab === 'book' && (
-          <BookTab
+        {activeTab === 'bookings' && (
+          <BookingsTab
             tripId={trip.id}
-            adults={trip.adults ?? 2}
+            adults={trip.adults ?? 1}
+            kids={trip.kids ?? 0}
             origin={tripOverview.from}
             stops={displayStops}
-            overview={tripOverview}
-            stopPreviews={stopPreviews}
             stayLocal={
               tripOverview.tripType === 'stay-local' ? tripOverview.localRange : null
             }
+            originCountry={tripOverview.originCountry}
+            destinationCountry={tripOverview.destinationCountry}
+            tripType={
+              tripOverview.tripType === 'stay-local'
+                ? 'stay-local'
+                : displayStops.length > 1
+                  ? 'multi-city'
+                  : 'single'
+            }
           />
-        )}
-
-        {activeTab === 'documents' && (
-          <>
-            <p style={{ fontSize: 14, color: '#78716C', marginBottom: '1.5rem', lineHeight: 1.65 }}>
-              Keep all your travel documents in one place. Add confirmations once — access them
-              anywhere.
-            </p>
-            <div style={{ marginBottom: '1.75rem' }}>
-              <SectionTitle>Your documents</SectionTitle>
-              <div
-                style={{
-                  background: '#fff',
-                  borderRadius: 12,
-                  border: '1px solid #EAE3D5',
-                  padding: '1rem',
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  gap: 10,
-                }}
-              >
-                <DocSlot icon="✈️" label="Flight confirmation" />
-                <DocSlot icon="🏨" label="Hotel confirmation" />
-                <DocSlot icon="🎫" label="Boarding pass" />
-                <DocSlot icon="🛡️" label="Travel insurance" />
-                <DocSlot icon="📄" label="Visa / entry docs" />
-                <DocSlot icon="🚗" label="Car hire voucher" />
-              </div>
-            </div>
-            <div style={{ marginBottom: '1.75rem' }}>
-              <SectionTitle>Key information</SectionTitle>
-              <div
-                style={{
-                  background: '#fff',
-                  borderRadius: 12,
-                  border: '1px solid #EAE3D5',
-                  padding: '1.1rem',
-                }}
-              >
-                {[
-                  {
-                    label: 'Destination',
-                    value: stops.map((s) => s.destination).join(' → ') || trip.destination,
-                  },
-                  { label: 'Check-in', value: trip.start_date ? fmt(trip.start_date) : '—' },
-                  { label: 'Check-out', value: trip.end_date ? fmt(trip.end_date) : '—' },
-                  {
-                    label: 'Travellers',
-                    value: `${trip.adults ?? 1} adult${(trip.adults ?? 1) !== 1 ? 's' : ''}${trip.kids ? ` + ${trip.kids} child${trip.kids !== 1 ? 'ren' : ''}` : ''}`,
-                  },
-                  ...(booking?.id
-                    ? [{ label: 'Booking ref', value: booking.id.slice(0, 8).toUpperCase() }]
-                    : []),
-                ].map(({ label, value }) => (
-                  <div
-                    key={label}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      fontSize: 13,
-                      borderBottom: '1px solid #F5F0E8',
-                      padding: '9px 4px',
-                    }}
-                  >
-                    <span
-                      style={{
-                        color: '#78716C',
-                        fontFamily: 'monospace',
-                        fontSize: 10,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      {label}
-                    </span>
-                    <span style={{ fontWeight: 500 }}>{value}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </>
         )}
 
         {activeTab === 'itinerary' && (

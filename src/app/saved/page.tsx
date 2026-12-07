@@ -394,7 +394,7 @@ export default function SavedPage() {
                     Open trip hub
                   </Link>
                   <Link
-                    href={`/my-trip/${trip.id}?tab=book`}
+                    href={`/my-trip/${trip.id}?tab=bookings`}
                     style={{
                       textAlign: 'center',
                       border: '1px solid #E0E7FF',
@@ -408,7 +408,7 @@ export default function SavedPage() {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    Book →
+                    Bookings →
                   </Link>
                 </div>
               </div>

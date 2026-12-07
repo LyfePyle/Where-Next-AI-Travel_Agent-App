@@ -346,7 +346,7 @@ function TripSummaryContent() {
             <h2 className="text-sm font-semibold text-slate-900 mb-4">What to do next</h2>
             <ol className="space-y-3 text-sm text-slate-600 list-decimal list-inside">
               <li>Use the partner links above to book flights, hotels, and activities.</li>
-              <li>Save confirmation emails to your trip hub Documents tab when you&apos;re done.</li>
+              <li>Save confirmation files on the Bookings tab when you&apos;re done.</li>
               <li>Track affiliate clicks and trip details from your dashboard.</li>
             </ol>
           </div>
@@ -355,7 +355,7 @@ function TripSummaryContent() {
             {trip.id ? (
               <>
                 <Link
-                  href={`/my-trip/${trip.id}?tab=book`}
+                  href={`/my-trip/${trip.id}?tab=bookings`}
                   className="flex items-center justify-center gap-2 bg-slate-900 text-white py-3 rounded-2xl text-sm font-semibold hover:bg-slate-700 transition-colors shadow-lg shadow-slate-900/20"
                 >
                   Open trip hub

@@ -484,7 +484,7 @@ export default function TripDetailsEnhanced({
 
             {hubTripId && (
               <Link
-                href={`/my-trip/${hubTripId}?tab=book`}
+                href={`/my-trip/${hubTripId}?tab=bookings`}
                 style={{
                   display: 'block',
                   width: '100%',
@@ -500,7 +500,7 @@ export default function TripDetailsEnhanced({
                   boxSizing: 'border-box',
                 }}
               >
-                🔗 Book flights, hotels & activities →
+                Bookings →
               </Link>
             )}
 

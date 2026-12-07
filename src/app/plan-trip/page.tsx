@@ -12,6 +12,9 @@ import StopsBuilder, { makeEmptyStop } from '@/components/StopsBuilder';
 import type { PlaceSuggestion } from '@/lib/place-suggest';
 import { cleanDestinationText, isRegionDestination } from '@/lib/home-trip-hints';
 import { parsePlanTripSearchParams } from '@/lib/plan-trip-params';
+import { appendDateSearchParams, type AppliedDates, type FlexibleLength } from '@/lib/date-range';
+import DateRangePicker from '@/components/DateRangePicker';
+import { nightsBetween } from '@/lib/trip-stops';
 import {
   applyConfirmedPlace,
   gateForValidation,
@@ -78,6 +81,9 @@ export default function PlanTripPage() {
   const [confirmedStop, setConfirmedStop] = useState<TripStop | null>(null);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [flexibleMonths, setFlexibleMonths] = useState<string[]>([]);
+  const [flexibleLength, setFlexibleLength] = useState<FlexibleLength | null>(null);
+  const [flexibleNights, setFlexibleNights] = useState<number | null>(null);
   const [adults, setAdults] = useState(2);
   const [kids, setKids] = useState(0);
   const [budget, setBudget] = useState(3000);
@@ -108,8 +114,16 @@ export default function PlanTripPage() {
     if (prefill.origin) setOrigin(prefill.origin);
     if (prefill.adults != null) setAdults(prefill.adults);
     if (prefill.kids != null) setKids(prefill.kids);
-    if (prefill.startDate) setStartDate(prefill.startDate);
-    if (prefill.endDate) setEndDate(prefill.endDate);
+    if (prefill.dateMode === 'flexible' && prefill.flexibleMonths?.length) {
+      setStartDate('');
+      setEndDate('');
+      setFlexibleMonths(prefill.flexibleMonths);
+      setFlexibleLength(prefill.flexibleLength ?? 'week');
+      setFlexibleNights(prefill.flexibleNights ?? 7);
+    } else {
+      if (prefill.startDate) setStartDate(prefill.startDate);
+      if (prefill.endDate) setEndDate(prefill.endDate);
+    }
     if (prefill.stops && prefill.stops.length >= 2) {
       setMultiStops(prefill.stops);
     } else if (prefill.numberOfStops) {
@@ -263,27 +277,30 @@ export default function PlanTripPage() {
         params.set('destination', resolvedStops.map((s) => s.destination).join(' → '));
         const first = resolvedStops[0];
         const last = resolvedStops[resolvedStops.length - 1];
-        if (startDate) params.set('startDate', startDate);
-        else if (first.startDate) params.set('startDate', first.startDate);
-        if (endDate) params.set('endDate', endDate);
-        else if (last.endDate) params.set('endDate', last.endDate);
+        if (!flexibleMonths.length) {
+          if (startDate) params.set('startDate', startDate);
+          else if (first.startDate) params.set('startDate', first.startDate);
+          if (endDate) params.set('endDate', endDate);
+          else if (last.endDate) params.set('endDate', last.endDate);
+        }
       } else {
         params.set('stops', JSON.stringify(resolvedStops));
         params.set('destination', resolvedStops.map((s) => s.destination).join(' → '));
       }
     }
 
-    if (startDate) params.set('startDate', startDate);
-    if (endDate) params.set('endDate', endDate);
-    if (startDate && endDate) {
-      const nights = Math.max(
-        1,
-        Math.round(
-          (new Date(endDate).getTime() - new Date(startDate).getTime()) / 86_400_000
-        )
-      );
-      params.set('tripDuration', String(nights));
-    }
+    appendDateSearchParams(params, {
+      startDate,
+      endDate,
+      flexibleMonths,
+      flexibleLength,
+      nights:
+        flexibleMonths.length && flexibleNights
+          ? flexibleNights
+          : startDate && endDate
+            ? nightsBetween(startDate, endDate)
+            : null,
+    });
     if (vibes.length) params.set('vibes', vibes.join(','));
     if (additionalDetails.trim()) params.set('additionalDetails', additionalDetails.trim());
 
@@ -348,13 +365,18 @@ export default function PlanTripPage() {
 
   const tripNights =
     startDate && endDate
-      ? Math.max(
-          0,
-          Math.round(
-            (new Date(endDate).getTime() - new Date(startDate).getTime()) / 86_400_000
-          )
-        )
-      : null;
+      ? nightsBetween(startDate, endDate)
+      : flexibleMonths.length && flexibleNights
+        ? flexibleNights
+        : null;
+
+  function applyDates(next: AppliedDates) {
+    setStartDate(next.startDate);
+    setEndDate(next.endDate);
+    setFlexibleMonths(next.flexibleMonths);
+    setFlexibleLength(next.flexibleLength);
+    setFlexibleNights(next.flexibleMonths.length ? next.nights : null);
+  }
 
   return (
     <div
@@ -619,40 +641,14 @@ export default function PlanTripPage() {
               optional
               subtitle="Set a trip length and we'll even-split nights across your stops — then drag to adjust"
             >
-              <div className="grid grid-cols-1 min-[480px]:grid-cols-2 gap-3">
-                <div>
-                  <label style={labelStyle}>Departure</label>
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    min={new Date().toISOString().split('T')[0]}
-                    style={inputStyle}
-                  />
-                </div>
-                <div>
-                  <label style={labelStyle}>Return</label>
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    min={startDate || new Date().toISOString().split('T')[0]}
-                    style={inputStyle}
-                  />
-                </div>
-              </div>
-              {tripNights !== null && tripNights > 0 && (
-                <div
-                  style={{
-                    marginTop: 8,
-                    fontSize: 12,
-                    color: '#78716C',
-                    fontFamily: 'monospace',
-                  }}
-                >
-                  {tripNights} night{tripNights !== 1 ? 's' : ''} away
-                </div>
-              )}
+              <DateRangePicker
+                startDate={startDate}
+                endDate={endDate}
+                flexibleMonths={flexibleMonths}
+                flexibleLength={flexibleLength}
+                nights={tripNights}
+                onApply={applyDates}
+              />
             </FormSection>
           )}
 
@@ -687,40 +683,14 @@ export default function PlanTripPage() {
             optional
             subtitle="Helps the AI check seasonality and pricing"
           >
-            <div className="grid grid-cols-1 min-[480px]:grid-cols-2 gap-3">
-              <div>
-                <label style={labelStyle}>Departure</label>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  min={new Date().toISOString().split('T')[0]}
-                  style={inputStyle}
-                />
-              </div>
-              <div>
-                <label style={labelStyle}>Return</label>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  min={startDate || new Date().toISOString().split('T')[0]}
-                  style={inputStyle}
-                />
-              </div>
-            </div>
-            {tripNights !== null && tripNights > 0 && (
-              <div
-                style={{
-                  marginTop: 8,
-                  fontSize: 12,
-                  color: '#78716C',
-                  fontFamily: 'monospace',
-                }}
-              >
-                {tripNights} night{tripNights !== 1 ? 's' : ''} away
-              </div>
-            )}
+            <DateRangePicker
+              startDate={startDate}
+              endDate={endDate}
+              flexibleMonths={flexibleMonths}
+              flexibleLength={flexibleLength}
+              nights={tripNights}
+              onApply={applyDates}
+            />
           </FormSection>
           )}
 

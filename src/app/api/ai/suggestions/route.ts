@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { TripPrefsSchema, normalizePrefs } from '@/lib/trip-prefs';
+import { aiDateLine } from '@/lib/date-range';
 import { suggestionCache, generateCacheKey, cacheMetrics } from '@/lib/cache';
 import { getWeatherForCity } from '@/lib/weather';
 import { getCurrencyForLocale, getExchangeRate } from '@/lib/exchange';
@@ -223,6 +224,12 @@ export async function POST(req: Request) {
     numberOfStops: prefs.numberOfStops,
     destination: prefs.destination ?? undefined,
     stopsKey,
+    dateKey:
+      prefs.dateMode === 'flexible'
+        ? `flex:${(prefs.flexibleMonths ?? []).join(',')}:${prefs.tripDuration}`
+        : prefs.startDate && prefs.endDate
+          ? `${prefs.startDate}:${prefs.endDate}`
+          : undefined,
   });
 
   const skipCache = parsed.data.skipCache === true;
@@ -355,6 +362,9 @@ Each object must have: id, destination, country, city, fitScore, description, we
         startDate: prefs.startDate,
         endDate: prefs.endDate,
         tripDuration: prefs.tripDuration,
+        dateMode: prefs.dateMode,
+        flexibleMonths: prefs.flexibleMonths,
+        flexibleLength: prefs.flexibleLength,
         adults: prefs.adults,
         kids: prefs.kids,
         budgetAmount: prefs.budgetAmount,
@@ -364,9 +374,7 @@ Each object must have: id, destination, country, city, fitScore, description, we
     : [
     `Origin: ${prefs.from}`,
     hasChosenDestination ? `Chosen destination(s) — MUST appear in every suggestion:\n${chosenDestinationsLine}` : null,
-    prefs.startDate && prefs.endDate
-      ? `Dates: ${prefs.startDate} to ${prefs.endDate} (${prefs.tripDuration} days)`
-      : `Duration: ${prefs.tripDuration} days`,
+    aiDateLine(prefs),
     `Travelers: ${prefs.adults} adults${prefs.kids ? ` + ${prefs.kids} kids` : ''}`,
     isMulti ? `Trip type: ${prefs.tripType === 'multi-country' ? 'Multiple countries/region' : 'Multiple cities in one country'} — ${stopsLabel}` : null,
     `Budget style: ${prefs.budgetStyle ?? 'comfortable'}`,

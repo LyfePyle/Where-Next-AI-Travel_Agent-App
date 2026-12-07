@@ -13,6 +13,10 @@ export const TripPrefsSchema = z.object({
   startDate: z.string().optional().nullable(),
   endDate: z.string().optional().nullable(),
   tripDuration: z.number().int().positive().optional(), // fallback if dates missing
+  /** flexible = month + length, with no exact start or end */
+  dateMode: z.enum(['exact', 'flexible']).optional(),
+  flexibleMonths: z.array(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)).max(12).optional(),
+  flexibleLength: z.enum(['weekend', 'week', 'two-weeks', 'custom']).optional(),
   budgetAmount: z.number().nonnegative().optional(),
   budgetDaily: z.number().nonnegative().optional(),
   budgetFlights: z.number().nonnegative().optional(), // matches form field name
@@ -66,6 +70,7 @@ export function normalizePrefs(p: TripPrefs) {
     duration = Math.max(1, Math.round(ms / (1000 * 60 * 60 * 24)));
   }
   
+  const flexible = p.dateMode === 'flexible' && (p.flexibleMonths?.length ?? 0) > 0;
   const tripType = p.tripType ?? 'single';
   const numberOfStops = tripType !== 'single' && p.numberOfStops != null
     ? Math.min(15, Math.max(2, p.numberOfStops))
@@ -73,6 +78,8 @@ export function normalizePrefs(p: TripPrefs) {
 
   return {
     ...p,
+    startDate: flexible ? null : p.startDate,
+    endDate: flexible ? null : p.endDate,
     tripDuration: duration ?? 7, // safe default
     vibes: p.vibes ?? [],
     additionalDetails: p.additionalDetails ?? null,

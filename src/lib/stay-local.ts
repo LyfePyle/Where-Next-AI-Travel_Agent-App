@@ -4,6 +4,8 @@
  * Weekend away is about 5 hours by car, ferry, or train.
  */
 
+import { aiDateLine } from '@/lib/date-range';
+
 export const STAY_LOCAL_TRIP_TYPE = 'stay-local' as const;
 
 export type LocalRange = 'in-town' | 'day' | 'weekend';
@@ -297,6 +299,9 @@ export function stayLocalUserPrompt(args: {
   startDate?: string | null;
   endDate?: string | null;
   tripDuration?: number | null;
+  dateMode?: string | null;
+  flexibleMonths?: string[] | null;
+  flexibleLength?: string | null;
   adults: number;
   kids: number;
   budgetAmount?: number | null;
@@ -306,9 +311,14 @@ export function stayLocalUserPrompt(args: {
   const lines = [
     `Home city: ${args.from}`,
     `How far: ${localRangeLabel(args.range)}`,
-    args.startDate && args.endDate
-      ? `Dates: ${args.startDate} to ${args.endDate} (${args.tripDuration ?? ''} days)`
-      : `Duration: ${args.tripDuration ?? 3} days`,
+    aiDateLine({
+      startDate: args.startDate,
+      endDate: args.endDate,
+      tripDuration: args.tripDuration ?? (args.dateMode === 'flexible' ? 7 : 3),
+      dateMode: args.dateMode,
+      flexibleMonths: args.flexibleMonths,
+      flexibleLength: args.flexibleLength,
+    }),
     `Travelers: ${args.adults} adults${args.kids ? ` + ${args.kids} kids` : ''}`,
     `Total budget for everyone: $${args.budgetAmount ?? 2000}. Do not reserve any of it for airfare.`,
     `Interests: ${args.vibes?.length ? args.vibes.join(', ') : 'general'}`,

@@ -14,6 +14,8 @@ import {
 } from '@/lib/trip-preview';
 import { chainStopsFromNights, daysUntilTrip, formatTripDate, nightsBetween, normalizeTripStopsFromRow, serializeStopsForDb, tripKnownNights, validateStopsForSave } from '@/lib/trip-stops';
 import { applyDurationNights, applyStopNights, evenSplitNights } from '@/lib/split-stop-nights';
+import DateRangePicker from '@/components/DateRangePicker';
+import type { AppliedDates, FlexibleLength } from '@/lib/date-range';
 import { useToast, ToastContainer } from '@/hooks/useToast';
 import TripHubStopsSection from '@/components/trip-hub/TripHubStopsSection';
 import TripChatPanel, { tripAssistantExample } from '@/components/trip-hub/TripChatPanel';
@@ -224,6 +226,8 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
   );
   const [isSaving, setIsSaving] = useState(false);
   const [nightsInput, setNightsInput] = useState('');
+  const [draftFlexibleMonths, setDraftFlexibleMonths] = useState<string[]>([]);
+  const [draftFlexibleLength, setDraftFlexibleLength] = useState<FlexibleLength | null>(null);
   const [draftAdults, setDraftAdults] = useState(trip.adults ?? 1);
   const [draftKids, setDraftKids] = useState(trip.kids ?? 0);
   const [draftBudget, setDraftBudget] = useState(
@@ -280,6 +284,8 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
   const openDetails = useCallback(() => {
     const known = tripKnownNights(stops);
     setNightsInput(known != null && known > 0 ? String(known) : '');
+    setDraftFlexibleMonths([]);
+    setDraftFlexibleLength(null);
     setDraftAdults(trip.adults ?? 1);
     setDraftKids(trip.kids ?? 0);
     setDraftBudget(
@@ -299,6 +305,34 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
       handleDraftStopsChange(next);
     },
     [draftStops, handleDraftStopsChange]
+  );
+
+  const commitDates = useCallback(
+    (next: AppliedDates) => {
+      setDraftFlexibleMonths(next.flexibleMonths);
+      setDraftFlexibleLength(next.flexibleLength);
+      if (next.startDate && next.endDate && next.nights && next.nights >= 1) {
+        handleTripStartChange(next.startDate);
+        applyNightsDraft(String(next.nights), next.startDate);
+        return;
+      }
+      const parsed = parseInt(nightsInput, 10);
+      const n =
+        next.nights && next.nights >= 1
+          ? next.nights
+          : Number.isFinite(parsed) && parsed >= 1
+            ? parsed
+            : 3;
+      handleTripStartChange('');
+      const cleared = applyDurationNights(draftStops, n).map((stop) => ({
+        ...stop,
+        startDate: '',
+        endDate: '',
+      }));
+      handleDraftStopsChange(cleared);
+      setNightsInput(String(n));
+    },
+    [applyNightsDraft, draftStops, handleDraftStopsChange, handleTripStartChange, nightsInput]
   );
 
   const handleSave = useCallback(async () => {
@@ -649,19 +683,12 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
                 start={draftTripStart}
                 end={draftStops[draftStops.length - 1]?.endDate || ''}
                 nights={nightsInput}
+                flexibleMonths={draftFlexibleMonths}
+                flexibleLength={draftFlexibleLength}
                 adults={draftAdults}
                 kids={draftKids}
                 budget={draftBudget}
-                onStart={(value) => {
-                  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
-                  handleTripStartChange(value);
-                  if (nightsInput) applyNightsDraft(nightsInput, value);
-                }}
-                onEnd={(value) => {
-                  if (!/^\d{4}-\d{2}-\d{2}$/.test(draftTripStart) || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
-                  const n = nightsBetween(draftTripStart, value);
-                  if (n >= 1) applyNightsDraft(String(n), draftTripStart);
-                }}
+                onDates={commitDates}
                 onNights={(value) => applyNightsDraft(value, draftTripStart)}
                 onAdults={setDraftAdults}
                 onKids={setDraftKids}
@@ -1196,11 +1223,12 @@ function TripDetailsFields({
   start,
   end,
   nights,
+  flexibleMonths,
+  flexibleLength,
   adults,
   kids,
   budget,
-  onStart,
-  onEnd,
+  onDates,
   onNights,
   onAdults,
   onKids,
@@ -1209,11 +1237,12 @@ function TripDetailsFields({
   start: string;
   end: string;
   nights: string;
+  flexibleMonths: string[];
+  flexibleLength: FlexibleLength | null;
   adults: number;
   kids: number;
   budget: string;
-  onStart: (value: string) => void;
-  onEnd: (value: string) => void;
+  onDates: (next: AppliedDates) => void;
   onNights: (value: string) => void;
   onAdults: (value: number) => void;
   onKids: (value: number) => void;
@@ -1239,13 +1268,23 @@ function TripDetailsFields({
   };
   return (
     <>
-      <label style={{ minWidth: 140 }}>
-        <div style={label}>Start</div>
-        <input type="date" value={start} onChange={(e) => onStart(e.target.value)} style={field} aria-label="Start date" />
-      </label>
-      <label style={{ minWidth: 140 }}>
-        <div style={label}>End</div>
-        <input type="date" value={end} onChange={(e) => onEnd(e.target.value)} style={field} aria-label="End date" />
+      <label style={{ minWidth: 240, flex: 1 }}>
+        <div style={label}>Dates</div>
+        <DateRangePicker
+          tone="dark"
+          startDate={start}
+          endDate={end}
+          flexibleMonths={flexibleMonths}
+          flexibleLength={flexibleLength}
+          nights={
+            start && end
+              ? nightsBetween(start, end)
+              : flexibleMonths.length
+                ? parseInt(nights, 10) || null
+                : null
+          }
+          onApply={onDates}
+        />
       </label>
       <label style={{ width: 80 }}>
         <div style={label}>Nights</div>

@@ -2,6 +2,8 @@
  * Shared Plan Trip URL prefill — the same keys Suggestions already writes forward.
  */
 
+import { inferFlexibleLength, parseFlexibleMonths, type FlexibleLength } from '@/lib/date-range';
+
 export type PlanTripStyle = 'single' | 'multi' | 'surprise' | 'local';
 
 export type PlanTripPrefill = {
@@ -10,6 +12,10 @@ export type PlanTripPrefill = {
   origin?: string;
   startDate?: string;
   endDate?: string;
+  dateMode?: 'flexible';
+  flexibleMonths?: string[];
+  flexibleLength?: FlexibleLength;
+  flexibleNights?: number;
   budget?: number;
   additionalDetails?: string;
   vibes?: string[];
@@ -131,6 +137,16 @@ export function parsePlanTripSearchParams(
   const endDate = params.get('endDate')?.trim() || '';
   const durationRaw = parseInt(params.get('tripDuration') || '', 10);
   const hasDuration = Number.isFinite(durationRaw) && durationRaw > 0;
+  const flexibleMonths = parseFlexibleMonths(params.get('flexibleMonths'));
+
+  if (params.get('dateMode') === 'flexible' && flexibleMonths.length) {
+    out.dateMode = 'flexible';
+    out.flexibleMonths = flexibleMonths;
+    const nights = hasDuration ? Math.min(60, Math.max(1, Math.round(durationRaw))) : 7;
+    out.flexibleNights = nights;
+    out.flexibleLength = inferFlexibleLength(nights, params.get('flexibleLength'));
+    return out;
+  }
 
   if (startDate && endDate) {
     out.startDate = startDate;

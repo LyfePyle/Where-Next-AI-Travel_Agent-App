@@ -19,6 +19,12 @@ import {
 import { mergeExtraStopsIntoGroups } from '@/lib/nearby-places';
 import { redirectToLoginForTripSave } from '@/lib/pending-trip-save';
 import { planTripHrefFromSearchParams } from '@/lib/plan-trip-params';
+import {
+  flexibleSummary,
+  formatRangeTrigger,
+  inferFlexibleLength,
+  parseFlexibleMonths,
+} from '@/lib/date-range';
 import { formatGroundTravel, parseLocalRange } from '@/lib/stay-local';
 import SuggestionsChat from '@/components/suggestions/SuggestionsChat';
 
@@ -143,6 +149,16 @@ function SuggestionsContent() {
         : ''),
     [endDate, startDate, tripDuration]
   );
+  const flexibleMonths = parseFlexibleMonths(searchParams.get('flexibleMonths'));
+  const isFlexible = searchParams.get('dateMode') === 'flexible' && flexibleMonths.length > 0;
+  const flexibleLength = isFlexible
+    ? inferFlexibleLength(tripDuration, searchParams.get('flexibleLength'))
+    : null;
+  const whenLabel = isFlexible
+    ? flexibleSummary(flexibleMonths, tripDuration, flexibleLength)
+    : hasStartDate && hasEndDate
+      ? formatRangeTrigger(startDate, endDate)
+      : '';
   const tripTypeParam = searchParams.get('tripType');
   const tripType =
     tripTypeParam === 'stay-local'
@@ -169,9 +185,12 @@ function SuggestionsContent() {
       from,
       destination: destination || null,
       stops: stops.length > 0 ? stops : undefined,
-      startDate: startDate || null,
-      endDate: endDate || null,
+      startDate: isFlexible ? null : startDate || null,
+      endDate: isFlexible ? null : endDate || null,
       tripDuration,
+      dateMode: isFlexible ? 'flexible' : undefined,
+      flexibleMonths: isFlexible ? flexibleMonths : undefined,
+      flexibleLength: isFlexible && flexibleLength ? flexibleLength : undefined,
       budgetAmount,
       budgetDaily: searchParams.get('budgetDaily')
         ? parseInt(searchParams.get('budgetDaily')!, 10)
@@ -203,6 +222,9 @@ function SuggestionsContent() {
       startDate,
       endDate,
       tripDuration,
+      isFlexible,
+      flexibleMonths,
+      flexibleLength,
       budgetAmount,
       budgetStyle,
       vibes,
@@ -487,7 +509,9 @@ function SuggestionsContent() {
                     ? `Finding trips to ${destination}…`
                     : 'Finding perfect destinations'}
           </h2>
-          <p className="text-gray-600 text-sm">Our AI is analysing your preferences...</p>
+          <p className="text-gray-600 text-sm">
+            {whenLabel ? whenLabel : 'Our AI is analysing your preferences...'}
+          </p>
           <div className="mt-6 space-y-2">
             {(localRange
               ? ['Checking drive, ferry, and transit times...', 'Matching places to your vibes...', 'Keeping each idea to one stop...']
@@ -574,10 +598,12 @@ function SuggestionsContent() {
                 <p className="font-medium text-black">{from}</p>
               </div>
             )}
-            {(hasTripDuration || (hasStartDate && hasEndDate)) && (
+            {(whenLabel || hasTripDuration || (hasStartDate && hasEndDate)) && (
               <div className="bg-gray-50 p-3 rounded-lg">
-                <span className="text-gray-600 text-xs uppercase tracking-wide">Duration</span>
-                <p className="font-medium text-black">{tripDuration} days</p>
+                <span className="text-gray-600 text-xs uppercase tracking-wide">
+                  {whenLabel ? 'When' : 'Duration'}
+                </span>
+                <p className="font-medium text-black">{whenLabel || `${tripDuration} days`}</p>
               </div>
             )}
             {hasBudgetAmount && (

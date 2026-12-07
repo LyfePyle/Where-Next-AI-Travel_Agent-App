@@ -25,7 +25,12 @@ export function useRouteMapPins(tripId: string, stops: TripStop[]) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const stopsKey = stops.map((s) => `${s.id}|${s.destination}|${s.nights ?? ''}`).join(';;');
+  const stopsKey = stops
+    .map(
+      (s) =>
+        `${s.id}|${s.destination}|${s.city ?? ''}|${s.lat ?? ''}|${s.lng ?? ''}|${s.nights ?? ''}`
+    )
+    .join(';;');
 
   const fetchPins = useCallback(async () => {
     if (stops.length === 0) {

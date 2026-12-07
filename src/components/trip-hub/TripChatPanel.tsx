@@ -15,6 +15,20 @@ interface TripChatPanelProps {
   initialMessages?: ChatMessageRow[];
   initialUndoAvailable?: boolean;
   initialUndoExpiresAt?: string | null;
+  example?: string;
+}
+
+export function tripAssistantExample(
+  stops: { city?: string; destination: string }[]
+): string {
+  const label = (stop: { city?: string; destination: string }) =>
+    stop.city?.trim() || stop.destination.split(',')[0]?.trim() || 'this stop';
+  const first = stops[0] ? label(stops[0]) : 'this stop';
+  const second = stops[1] ? label(stops[1]) : null;
+  if (second) {
+    return `Try: “Give ${first} 2 more nights” or “Swap ${first} for ${second}”`;
+  }
+  return `Try: “Give ${first} 2 more nights”`;
 }
 
 function isUndoExpired(expiresAt: string | null | undefined): boolean {
@@ -34,6 +48,7 @@ function ChatPanelBody({
   undoing,
   undoAvailable,
   undoExpiresAt,
+  example,
   bottomRef,
   listRef,
 }: {
@@ -48,6 +63,7 @@ function ChatPanelBody({
   undoing: boolean;
   undoAvailable: boolean;
   undoExpiresAt: string | null;
+  example: string;
   bottomRef: React.RefObject<HTMLDivElement | null>;
   listRef: React.RefObject<HTMLDivElement | null>;
 }) {
@@ -68,8 +84,7 @@ function ChatPanelBody({
       >
         {messages.length === 0 && (
           <p className="text-[13px] text-[#78716C] leading-snug m-0">
-            Try: &ldquo;Give Bangkok 2 more nights&rdquo; or &ldquo;Swap Chiang Mai for Chiang
-            Rai&rdquo;
+            {example}
           </p>
         )}
 
@@ -153,6 +168,7 @@ export default function TripChatPanel({
   initialMessages = [],
   initialUndoAvailable = false,
   initialUndoExpiresAt = null,
+  example = 'Try: “Give this stop 2 more nights”',
 }: TripChatPanelProps) {
   const router = useRouter();
   const [messages, setMessages] = useState<ChatMessageRow[]>(initialMessages);
@@ -349,6 +365,7 @@ export default function TripChatPanel({
     undoing,
     undoAvailable,
     undoExpiresAt,
+    example,
     bottomRef,
     listRef,
   };

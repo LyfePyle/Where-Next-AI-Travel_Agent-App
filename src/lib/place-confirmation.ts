@@ -106,6 +106,15 @@ export function stopAfterDestinationEdit(stop: TripStop, value: string): TripSto
   };
 }
 
+/**
+ * Save a searched city on a stop whose display name is a vibe title.
+ * City, country, and coordinates update. The title the user already sees stays.
+ */
+export function confirmCityKeepingTitle(stop: TripStop, suggestion: PickedSuggestion): TripStop {
+  const next = stopFromPickedSuggestion(stop, suggestion);
+  return { ...next, destination: stop.destination };
+}
+
 /** Write the confirmed city, country, coordinates, and display name onto a stop. */
 export function applyConfirmedPlace(stop: TripStop, place: ValidatedPlace): TripStop {
   const city = (place.name || place.place).split(',')[0]?.trim() || place.place;

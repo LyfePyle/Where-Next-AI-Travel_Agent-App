@@ -260,8 +260,11 @@ export function daysUntilTrip(value: string, now = new Date()): number {
 }
 
 export function isoAddDays(iso: string, days: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
   d.setDate(d.getDate() + days);
+  if (Number.isNaN(d.getTime())) return iso;
   return d.toISOString().split('T')[0];
 }
 
@@ -450,6 +453,9 @@ export function validateStopsForSave(stops: TripStop[]): StopsValidationResult {
     const dest = str(stop.destination);
     if (!dest) {
       errors[stop.id] = 'Enter a destination (e.g. Monteverde, Costa Rica).';
+      continue;
+    }
+    if (!stop.startDate && !stop.endDate) {
       continue;
     }
     if (!stop.startDate || !stop.endDate) {

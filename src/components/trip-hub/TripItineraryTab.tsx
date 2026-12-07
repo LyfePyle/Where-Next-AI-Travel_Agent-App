@@ -117,7 +117,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
     return data as { days: TripItineraryDay[]; complete: boolean; needsDayCount?: boolean };
   }, [tripId]);
 
-  const needsDayCount = tripKnownNights(stops) == null;
+  const needsDayCount = tripKnownNights(stops) == null && days.length === 0;
 
   const triggerGenerate = useCallback(
     async (daysOverride?: number) => {

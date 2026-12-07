@@ -4,7 +4,7 @@
  * Travel command center for one saved trip — /my-trip/[id]
  */
 
-import { useState, Suspense, useCallback, type CSSProperties } from 'react';
+import { useState, Suspense, useCallback, useEffect, useRef, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import BookTab from '@/components/trip-hub/BookTab';
@@ -12,10 +12,11 @@ import { stayLocalChecklist } from '@/lib/stay-local';
 import {
   parseStoredSuggestions,
 } from '@/lib/trip-preview';
-import { daysUntilTrip, formatTripDate, normalizeTripStopsFromRow, serializeStopsForDb, tripKnownNights, validateStopsForSave } from '@/lib/trip-stops';
+import { chainStopsFromNights, daysUntilTrip, formatTripDate, nightsBetween, normalizeTripStopsFromRow, serializeStopsForDb, tripKnownNights, validateStopsForSave } from '@/lib/trip-stops';
+import { applyDurationNights, applyStopNights, evenSplitNights } from '@/lib/split-stop-nights';
 import { useToast, ToastContainer } from '@/hooks/useToast';
 import TripHubStopsSection from '@/components/trip-hub/TripHubStopsSection';
-import TripChatPanel from '@/components/trip-hub/TripChatPanel';
+import TripChatPanel, { tripAssistantExample } from '@/components/trip-hub/TripChatPanel';
 import TripItineraryTab from '@/components/trip-hub/TripItineraryTab';
 import TripBudgetTab from '@/components/trip-hub/TripBudgetTab';
 import TripRouteMap from '@/components/trip-hub/TripRouteMap';
@@ -81,14 +82,6 @@ function fmt(d: string, opts?: Intl.DateTimeFormatOptions) {
 
 function fmtShort(d: string) {
   return fmt(d, { day: 'numeric', month: 'short' });
-}
-
-function nights(start: string, end: string) {
-  if (!start || !end) return 0;
-  return Math.max(
-    0,
-    Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86_400_000)
-  );
 }
 
 function bookingAmountCents(booking: Booking): number | null {
@@ -230,6 +223,15 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
     tabParam && TABS.some((t) => t.id === tabParam) ? tabParam : 'overview'
   );
   const [isSaving, setIsSaving] = useState(false);
+  const [nightsInput, setNightsInput] = useState('');
+  const [draftAdults, setDraftAdults] = useState(trip.adults ?? 1);
+  const [draftKids, setDraftKids] = useState(trip.kids ?? 0);
+  const [draftBudget, setDraftBudget] = useState(
+    trip.budget_amount != null ? String(Math.round(Number(trip.budget_amount))) : ''
+  );
+  const [itineraryNotice, setItineraryNotice] = useState<string | null>(null);
+  const [confirmingStopId, setConfirmingStopId] = useState<string | null>(null);
+  const inferredRef = useRef(false);
 
   const stops: TripStop[] = normalizeTripStopsFromRow({
     destination: trip.destination,
@@ -238,6 +240,8 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
     end_date: trip.end_date,
     stops: trip.stops,
   });
+  const stopsRef = useRef(stops);
+  stopsRef.current = stops;
 
   const {
     isEditing,
@@ -254,10 +258,48 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
     finishSave,
     handleTripStartChange,
     handleDraftStopsChange,
-    buildStopsForSave,
   } = useTripEditState(trip.title || trip.destination, stops, trip.start_date);
 
   const { overview: tripOverview, stopPreviews } = parseStoredSuggestions(trip.suggestions);
+
+  const patchTrip = useCallback(
+    async (body: Record<string, unknown>) => {
+      const response = await fetch(`/api/trips/${trip.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Failed to save changes. Your trip was not changed.');
+      }
+    },
+    [trip.id]
+  );
+
+  const openDetails = useCallback(() => {
+    const known = tripKnownNights(stops);
+    setNightsInput(known != null && known > 0 ? String(known) : '');
+    setDraftAdults(trip.adults ?? 1);
+    setDraftKids(trip.kids ?? 0);
+    setDraftBudget(
+      trip.budget_amount != null ? String(Math.round(Number(trip.budget_amount))) : ''
+    );
+    enterEdit();
+  }, [enterEdit, stops, trip.adults, trip.kids, trip.budget_amount]);
+
+  const applyNightsDraft = useCallback(
+    (nightsValue: string, start: string) => {
+      setNightsInput(nightsValue);
+      const n = parseInt(nightsValue, 10);
+      if (!Number.isFinite(n) || n < 1 || n > 60) return;
+      const next = start
+        ? applyStopNights(draftStops, evenSplitNights(n, draftStops.length), start)
+        : applyDurationNights(draftStops, n);
+      handleDraftStopsChange(next);
+    },
+    [draftStops, handleDraftStopsChange]
+  );
 
   const handleSave = useCallback(async () => {
     const title = draftTitle.trim();
@@ -266,63 +308,141 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
       return;
     }
 
-    if (!draftTripStart.trim()) {
-      setValidationErrors({ _form: 'Trip start date is required.' });
+    const adults = Math.min(20, Math.max(1, Math.round(draftAdults) || 1));
+    const kids = Math.min(20, Math.max(0, Math.round(draftKids) || 0));
+    const budgetRaw = draftBudget.trim();
+    const budgetAmount = budgetRaw === '' ? null : Math.round(Number(budgetRaw));
+    if (budgetAmount != null && (!Number.isFinite(budgetAmount) || budgetAmount < 0)) {
+      setValidationErrors({ _form: 'Budget must be a number.' });
       return;
     }
 
-    const toSave = buildStopsForSave();
-    if (!toSave) {
+    const typedNights = parseInt(nightsInput, 10);
+    let working = draftStops;
+    if (Number.isFinite(typedNights) && typedNights >= 1) {
+      const current = working.reduce((sum, stop) => sum + (stop.nights ?? 0), 0);
+      if (current !== typedNights) {
+        working = draftTripStart
+          ? applyStopNights(working, evenSplitNights(typedNights, working.length), draftTripStart)
+          : applyDurationNights(working, typedNights);
+      }
+    }
+
+    const chained = draftTripStart.trim()
+      ? chainStopsFromNights(working, draftTripStart)
+      : working;
+    if (draftTripStart.trim() && !chained) {
       setValidationErrors({
         _form: 'Could not build trip dates — check start date and stops.',
       });
       return;
     }
 
-    const validation = validateStopsForSave(toSave);
+    const stopsToSave = chained ?? working;
+    const validation = validateStopsForSave(stopsToSave);
     setValidationErrors(validation.errors);
     if (!validation.ok) return;
 
-    const serialized = serializeStopsForDb(toSave);
+    const serialized = serializeStopsForDb(stopsToSave);
     if (!serialized) {
       setValidationErrors({ _form: 'Could not save stops — check each destination.' });
       return;
     }
 
+    const previousNights = tripKnownNights(stops);
+    const nextNights = tripKnownNights(stopsToSave);
+
     setIsSaving(true);
     setSaveError(null);
     try {
-      const response = await fetch(`/api/trips/${trip.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, stops: serialized }),
+      await patchTrip({
+        title,
+        stops: serialized,
+        adults,
+        kids,
+        budget_amount: budgetAmount,
       });
 
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        setSaveError(data.error || 'Failed to save changes. Your trip was not changed.');
-        return;
+      if (nextNights != null && nextNights > 0 && nextNights !== previousNights) {
+        const res = await fetch(`/api/trips/${trip.id}/itinerary`);
+        const data = await res.json().catch(() => null);
+        const dayCount = Array.isArray(data?.days) ? data.days.length : 0;
+        if (dayCount > 0 && dayCount !== nextNights) {
+          setItineraryNotice(
+            `Your itinerary still has ${dayCount} day${dayCount === 1 ? '' : 's'}. Open Itinerary and generate it again so it matches ${nextNights} nights.`
+          );
+        } else {
+          setItineraryNotice(null);
+        }
       }
 
       finishSave();
       addToast('Trip updated', { variant: 'success' });
       router.refresh();
-    } catch {
-      setSaveError('Network error — your trip was not changed.');
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Network error — your trip was not changed.');
     } finally {
       setIsSaving(false);
     }
   }, [
-    buildStopsForSave,
+    draftAdults,
+    draftBudget,
+    draftKids,
+    draftStops,
     draftTripStart,
     draftTitle,
+    nightsInput,
     trip.id,
+    stops,
     finishSave,
     addToast,
+    patchTrip,
     router,
     setValidationErrors,
     setSaveError,
   ]);
+
+  const saveStopsOnly = useCallback(
+    async (nextStops: TripStop[], options?: { quiet?: boolean }) => {
+      const validation = validateStopsForSave(nextStops);
+      if (!validation.ok) {
+        throw new Error(validation.errors._form || 'Could not save this stop.');
+      }
+      const serialized = serializeStopsForDb(nextStops);
+      if (!serialized) {
+        throw new Error('Could not save this stop.');
+      }
+      setSaveError(null);
+      await patchTrip({ stops: serialized });
+      if (!options?.quiet) addToast('Trip updated', { variant: 'success' });
+      router.refresh();
+    },
+    [addToast, patchTrip, router, setSaveError]
+  );
+
+  useEffect(() => {
+    if (inferredRef.current || isEditing) return;
+    if (tripKnownNights(stopsRef.current) != null) return;
+    let cancelled = false;
+    inferredRef.current = true;
+    (async () => {
+      try {
+        const res = await fetch(`/api/trips/${trip.id}/itinerary`);
+        const data = await res.json().catch(() => null);
+        const dayCount = Array.isArray(data?.days) ? data.days.length : 0;
+        if (cancelled || dayCount < 1 || tripKnownNights(stopsRef.current) != null) {
+          inferredRef.current = false;
+          return;
+        }
+        await saveStopsOnly(applyDurationNights(stopsRef.current, dayCount), { quiet: true });
+      } catch {
+        inferredRef.current = false;
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditing, saveStopsOnly, trip.id]);
 
   const displayStops = isEditing ? draftStops : stops;
   const displayTitle = isEditing ? draftTitle : trip.title || trip.destination;
@@ -337,7 +457,7 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
     : primaryDestination;
   const { city: toolCity, country: toolCountry } = parseDestinationParts(bookablePrimary);
   const toolDestEnc = encodeURIComponent(bookablePrimary);
-  const calendarNights = nights(displayStart, displayEnd);
+  const calendarNights = nightsBetween(displayStart, displayEnd);
   const storedNights = tripKnownNights(displayStops);
   const totalNights = calendarNights > 0 ? calendarNights : storedNights ?? 0;
   const totalTravelers = (trip.adults ?? 1) + (trip.kids ?? 0);
@@ -503,7 +623,7 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
               ) : (
                 <button
                   type="button"
-                  onClick={enterEdit}
+                  onClick={openDetails}
                   style={{
                     fontFamily: 'monospace',
                     fontSize: 11,
@@ -517,51 +637,98 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
                     cursor: 'pointer',
                   }}
                 >
-                  Edit
+                  Edit details
                 </button>
               )}
             </div>
           </div>
 
           <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap', marginTop: isEditing ? 16 : 0 }}>
-            {[
-              {
-                label: 'Duration',
-                val: calendarNights > 0 ? `${calendarNights} nights` : 'Dates TBC',
-              },
-              {
-                label: 'Travellers',
-                val: `${totalTravelers} (${trip.adults ?? 1} adult${(trip.adults ?? 1) !== 1 ? 's' : ''}${trip.kids ? `, ${trip.kids} child${trip.kids !== 1 ? 'ren' : ''}` : ''})`,
-              },
-              ...(trip.budget_amount
-                ? [
-                    {
-                      label: 'Budget',
-                      val: `$${Number(trip.budget_amount).toLocaleString()}`,
-                    },
-                  ]
-                : []),
-              ...(displayStops.length > 1
-                ? [{ label: 'Stops', val: `${displayStops.length} destinations` }]
-                : []),
-            ].map(({ label, val }) => (
-              <div key={label}>
-                <div
+            {isEditing ? (
+              <TripDetailsFields
+                start={draftTripStart}
+                end={draftStops[draftStops.length - 1]?.endDate || ''}
+                nights={nightsInput}
+                adults={draftAdults}
+                kids={draftKids}
+                budget={draftBudget}
+                onStart={(value) => {
+                  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+                  handleTripStartChange(value);
+                  if (nightsInput) applyNightsDraft(nightsInput, value);
+                }}
+                onEnd={(value) => {
+                  if (!/^\d{4}-\d{2}-\d{2}$/.test(draftTripStart) || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+                  const n = nightsBetween(draftTripStart, value);
+                  if (n >= 1) applyNightsDraft(String(n), draftTripStart);
+                }}
+                onNights={(value) => applyNightsDraft(value, draftTripStart)}
+                onAdults={setDraftAdults}
+                onKids={setDraftKids}
+                onBudget={setDraftBudget}
+              />
+            ) : (
+              [
+                {
+                  label: 'Dates',
+                  val:
+                    displayStart && displayEnd
+                      ? `${fmtShort(displayStart)} – ${fmt(displayEnd, { day: 'numeric', month: 'short', year: 'numeric' })}`
+                      : 'Set dates',
+                },
+                {
+                  label: 'Nights',
+                  val: totalNights > 0 ? `${totalNights}` : 'Set nights',
+                },
+                {
+                  label: 'Travellers',
+                  val: `${totalTravelers} (${trip.adults ?? 1} adult${(trip.adults ?? 1) !== 1 ? 's' : ''}${trip.kids ? `, ${trip.kids} child${trip.kids !== 1 ? 'ren' : ''}` : ''})`,
+                },
+                {
+                  label: 'Budget',
+                  val: trip.budget_amount
+                    ? `$${Number(trip.budget_amount).toLocaleString()}`
+                    : 'Set budget',
+                },
+              ].map(({ label, val }) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={openDetails}
                   style={{
-                    fontFamily: 'monospace',
-                    fontSize: 10,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.08em',
-                    color: 'rgba(255,255,255,0.35)',
-                    marginBottom: 2,
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    color: 'inherit',
                   }}
                 >
-                  {label}
-                </div>
-                <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.85)' }}>{val}</div>
-              </div>
-            ))}
+                  <div
+                    style={{
+                      fontFamily: 'monospace',
+                      fontSize: 10,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.08em',
+                      color: 'rgba(255,255,255,0.35)',
+                      marginBottom: 2,
+                    }}
+                  >
+                    {label}
+                  </div>
+                  <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.85)' }}>{val}</div>
+                </button>
+              ))
+            )}
           </div>
+          {isEditing && displayStops.length > 1 && (
+            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', marginTop: 10, marginBottom: 0 }}>
+              Nights are split across your stops. Move them in the stop editor below.
+            </p>
+          )}
+          {itineraryNotice && (
+            <p style={{ fontSize: 13, color: '#FCD34D', marginTop: 12, marginBottom: 0 }}>{itineraryNotice}</p>
+          )}
         </div>
       </div>
 
@@ -746,6 +913,18 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
               tripEndDate={trip.end_date}
               tripOverviewDescription={tripOverview.description}
               stopPreviews={stopPreviews}
+              confirmingStopId={confirmingStopId}
+              onConfirmCity={async (nextStops) => {
+                const changed = nextStops.find((stop, i) => stop.city !== stops[i]?.city);
+                setConfirmingStopId(changed?.id ?? null);
+                try {
+                  await saveStopsOnly(nextStops);
+                } catch (err) {
+                  setSaveError(err instanceof Error ? err.message : 'Could not save this location.');
+                } finally {
+                  setConfirmingStopId(null);
+                }
+              }}
             />
 
             {tripOverview.description && stops.length <= 1 && !isEditing && (
@@ -782,7 +961,7 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
                   <span style={{ fontSize: '1.75rem' }}>🌤</span>
                   <div>
-                    <div style={{ fontSize: 15, fontWeight: 500 }}>{primaryDestination}</div>
+                    <div style={{ fontSize: 15, fontWeight: 500 }}>{bookablePrimary}</div>
                     <div
                       style={{
                         fontSize: 11,
@@ -1005,10 +1184,118 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
           initialMessages={chatMessages}
           initialUndoAvailable={undoAvailable}
           initialUndoExpiresAt={undoExpiresAt}
+          example={tripAssistantExample(displayStops)}
         />
       </div>
       <ToastContainer toasts={toasts} onDismiss={removeToast} />
     </div>
+  );
+}
+
+function TripDetailsFields({
+  start,
+  end,
+  nights,
+  adults,
+  kids,
+  budget,
+  onStart,
+  onEnd,
+  onNights,
+  onAdults,
+  onKids,
+  onBudget,
+}: {
+  start: string;
+  end: string;
+  nights: string;
+  adults: number;
+  kids: number;
+  budget: string;
+  onStart: (value: string) => void;
+  onEnd: (value: string) => void;
+  onNights: (value: string) => void;
+  onAdults: (value: number) => void;
+  onKids: (value: number) => void;
+  onBudget: (value: string) => void;
+}) {
+  const field: CSSProperties = {
+    background: 'rgba(255,255,255,0.08)',
+    border: '1px solid rgba(255,255,255,0.2)',
+    borderRadius: 8,
+    color: '#fff',
+    colorScheme: 'dark',
+    padding: '6px 8px',
+    fontSize: 14,
+    width: '100%',
+  };
+  const label: CSSProperties = {
+    fontFamily: 'monospace',
+    fontSize: 10,
+    textTransform: 'uppercase',
+    letterSpacing: '0.08em',
+    color: 'rgba(255,255,255,0.35)',
+    marginBottom: 4,
+  };
+  return (
+    <>
+      <label style={{ minWidth: 140 }}>
+        <div style={label}>Start</div>
+        <input type="date" value={start} onChange={(e) => onStart(e.target.value)} style={field} aria-label="Start date" />
+      </label>
+      <label style={{ minWidth: 140 }}>
+        <div style={label}>End</div>
+        <input type="date" value={end} onChange={(e) => onEnd(e.target.value)} style={field} aria-label="End date" />
+      </label>
+      <label style={{ width: 80 }}>
+        <div style={label}>Nights</div>
+        <input
+          type="number"
+          min={1}
+          max={60}
+          value={nights}
+          onChange={(e) => onNights(e.target.value)}
+          style={field}
+          aria-label="Nights"
+        />
+      </label>
+      <label style={{ width: 80 }}>
+        <div style={label}>Adults</div>
+        <input
+          type="number"
+          min={1}
+          max={20}
+          value={adults}
+          onChange={(e) => onAdults(Number(e.target.value))}
+          style={field}
+          aria-label="Adults"
+        />
+      </label>
+      <label style={{ width: 80 }}>
+        <div style={label}>Children</div>
+        <input
+          type="number"
+          min={0}
+          max={20}
+          value={kids}
+          onChange={(e) => onKids(Number(e.target.value))}
+          style={field}
+          aria-label="Children"
+        />
+      </label>
+      <label style={{ width: 120 }}>
+        <div style={label}>Budget</div>
+        <input
+          type="number"
+          min={0}
+          value={budget}
+          onChange={(e) => onBudget(e.target.value)}
+          style={field}
+          aria-label="Budget"
+          placeholder="USD"
+        />
+      </label>
+    </>
   );
 }
 

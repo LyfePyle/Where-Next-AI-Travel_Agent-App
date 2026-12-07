@@ -11,6 +11,7 @@ import {
   type SavedBooking,
 } from '@/lib/booking-items';
 import type { LocalRange } from '@/lib/stay-local';
+import { DEFAULT_FLIGHT_ORIGIN, showTravelEsim, travelpayoutsEnabled } from '@/lib/travelpayouts';
 import type { TripStop } from '@/types/trip';
 
 interface BookingsTabProps {
@@ -33,7 +34,25 @@ function upsertSaved(list: SavedBooking[], next: SavedBooking): SavedBooking[] {
   return copy;
 }
 
-function partnerButtons(item: BookingListItem, tripId: string, tripType?: string) {
+function countryFromStops(stops: TripStop[], fallback?: string | null): string | null {
+  const named = fallback?.trim();
+  if (named) return named;
+  for (const stop of stops) {
+    const country = stop.country?.trim();
+    if (country) return country;
+    const fromPlace = stop.destination.split(',').slice(1).join(',').trim();
+    if (fromPlace) return fromPlace;
+  }
+  return null;
+}
+
+function partnerButtons(
+  item: BookingListItem,
+  tripId: string,
+  tripType?: string,
+  destinationCountry?: string | null,
+  showAviasales?: boolean
+) {
   if (!item.link || !item.destination) return null;
   const shared = {
     destination: item.destination,
@@ -58,15 +77,35 @@ function partnerButtons(item: BookingListItem, tripId: string, tripType?: string
   }
   if (item.link === 'flights') {
     return (
-      <AffiliateLink {...shared} type="flights" className="bookings-btn bookings-btn-primary">
-        Search flights
-      </AffiliateLink>
+      <>
+        <AffiliateLink {...shared} type="flights" className="bookings-btn bookings-btn-primary">
+          Search flights
+        </AffiliateLink>
+        {showAviasales && (
+          <AffiliateLink
+            {...shared}
+            type="flights"
+            partner="aviasales"
+            country={destinationCountry ?? undefined}
+            className="bookings-btn"
+          >
+            Aviasales
+          </AffiliateLink>
+        )}
+      </>
     );
   }
   return (
-    <AffiliateLink {...shared} type="tours" partner="viator" className="bookings-btn bookings-btn-primary">
-      Find a tour
-    </AffiliateLink>
+    <>
+      <AffiliateLink {...shared} type="tours" partner="viator" className="bookings-btn bookings-btn-primary">
+        Find a tour
+      </AffiliateLink>
+      {travelpayoutsEnabled() && (
+        <AffiliateLink {...shared} type="tours" partner="klook" className="bookings-btn">
+          Klook
+        </AffiliateLink>
+      )}
+    </>
   );
 }
 
@@ -92,6 +131,7 @@ export default function BookingsTab({
   const [draftDay, setDraftDay] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [confirmRemoveFile, setConfirmRemoveFile] = useState<string | null>(null);
+  const esimCountry = countryFromStops(stops, destinationCountry);
 
   const stopsKey = stops
     .map((stop) => `${stop.id}|${stop.city ?? ''}|${stop.startDate}|${stop.endDate}|${stop.nights ?? ''}`)
@@ -140,6 +180,32 @@ export default function BookingsTab({
     () => prepChecklist({ stayLocal, originCountry, destinationCountry }),
     [stayLocal, originCountry, destinationCountry]
   );
+
+  const flightItem = items.find((item) => item.link === 'flights');
+  const flightOrigin = flightItem?.origin?.trim() || DEFAULT_FLIGHT_ORIGIN;
+  const flightDestination = flightItem?.destination ?? '';
+  const [showAviasales, setShowAviasales] = useState(false);
+
+  useEffect(() => {
+    if (!travelpayoutsEnabled() || !flightDestination) {
+      setShowAviasales(false);
+      return;
+    }
+    let cancelled = false;
+    const params = new URLSearchParams({ origin: flightOrigin, destination: flightDestination });
+    if (esimCountry) params.set('country', esimCountry);
+    fetch(`/api/affiliate/airport?${params}`)
+      .then(async (res) => (res.ok ? ((await res.json()) as { origin?: string | null; destination?: string | null }) : null))
+      .then((body) => {
+        if (!cancelled) setShowAviasales(Boolean(body?.origin && body?.destination));
+      })
+      .catch(() => {
+        if (!cancelled) setShowAviasales(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [flightOrigin, flightDestination, esimCountry]);
 
   async function saveStatus(itemKey: string, status: SavedBooking['status'], extra?: { title?: string; day_label?: string }) {
     setBusyKey(itemKey);
@@ -307,6 +373,7 @@ export default function BookingsTab({
           cursor: pointer; font-size: 13px;
         }
         .bookings-check.is-done { color: #78716C; text-decoration: line-through; }
+        .bookings-esim { padding: 12px; border-top: 1px solid #F5F0E8; }
         .bookings-disclosure { font-size: 12px; color: #78716C; line-height: 1.55; margin-top: 1.25rem; }
       `}</style>
 
@@ -342,7 +409,7 @@ export default function BookingsTab({
                   </span>
                 </div>
                 <div className="bookings-actions">
-                  {partnerButtons(item, tripId, tripType)}
+                  {partnerButtons(item, tripId, tripType, esimCountry, showAviasales)}
                   <button
                     type="button"
                     className="bookings-text-btn"
@@ -504,6 +571,22 @@ export default function BookingsTab({
             </label>
           );
         })}
+        {travelpayoutsEnabled() &&
+          showTravelEsim({ stayLocal, originCountry, destinationCountry: esimCountry }) &&
+          esimCountry && (
+            <div className="bookings-esim">
+              <AffiliateLink
+                type="esim"
+                partner="airalo"
+                destination={esimCountry}
+                tripId={tripId}
+                tripType={tripType}
+                className="bookings-btn"
+              >
+                Get an eSIM for {esimCountry}
+              </AffiliateLink>
+            </div>
+          )}
       </section>
 
       <p className="bookings-disclosure">

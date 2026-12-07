@@ -12,6 +12,7 @@ import {
   type AffiliateType,
 } from '@/lib/affiliates';
 import { resolveBookableDestination } from '@/lib/bookable-place';
+import { airaloLink, aviasalesTrackedLink, DEFAULT_FLIGHT_ORIGIN } from '@/lib/travelpayouts';
 import {
   clipClickText,
   isValidTripId,
@@ -72,7 +73,7 @@ export async function GET(req: NextRequest) {
   const startDate = sp.get('startDate') ?? '';
   const endDate = sp.get('endDate') ?? startDate;
   const adults = parseInt(sp.get('adults') ?? '2', 10);
-  const origin = sp.get('origin') ?? 'Vancouver';
+  const origin = sp.get('origin') ?? DEFAULT_FLIGHT_ORIGIN;
   const tripIdRaw = sp.get('tripId');
   const tripId = isValidTripId(tripIdRaw) ? tripIdRaw : null;
   const tripType = clipClickText(sp.get('tripType'), 40);
@@ -83,46 +84,64 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'type and destination are required' }, { status: 400 });
   }
 
-  const bookable = await resolveBookableDestination(destination);
   const requestedPartner = sp.get('partner')?.trim().toLowerCase() ?? '';
+  const country = sp.get('country') ?? '';
 
   let link;
-  if (requestedPartner) {
-    const specific = linkForBookPartner(requestedPartner, {
-      type,
-      destination: bookable,
+  if (type === 'esim') {
+    if (requestedPartner && requestedPartner !== 'airalo') {
+      return NextResponse.json({ error: 'unknown partner' }, { status: 400 });
+    }
+    link = airaloLink(destination);
+  } else if (type === 'flights' && requestedPartner === 'aviasales') {
+    link = await aviasalesTrackedLink({
+      origin,
+      destination,
+      country,
       startDate,
       endDate,
       adults,
-      origin,
     });
-    if (!specific) {
-      return NextResponse.json({ error: 'unknown partner' }, { status: 400 });
-    }
-    link = specific;
   } else {
-    switch (type) {
-      case 'hotels':
-        link = hotelLink(bookable, startDate, endDate, adults);
-        break;
-      case 'flights':
-        link = flightLink(origin, bookable, startDate, endDate, adults);
-        break;
-      case 'tours':
-        link = tourLink(bookable);
-        break;
-      case 'experiences':
-        link = experienceLink(bookable);
-        break;
-      case 'cars':
-        link = carLink(bookable, startDate, endDate);
-        break;
-      case 'insurance':
-        link = insuranceLink(bookable, startDate, endDate);
-        break;
-      default:
-        return NextResponse.json({ error: 'unknown type' }, { status: 400 });
+    const bookable = await resolveBookableDestination(destination);
+    if (requestedPartner) {
+      const specific = linkForBookPartner(requestedPartner, {
+        type,
+        destination: bookable,
+        startDate,
+        endDate,
+        adults,
+        origin,
+      });
+      link = specific ?? undefined;
+    } else {
+      switch (type) {
+        case 'hotels':
+          link = hotelLink(bookable, startDate, endDate, adults);
+          break;
+        case 'flights':
+          link = flightLink(origin, bookable, startDate, endDate, adults);
+          break;
+        case 'tours':
+          link = tourLink(bookable);
+          break;
+        case 'experiences':
+          link = experienceLink(bookable);
+          break;
+        case 'cars':
+          link = carLink(bookable, startDate, endDate);
+          break;
+        case 'insurance':
+          link = insuranceLink(bookable, startDate, endDate);
+          break;
+        default:
+          return NextResponse.json({ error: 'unknown type' }, { status: 400 });
+      }
     }
+  }
+
+  if (!link) {
+    return NextResponse.json({ error: 'unknown partner' }, { status: 400 });
   }
 
   // A failed log must not stop the partner redirect.

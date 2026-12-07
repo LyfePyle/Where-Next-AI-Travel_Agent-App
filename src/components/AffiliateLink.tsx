@@ -21,6 +21,8 @@ export interface AffiliateLinkProps {
   tripId?: string;
   /** single | multi-city | multi-country | stay-local */
   tripType?: string;
+  /** Destination country, for partners that search by country. */
+  country?: string;
   /** Override the path stored with the click. Defaults to the current page. */
   page?: string;
   /** Display label (used when children not provided) */
@@ -40,6 +42,7 @@ export default function AffiliateLink({
   origin,
   tripId,
   tripType,
+  country,
   page,
   partner,
   label,
@@ -56,6 +59,7 @@ export default function AffiliateLink({
     origin,
     tripId,
     partner,
+    country,
     tripType,
     page: page ?? pathname,
   });

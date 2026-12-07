@@ -22,8 +22,10 @@ export interface AffiliateRedirectParams {
   adults?: number;
   origin?: string;
   tripId?: string;
-  /** Optional. Hotels: expedia | booking. Tours: viator | expedia. Omit to keep the category default. */
+  /** Optional. Hotels: expedia | booking. Tours: viator | klook. Flights: aviasales. eSIM: airalo. */
   partner?: string;
+  /** Destination country, used when a partner search needs a country rather than a city. */
+  country?: string;
   /** single | multi-city | multi-country | stay-local */
   tripType?: string;
   /** Path the click happened on, e.g. /my-trip/abc */
@@ -48,6 +50,7 @@ export function buildAffiliateRedirectUrl(
   if (params.origin) sp.set('origin', params.origin);
   if (params.tripId) sp.set('tripId', params.tripId);
   if (params.partner) sp.set('partner', params.partner);
+  if (params.country) sp.set('country', params.country);
   if (params.tripType) sp.set('tripType', params.tripType);
   if (params.page) sp.set('page', params.page);
   return `/api/affiliate/redirect?${sp.toString()}`;

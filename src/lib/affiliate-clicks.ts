@@ -5,7 +5,7 @@
 
 import type { AffiliateType } from '@/lib/affiliates';
 
-export type AffiliateItemType = 'flight' | 'hotel' | 'tour' | 'car' | 'insurance';
+export type AffiliateItemType = 'flight' | 'hotel' | 'tour' | 'car' | 'insurance' | 'esim';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,6 +24,8 @@ export function toItemType(type: AffiliateType): AffiliateItemType | null {
       return 'car';
     case 'insurance':
       return 'insurance';
+    case 'esim':
+      return 'esim';
     default:
       return null;
   }
@@ -46,6 +48,9 @@ export function normalizePartner(partner: string): string {
     Skyscanner: 'skyscanner',
     'RentalCars.com': 'hertz',
     'World Nomads': 'worldnomads',
+    Airalo: 'airalo',
+    Klook: 'klook',
+    Aviasales: 'aviasales',
   };
   return map[partner] ?? partner.toLowerCase().replace(/\s+/g, '');
 }

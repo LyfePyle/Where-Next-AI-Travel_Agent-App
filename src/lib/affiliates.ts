@@ -11,7 +11,10 @@
  *   NEXT_PUBLIC_SKYSCANNER_AFFILIATE_ID=            <- pending
  *   NEXT_PUBLIC_RENTALCARS_AFFILIATE_ID=            <- pending
  *   NEXT_PUBLIC_WORLDNOMADS_AFFILIATE_ID=           <- pending
+ *   NEXT_PUBLIC_TP_MARKER / NEXT_PUBLIC_TP_TRS     <- Travelpayouts
  */
+
+import { airaloLink, klookLink } from '@/lib/travelpayouts';
 
 const IDS = {
   booking: process.env.NEXT_PUBLIC_BOOKING_AFFILIATE_ID ?? '',
@@ -82,7 +85,8 @@ export type AffiliateType =
   | 'tours'
   | 'experiences'
   | 'cars'
-  | 'insurance';
+  | 'insurance'
+  | 'esim';
 
 /**
  * Expedia hotel search — free-text `destination` (city/region name, not IATA).
@@ -461,8 +465,12 @@ export function linkForBookPartner(
       return bookingHotelLink(dest, start, end, adults);
     case 'tours:viator':
       return viatorLink(dest);
+    case 'tours:klook':
+      return klookLink(dest);
     case 'tours:expedia':
       return expediaTourLink(dest);
+    case 'esim:airalo':
+      return airaloLink(dest);
     case 'experiences:getyourguide':
       return gygLink(dest);
     case 'experiences:expedia':

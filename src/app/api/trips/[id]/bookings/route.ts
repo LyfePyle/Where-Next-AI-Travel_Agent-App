@@ -311,3 +311,102 @@ export async function POST(
     },
   });
 }
+
+async function removeStoredFile(
+  supabase: Awaited<ReturnType<typeof supabaseServer>>,
+  path: string | null | undefined
+) {
+  if (!path) return null;
+  const { error } = await supabase.storage.from(BUCKET).remove([path]);
+  return error;
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  const supabase = await supabaseServer();
+  const loaded = await loadOwner(supabase, id);
+  if ('error' in loaded && loaded.error) return loaded.error;
+
+  let body: { item_key?: unknown; remove_file?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+
+  const itemKey = typeof body.item_key === 'string' ? body.item_key.trim() : '';
+  const removeFileOnly = body.remove_file === true;
+  if (!isAllowedItemKey(itemKey) || itemKey.startsWith('prep:')) {
+    return NextResponse.json({ error: 'This row cannot be changed that way.' }, { status: 400 });
+  }
+  if (!removeFileOnly && !itemKey.startsWith('custom:')) {
+    return NextResponse.json({ error: 'Only a booking you added can be deleted.' }, { status: 400 });
+  }
+
+  const { data: existing, error: existingError } = await supabase
+    .from('trip_booking_status')
+    .select('status, title, day_label, file_name, storage_path')
+    .eq('trip_id', id)
+    .eq('item_key', itemKey)
+    .maybeSingle();
+
+  if (existingError) {
+    if (missingSetup(existingError)) return setupResponse();
+    console.error('bookings delete lookup failed:', existingError);
+    return NextResponse.json({ error: 'Failed to update that booking' }, { status: 500 });
+  }
+  if (!existing) {
+    return NextResponse.json({ error: 'That booking is already gone.' }, { status: 404 });
+  }
+
+  const storageError = await removeStoredFile(supabase, existing.storage_path);
+  if (storageError) {
+    if (missingSetup(storageError)) return setupResponse();
+    console.error('bookings file delete failed:', storageError);
+    return NextResponse.json({ error: 'Failed to remove the file' }, { status: 500 });
+  }
+
+  if (removeFileOnly) {
+    const { error } = await supabase
+      .from('trip_booking_status')
+      .update({
+        file_name: null,
+        storage_path: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('trip_id', id)
+      .eq('item_key', itemKey);
+
+    if (error) {
+      console.error('bookings file clear failed:', error);
+      return NextResponse.json({ error: 'Failed to remove the file' }, { status: 500 });
+    }
+
+    return NextResponse.json({
+      item: {
+        item_key: itemKey,
+        status: existing.status,
+        title: existing.title,
+        day_label: existing.day_label,
+        file_name: null,
+        signed_url: null,
+      },
+    });
+  }
+
+  const { error } = await supabase
+    .from('trip_booking_status')
+    .delete()
+    .eq('trip_id', id)
+    .eq('item_key', itemKey);
+
+  if (error) {
+    console.error('bookings DELETE failed:', error);
+    return NextResponse.json({ error: 'Failed to delete that booking' }, { status: 500 });
+  }
+
+  return NextResponse.json({ deleted: itemKey });
+}

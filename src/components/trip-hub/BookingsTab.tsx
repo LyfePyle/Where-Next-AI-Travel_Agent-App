@@ -90,6 +90,8 @@ export default function BookingsTab({
   const [adding, setAdding] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
   const [draftDay, setDraftDay] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [confirmRemoveFile, setConfirmRemoveFile] = useState<string | null>(null);
 
   const stopsKey = stops
     .map((stop) => `${stop.id}|${stop.city ?? ''}|${stop.startDate}|${stop.endDate}|${stop.nights ?? ''}`)
@@ -203,6 +205,39 @@ export default function BookingsTab({
     }
   }
 
+  async function removeBooking(itemKey: string, removeFileOnly: boolean) {
+    setBusyKey(itemKey);
+    setRowError(null);
+    try {
+      const res = await fetch(`/api/trips/${tripId}/bookings`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ item_key: itemKey, remove_file: removeFileOnly }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setSetupError(res.status === 503 ? body.error ?? 'Bookings are not set up yet.' : null);
+        setRowError(body.error ?? (removeFileOnly ? 'Could not remove that file.' : 'Could not delete that booking.'));
+        return;
+      }
+      if (removeFileOnly) {
+        setSaved((current) =>
+          current.map((row) =>
+            row.item_key === itemKey ? { ...row, file_name: null, signed_url: null } : row
+          )
+        );
+        setConfirmRemoveFile(null);
+        return;
+      }
+      setSaved((current) => current.filter((row) => row.item_key !== itemKey));
+      setConfirmDelete(null);
+    } catch {
+      setRowError(removeFileOnly ? 'Could not remove that file.' : 'Could not delete that booking.');
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
   async function addCustom(event: FormEvent) {
     event.preventDefault();
     const title = draftTitle.trim();
@@ -252,6 +287,7 @@ export default function BookingsTab({
         .bookings-text-btn { background: transparent; }
         .bookings-file { display: inline-flex; flex-direction: column; gap: 4px; font-size: 12px; color: #44403C; }
         .bookings-file-link { font-size: 13px; color: #1E3A8A; }
+        .bookings-confirm { font-size: 13px; color: #44403C; }
         .bookings-add {
           margin-top: 12px; background: transparent; border: 1px dashed #D6CFC4; border-radius: 12px;
           min-height: 44px; width: 100%; font-size: 14px; font-weight: 600; color: #44403C; cursor: pointer;
@@ -321,7 +357,7 @@ export default function BookingsTab({
                     {item.status === 'booked' ? 'Mark as to book' : 'Mark as booked'}
                   </button>
                   <label className="bookings-file">
-                    Attach confirmation
+                    {item.fileName ? 'Replace confirmation' : 'Attach confirmation'}
                     <input
                       type="file"
                       accept="application/pdf,.pdf,image/jpeg,image/png,image/webp"
@@ -341,6 +377,74 @@ export default function BookingsTab({
                     ) : (
                       <span className="bookings-file-link">{item.fileName}</span>
                     )
+                  )}
+                  {item.fileName && confirmRemoveFile === item.itemKey && (
+                    <>
+                      <span className="bookings-confirm">Remove this file?</span>
+                      <button
+                        type="button"
+                        className="bookings-text-btn"
+                        disabled={busy}
+                        onClick={() => void removeBooking(item.itemKey, true)}
+                      >
+                        Remove
+                      </button>
+                      <button
+                        type="button"
+                        className="bookings-text-btn"
+                        disabled={busy}
+                        onClick={() => setConfirmRemoveFile(null)}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  )}
+                  {item.fileName && confirmRemoveFile !== item.itemKey && (
+                    <button
+                      type="button"
+                      className="bookings-text-btn"
+                      disabled={busy}
+                      onClick={() => {
+                        setConfirmDelete(null);
+                        setConfirmRemoveFile(item.itemKey);
+                      }}
+                    >
+                      Remove file
+                    </button>
+                  )}
+                  {item.kind === 'custom' && confirmDelete === item.itemKey && (
+                    <>
+                      <span className="bookings-confirm">Delete this booking?</span>
+                      <button
+                        type="button"
+                        className="bookings-text-btn"
+                        disabled={busy}
+                        onClick={() => void removeBooking(item.itemKey, false)}
+                      >
+                        Delete
+                      </button>
+                      <button
+                        type="button"
+                        className="bookings-text-btn"
+                        disabled={busy}
+                        onClick={() => setConfirmDelete(null)}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  )}
+                  {item.kind === 'custom' && confirmDelete !== item.itemKey && (
+                    <button
+                      type="button"
+                      className="bookings-text-btn"
+                      disabled={busy}
+                      onClick={() => {
+                        setConfirmRemoveFile(null);
+                        setConfirmDelete(item.itemKey);
+                      }}
+                    >
+                      Delete
+                    </button>
                   )}
                 </div>
               </article>

@@ -28,6 +28,15 @@ const nextConfig: NextConfig = {
       { source: '/careers/:path*', destination: '/', permanent: false },
       { source: '/press', destination: '/', permanent: false },
       { source: '/press/:path*', destination: '/', permanent: false },
+      { source: '/saved', destination: '/dashboard', permanent: false },
+      { source: '/my-trips', destination: '/dashboard', permanent: false },
+      { source: '/trips', destination: '/dashboard', permanent: false },
+      { source: '/trips/plan', destination: '/dashboard', permanent: false },
+      { source: '/trips/select', destination: '/dashboard', permanent: false },
+      { source: '/trips/itinerary', destination: '/dashboard', permanent: false },
+      { source: '/trip/:id', destination: '/my-trip/:id', permanent: false },
+      { source: '/trip-details/:id', destination: '/my-trip/:id', permanent: false },
+      { source: '/itinerary-builder/:id', destination: '/my-trip/:id', permanent: false },
     ];
   },
 };

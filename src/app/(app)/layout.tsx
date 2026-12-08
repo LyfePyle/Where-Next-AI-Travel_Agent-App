@@ -1,7 +1,5 @@
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
-import BottomTabs from '@/components/app/BottomTabs';
-
 interface AppLayoutProps {
   children: React.ReactNode;
 }
@@ -38,7 +36,7 @@ export default async function AppLayout({ children }: AppLayoutProps) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen" style={{ background: '#F5F0E8' }}>
       {/* Demo Mode Banner */}
       {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
         <div className="w-full bg-amber-500 text-black text-sm text-center py-2 font-semibold z-50 relative">
@@ -49,17 +47,9 @@ export default async function AppLayout({ children }: AppLayoutProps) {
       {/* Nav is rendered globally by the root layout's <GlobalNav />. */}
 
       {/* Main Content */}
-      <div className="lg:pt-16">
-        <main className="flex-1 pb-20 md:pb-0">
-          {children}
-        </main>
-      </div>
-
-      {/* Mobile Bottom Tabs */}
-      <BottomTabs />
-
-      {/* Bottom padding for mobile navigation */}
-      <div className="md:hidden h-16 pb-[calc(env(safe-area-inset-bottom)+12px)]"></div>
+      <main className="flex-1">
+        {children}
+      </main>
     </div>
   );
 }

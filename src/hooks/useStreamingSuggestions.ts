@@ -11,7 +11,7 @@ export interface TripSuggestion {
   city: string;
   fitScore: number;
   description: string;
-  weather: { temp: number; condition: string; icon: string };
+  weather: { temp?: number; condition: string; icon: string; summary?: string };
   crowdLevel: 'Low' | 'Medium' | 'High';
   seasonality: string;
   estimatedTotal: number;
@@ -32,6 +32,28 @@ export interface TripSuggestion {
   currency?: string;
   exchangeRate?: number;
   exchangeSource?: 'live' | 'fallback';
+}
+
+function suggestionPlaceKey(suggestion: TripSuggestion): string {
+  const city = (suggestion.city || suggestion.destination || '').trim().toLowerCase();
+  const country = (suggestion.country || '').trim().toLowerCase();
+  return `${city}|${country}`;
+}
+
+function mergeSuggestion(prev: TripSuggestion[], next: TripSuggestion): TripSuggestion[] {
+  const key = suggestionPlaceKey(next);
+  const index = prev.findIndex((item) => suggestionPlaceKey(item) === key);
+  if (index === -1) return [...prev, next];
+  if ((next.fitScore ?? 0) > (prev[index].fitScore ?? 0)) {
+    const copy = prev.slice();
+    copy[index] = next;
+    return copy;
+  }
+  return prev;
+}
+
+function dedupeSuggestions(list: TripSuggestion[]): TripSuggestion[] {
+  return list.reduce<TripSuggestion[]>((acc, item) => mergeSuggestion(acc, item), []);
 }
 
 export type DataSource = 'ai' | 'openai' | 'cache' | 'fallback' | 'mock' | 'error_fallback';
@@ -127,10 +149,7 @@ export function useStreamingSuggestions(): UseStreamingSuggestionsReturn {
                 const suggestion = event.data as TripSuggestion;
                 suggestion.id = suggestion.id || `stream_${Date.now()}_${Math.random()}`;
 
-                setSuggestions((prev) => {
-                  if (prev.some((s) => s.id === suggestion.id)) return prev;
-                  return [...prev, suggestion];
-                });
+                setSuggestions((prev) => mergeSuggestion(prev, suggestion));
 
                 if (event.source) {
                   setDataSource(
@@ -157,10 +176,12 @@ export function useStreamingSuggestions(): UseStreamingSuggestionsReturn {
       const data = await response.json();
       if (data.suggestions?.length) {
         setSuggestions(
-          data.suggestions.map((s: TripSuggestion, i: number) => ({
-            ...s,
-            id: s.id || `json_${Date.now()}_${i}`,
-          }))
+          dedupeSuggestions(
+            data.suggestions.map((s: TripSuggestion, i: number) => ({
+              ...s,
+              id: s.id || `json_${Date.now()}_${i}`,
+            }))
+          )
         );
         setDataSource(data.source === 'openai' ? 'ai' : (data.source ?? 'mock'));
       } else {

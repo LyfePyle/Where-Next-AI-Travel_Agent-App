@@ -466,7 +466,7 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
       >
         <div style={{ maxWidth: 760, margin: '0 auto', position: 'relative', zIndex: 1 }}>
           <Link
-            href="/saved"
+            href="/dashboard"
             style={{
               display: 'inline-block',
               fontSize: 12,

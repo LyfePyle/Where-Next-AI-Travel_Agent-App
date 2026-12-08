@@ -3,7 +3,7 @@ import OpenAI from 'openai';
 import { TripPrefsSchema, normalizePrefs } from '@/lib/trip-prefs';
 import { aiDateLine } from '@/lib/date-range';
 import { suggestionCache, generateCacheKey, cacheMetrics } from '@/lib/cache';
-import { getWeatherForCity } from '@/lib/weather';
+import { typicalWeatherForMonth } from '@/lib/typical-weather';
 import { getCurrencyForLocale, getExchangeRate } from '@/lib/exchange';
 import { rateLimit } from '@/lib/rate-limit';
 import { hasCompareIntent } from '@/lib/compare-intent';
@@ -32,20 +32,31 @@ function getDefaultSuggestions() {
   return list.slice(0, 4);
 }
 
-async function enrichWeather(suggestion: any): Promise<any> {
+async function enrichWeather(suggestion: any, startDate?: string): Promise<any> {
   try {
     const cityName = suggestion.city || suggestion.destination;
     if (!cityName) return suggestion;
-    const weather = await getWeatherForCity(cityName, suggestion.country);
+    const weather = await typicalWeatherForMonth(cityName, suggestion.country, startDate);
+    if (!weather) {
+      const season = typeof suggestion.seasonality === 'string' ? suggestion.seasonality.trim() : '';
+      return {
+        ...suggestion,
+        weather: {
+          condition: season || 'Typical for your travel month',
+          icon: '🌤️',
+          summary: season ? `Typical for your dates · ${season}` : 'Typical weather for your travel month',
+          source: 'typical',
+        },
+      };
+    }
     return {
       ...suggestion,
       weather: {
         temp: weather.temp,
         condition: weather.condition,
         icon: weather.icon,
-        humidity: weather.humidity,
-        feelsLike: weather.feelsLike,
-        source: weather.source,
+        summary: weather.summary,
+        source: 'typical',
       },
     };
   } catch {
@@ -123,7 +134,7 @@ async function prepareSuggestion(
         from: prefs.from,
       }
     : suggestion;
-  const enriched = await enrichWeather(shaped);
+  const enriched = await enrichWeather(shaped, prefs.startDate || undefined);
   const travelers = prefs.adults + prefs.kids;
   const normalizedTotal = normalizeEstimatedTotal(
     enriched.estimatedTotal,

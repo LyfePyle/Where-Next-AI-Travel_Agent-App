@@ -731,7 +731,7 @@ export default function NewHomePage() {
                 Reorder stops, change nights, add activities — in plain English, inside your saved trip.
               </p>
               <div className="flex justify-center mt-auto">
-                <Link href="/auth/login?next=/saved" className="inline-flex items-center justify-center w-48 h-12 px-6 py-3 bg-purple-600 text-white font-semibold rounded-xl hover:bg-purple-700 transition-all duration-200 shadow-md hover:shadow-lg">
+                <Link href="/auth/login?next=/dashboard" className="inline-flex items-center justify-center w-48 h-12 px-6 py-3 bg-stone-900 text-white font-semibold rounded-xl hover:bg-stone-800 transition-all duration-200 shadow-md hover:shadow-lg">
                   See Trip Hub
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Link>
@@ -942,7 +942,7 @@ export default function NewHomePage() {
               <ul className="space-y-4 list-none p-0 m-0">
                 <li><Link href="/tools" className="text-gray-300 hover:text-white transition-colors text-lg block">Travel Tools</Link></li>
                 <li><Link href="/walking-tour" className="text-gray-300 hover:text-white transition-colors text-lg block">Walking Tours</Link></li>
-                <li><Link href="/saved" className="text-gray-300 hover:text-white transition-colors text-lg block">Saved Trips</Link></li>
+                <li><Link href="/dashboard" className="text-gray-300 hover:text-white transition-colors text-lg block">My trips</Link></li>
               </ul>
             </div>
           </div>

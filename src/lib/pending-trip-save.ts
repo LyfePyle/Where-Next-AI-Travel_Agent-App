@@ -129,5 +129,5 @@ export const TRIP_SAVE_FAILED_MESSAGE = "We couldn't save your trip, please try 
 export function destinationAfterPendingSave(result: ResumePendingTripSaveResult): string | null {
   if (result.status !== 'saved') return null;
   if (result.tripId) return `/my-trip/${result.tripId}?saved=1`;
-  return '/saved?saved=1';
+  return '/dashboard?saved=1';
 }

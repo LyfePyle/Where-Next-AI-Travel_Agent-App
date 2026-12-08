@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { MessageCircle, X } from 'lucide-react';
 import type { ChatMessageRow } from '@/app/api/trips/[id]/chat/route';
@@ -80,7 +81,7 @@ function ChatPanelBody({
 
       <div
         ref={listRef}
-        className="flex-1 overflow-y-auto px-3.5 py-3 flex flex-col gap-2.5 min-h-[200px] max-h-[min(420px,calc(100vh-16rem))] lg:max-h-[calc(100vh-220px)]"
+        className="flex-1 overflow-y-auto px-3.5 py-3 flex flex-col gap-2.5 min-h-[160px] max-h-[min(420px,calc(100vh-16rem))] lg:min-h-0 lg:max-h-[180px]"
       >
         {messages.length === 0 && (
           <p className="text-[13px] text-[#78716C] leading-snug m-0">
@@ -154,7 +155,7 @@ function ChatPanelBody({
           type="button"
           onClick={handleSend}
           disabled={sending || !input.trim()}
-          className="w-full py-2.5 min-h-[44px] rounded-[10px] border-0 font-mono text-[11px] uppercase tracking-wide touch-manipulation disabled:cursor-not-allowed disabled:bg-[#D6D3D1] bg-[#D97706] text-white enabled:hover:bg-[#B45309]"
+          className="w-full py-2.5 min-h-[44px] rounded-[10px] border-0 font-mono text-[11px] uppercase tracking-wide touch-manipulation disabled:cursor-not-allowed disabled:bg-[#D6D3D1] bg-[#1C1917] text-white enabled:hover:bg-[#44403C]"
         >
           {sending ? 'Sending…' : 'Send'}
         </button>
@@ -179,9 +180,14 @@ export default function TripChatPanel({
   const [undoExpiresAt, setUndoExpiresAt] = useState(initialUndoExpiresAt);
   const [error, setError] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [chatSlot, setChatSlot] = useState<HTMLElement | null>(null);
   const [focusDayId, setFocusDayId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setChatSlot(document.getElementById('trip-hub-chat-slot'));
+  }, []);
 
   useEffect(() => {
     const onFocusChat = (event: Event) => {
@@ -375,7 +381,7 @@ export default function TripChatPanel({
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="lg:hidden fixed bottom-6 left-6 z-30 flex items-center gap-2 min-h-[44px] px-4 py-3 rounded-full bg-[#D97706] text-white text-sm font-semibold shadow-lg touch-manipulation"
+        className="lg:hidden fixed bottom-6 right-4 z-30 flex items-center gap-2 min-h-[44px] px-4 py-3 rounded-full bg-[#1C1917] text-white text-sm font-semibold shadow-lg touch-manipulation"
         aria-label="Open trip assistant chat"
       >
         <MessageCircle className="h-5 w-5" />
@@ -414,9 +420,14 @@ export default function TripChatPanel({
         </div>
       )}
 
-      <aside className="hidden lg:flex w-full max-w-[360px] shrink-0 sticky top-20 self-start max-h-[calc(100vh-5.5rem)] flex-col bg-white border border-[#EAE3D5] rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.06)] overflow-hidden">
-        <ChatPanelBody {...bodyProps} />
-      </aside>
+      {chatSlot
+        ? createPortal(
+            <aside className="flex w-full max-h-[calc(100vh-22rem)] flex-col bg-white border border-[#EAE3D5] rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.06)] overflow-hidden">
+              <ChatPanelBody {...bodyProps} />
+            </aside>,
+            chatSlot
+          )
+        : null}
     </>
   );
 }

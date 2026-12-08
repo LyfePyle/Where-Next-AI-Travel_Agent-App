@@ -28,9 +28,11 @@ const LeafletTripMap = dynamic(() => import('@/components/maps/LeafletTripMap'),
 interface TripRouteMapProps {
   tripId: string;
   stops: TripStop[];
+  /** Tighter card for the desktop side column. */
+  embedded?: boolean;
 }
 
-export default function TripRouteMap({ tripId, stops }: TripRouteMapProps) {
+export default function TripRouteMap({ tripId, stops, embedded = false }: TripRouteMapProps) {
   const { pins, unresolved, loading, error } = useRouteMapPins(tripId, stops);
 
   if (stops.length === 0) return null;
@@ -40,7 +42,7 @@ export default function TripRouteMap({ tripId, stops }: TripRouteMapProps) {
   return (
     <div
       style={{
-        marginBottom: '1.75rem',
+        marginBottom: embedded ? 0 : '1.75rem',
         background: '#FAFAF9',
         border: '1px solid #EAE3D5',
         borderRadius: 12,
@@ -71,7 +73,7 @@ export default function TripRouteMap({ tripId, stops }: TripRouteMapProps) {
 
         {!loading && sorted.length > 0 && (
           <>
-            <LeafletTripMap pins={sorted} mode="route" height={280} />
+            <LeafletTripMap pins={sorted} mode="route" height={embedded ? 200 : 280} />
             {sorted.length > 1 && (
               <p
                 style={{

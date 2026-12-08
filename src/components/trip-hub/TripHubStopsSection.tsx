@@ -238,7 +238,8 @@ export default function TripHubStopsSection({
                   {stop.country ? `, ${stop.country}` : ''}
                 </div>
               )}
-              {(stop.startDate && stop.endDate) || (tripStartDate && tripEndDate) ? (
+              {stops.length > 1 &&
+              ((stop.startDate && stop.endDate) || (tripStartDate && tripEndDate)) ? (
                 <div style={{ fontSize: 12, color: '#78716C' }}>
                   {stop.startDate && stop.endDate
                     ? `${fmtShort(stop.startDate)} – ${fmt(stop.endDate, { day: 'numeric', month: 'short', year: 'numeric' })}`

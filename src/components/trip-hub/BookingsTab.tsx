@@ -66,10 +66,10 @@ function partnerButtons(
   if (item.link === 'hotels') {
     return (
       <>
-        <AffiliateLink {...shared} type="hotels" partner="expedia" className="bookings-btn bookings-btn-primary">
+        <AffiliateLink {...shared} type="hotels" partner="expedia" className="bookings-menu-item">
           Expedia
         </AffiliateLink>
-        <AffiliateLink {...shared} type="hotels" partner="booking" className="bookings-btn">
+        <AffiliateLink {...shared} type="hotels" partner="booking" className="bookings-menu-item">
           Booking.com
         </AffiliateLink>
       </>
@@ -78,8 +78,8 @@ function partnerButtons(
   if (item.link === 'flights') {
     return (
       <>
-        <AffiliateLink {...shared} type="flights" className="bookings-btn bookings-btn-primary">
-          Search flights
+        <AffiliateLink {...shared} type="flights" className="bookings-menu-item">
+          Expedia
         </AffiliateLink>
         {showAviasales && (
           <AffiliateLink
@@ -87,7 +87,7 @@ function partnerButtons(
             type="flights"
             partner="aviasales"
             country={destinationCountry ?? undefined}
-            className="bookings-btn"
+            className="bookings-menu-item"
           >
             Aviasales
           </AffiliateLink>
@@ -97,11 +97,11 @@ function partnerButtons(
   }
   return (
     <>
-      <AffiliateLink {...shared} type="tours" partner="viator" className="bookings-btn bookings-btn-primary">
-        Find a tour
+      <AffiliateLink {...shared} type="tours" partner="viator" className="bookings-menu-item">
+        Viator
       </AffiliateLink>
       {travelpayoutsEnabled() && (
-        <AffiliateLink {...shared} type="tours" partner="klook" className="bookings-btn">
+        <AffiliateLink {...shared} type="tours" partner="klook" className="bookings-menu-item">
           Klook
         </AffiliateLink>
       )}
@@ -131,6 +131,8 @@ export default function BookingsTab({
   const [draftDay, setDraftDay] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [confirmRemoveFile, setConfirmRemoveFile] = useState<string | null>(null);
+  const [findKey, setFindKey] = useState<string | null>(null);
+  const [moreKey, setMoreKey] = useState<string | null>(null);
   const esimCountry = countryFromStops(stops, destinationCountry);
 
   const stopsKey = stops
@@ -206,6 +208,17 @@ export default function BookingsTab({
       cancelled = true;
     };
   }, [flightOrigin, flightDestination, esimCountry]);
+
+  useEffect(() => {
+    function onPointer(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.bookings-menu')) return;
+      setFindKey(null);
+      setMoreKey(null);
+    }
+    document.addEventListener('pointerdown', onPointer);
+    return () => document.removeEventListener('pointerdown', onPointer);
+  }, []);
 
   async function saveStatus(itemKey: string, status: SavedBooking['status'], extra?: { title?: string; day_label?: string }) {
     setBusyKey(itemKey);
@@ -343,7 +356,29 @@ export default function BookingsTab({
           border: 1px solid #EAE3D5; background: #F5F0E8; color: #57534E;
         }
         .bookings-status.is-booked { background: #DCFCE7; border-color: #86EFAC; color: #15803D; }
-        .bookings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+        .bookings-actions { display: flex; flex-wrap: nowrap; gap: 8px; margin-top: 12px; align-items: center; }
+        .bookings-menu { position: relative; flex: 0 0 auto; }
+        .bookings-find, .bookings-more {
+          min-height: 40px; border-radius: 999px; font-size: 14px; font-weight: 600; cursor: pointer;
+        }
+        .bookings-find { border: 0; background: #1C1917; color: #fff; padding: 0 16px; }
+        .bookings-more {
+          width: 40px; border: 1px solid #EAE3D5; background: #fff; color: #1C1917; font-size: 18px; line-height: 1;
+        }
+        .bookings-popover {
+          position: absolute; z-index: 20; top: calc(100% + 6px); min-width: 200px;
+          background: #fff; border: 1px solid #EAE3D5; border-radius: 12px;
+          box-shadow: 0 8px 24px rgba(28,25,23,0.08); padding: 6px; display: flex; flex-direction: column;
+        }
+        .bookings-popover.is-find { left: 0; }
+        .bookings-popover.is-more { right: 0; }
+        .bookings-menu-item {
+          display: flex; align-items: center; width: 100%; min-height: 40px; padding: 8px 10px;
+          border: 0; border-radius: 8px; background: transparent; color: #1C1917; font-size: 14px;
+          font-weight: 500; text-align: left; text-decoration: none; cursor: pointer;
+        }
+        .bookings-menu-item:hover { background: #F5F0E8; }
+        .bookings-file-input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
         .bookings-btn, .bookings-text-btn {
           display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
           padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer;
@@ -352,7 +387,7 @@ export default function BookingsTab({
         .bookings-btn-primary { background: #1C1917; color: #fff; }
         .bookings-text-btn { background: transparent; }
         .bookings-file { display: inline-flex; flex-direction: column; gap: 4px; font-size: 12px; color: #44403C; }
-        .bookings-file-link { font-size: 13px; color: #1E3A8A; }
+        .bookings-file-link { display: inline-block; margin-top: 4px; font-size: 13px; color: #1C1917; font-weight: 600; }
         .bookings-confirm { font-size: 13px; color: #44403C; }
         .bookings-add {
           margin-top: 12px; background: transparent; border: 1px dashed #D6CFC4; border-radius: 12px;
@@ -403,116 +438,155 @@ export default function BookingsTab({
                     </div>
                     <h2 className="bookings-title">{item.title}</h2>
                     {item.subtitle && <p className="bookings-sub">{item.subtitle}</p>}
+                    {item.fileName && (
+                      item.signedUrl ? (
+                        <a className="bookings-file-link" href={item.signedUrl} target="_blank" rel="noopener noreferrer">
+                          {item.fileName}
+                        </a>
+                      ) : (
+                        <p className="bookings-sub">{item.fileName}</p>
+                      )
+                    )}
                   </div>
                   <span className={`bookings-status${item.status === 'booked' ? ' is-booked' : ''}`}>
                     {item.status === 'booked' ? 'Booked' : 'To book'}
                   </span>
                 </div>
                 <div className="bookings-actions">
-                  {partnerButtons(item, tripId, tripType, esimCountry, showAviasales)}
-                  <button
-                    type="button"
-                    className="bookings-text-btn"
-                    disabled={busy}
-                    onClick={() =>
-                      saveStatus(item.itemKey, item.status === 'booked' ? 'to_book' : 'booked', {
-                        title: item.kind === 'custom' ? item.title : undefined,
-                        day_label: item.kind === 'custom' ? item.dayLabel || undefined : undefined,
-                      })
-                    }
-                  >
-                    {item.status === 'booked' ? 'Mark as to book' : 'Mark as booked'}
-                  </button>
-                  <label className="bookings-file">
-                    {item.fileName ? 'Replace confirmation' : 'Attach confirmation'}
+                  {item.link && (
+                    <div className="bookings-menu">
+                      <button
+                        type="button"
+                        className="bookings-find"
+                        aria-expanded={findKey === item.itemKey}
+                        onClick={() => {
+                          setMoreKey(null);
+                          setFindKey((current) => (current === item.itemKey ? null : item.itemKey));
+                        }}
+                      >
+                        Find
+                      </button>
+                      {findKey === item.itemKey && (
+                        <div className="bookings-popover is-find" role="menu">
+                          {partnerButtons(item, tripId, tripType, esimCountry, showAviasales)}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <div className="bookings-menu">
+                    <button
+                      type="button"
+                      className="bookings-more"
+                      aria-label="More booking actions"
+                      aria-expanded={moreKey === item.itemKey}
+                      onClick={() => {
+                        setFindKey(null);
+                        setMoreKey((current) => (current === item.itemKey ? null : item.itemKey));
+                      }}
+                    >
+                      ⋯
+                    </button>
+                    {moreKey === item.itemKey && (
+                      <div className="bookings-popover is-more" role="menu">
+                        <button
+                          type="button"
+                          className="bookings-menu-item"
+                          disabled={busy}
+                          onClick={() => {
+                            setMoreKey(null);
+                            void saveStatus(item.itemKey, item.status === 'booked' ? 'to_book' : 'booked', {
+                              title: item.kind === 'custom' ? item.title : undefined,
+                              day_label: item.kind === 'custom' ? item.dayLabel || undefined : undefined,
+                            });
+                          }}
+                        >
+                          {item.status === 'booked' ? 'Mark as to book' : 'Mark as booked'}
+                        </button>
+                        <button
+                          type="button"
+                          className="bookings-menu-item"
+                          disabled={busy}
+                          onClick={() => {
+                            setMoreKey(null);
+                            document.getElementById(`booking-file-${item.itemKey}`)?.click();
+                          }}
+                        >
+                          {item.fileName ? 'Replace confirmation' : 'Attach confirmation'}
+                        </button>
+                        {item.fileName && confirmRemoveFile !== item.itemKey && (
+                          <button
+                            type="button"
+                            className="bookings-menu-item"
+                            disabled={busy}
+                            onClick={() => setConfirmRemoveFile(item.itemKey)}
+                          >
+                            Remove file
+                          </button>
+                        )}
+                        {item.fileName && confirmRemoveFile === item.itemKey && (
+                          <>
+                            <span className="bookings-confirm" style={{ padding: '6px 10px' }}>Remove this file?</span>
+                            <button
+                              type="button"
+                              className="bookings-menu-item"
+                              disabled={busy}
+                              onClick={() => {
+                                setMoreKey(null);
+                                void removeBooking(item.itemKey, true);
+                              }}
+                            >
+                              Remove
+                            </button>
+                            <button type="button" className="bookings-menu-item" onClick={() => setConfirmRemoveFile(null)}>
+                              Cancel
+                            </button>
+                          </>
+                        )}
+                        {item.kind === 'custom' && confirmDelete !== item.itemKey && (
+                          <button
+                            type="button"
+                            className="bookings-menu-item"
+                            disabled={busy}
+                            onClick={() => setConfirmDelete(item.itemKey)}
+                          >
+                            Delete
+                          </button>
+                        )}
+                        {item.kind === 'custom' && confirmDelete === item.itemKey && (
+                          <>
+                            <span className="bookings-confirm" style={{ padding: '6px 10px' }}>Delete this booking?</span>
+                            <button
+                              type="button"
+                              className="bookings-menu-item"
+                              disabled={busy}
+                              onClick={() => {
+                                setMoreKey(null);
+                                void removeBooking(item.itemKey, false);
+                              }}
+                            >
+                              Delete
+                            </button>
+                            <button type="button" className="bookings-menu-item" onClick={() => setConfirmDelete(null)}>
+                              Cancel
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
                     <input
+                      id={`booking-file-${item.itemKey}`}
+                      className="bookings-file-input"
                       type="file"
                       accept="application/pdf,.pdf,image/jpeg,image/png,image/webp"
                       disabled={busy}
+                      tabIndex={-1}
                       onChange={(event) => {
                         const file = event.target.files?.[0];
                         event.target.value = '';
                         if (file) void attachFile(item.itemKey, file);
                       }}
                     />
-                  </label>
-                  {item.fileName && (
-                    item.signedUrl ? (
-                      <a className="bookings-file-link" href={item.signedUrl} target="_blank" rel="noopener noreferrer">
-                        {item.fileName}
-                      </a>
-                    ) : (
-                      <span className="bookings-file-link">{item.fileName}</span>
-                    )
-                  )}
-                  {item.fileName && confirmRemoveFile === item.itemKey && (
-                    <>
-                      <span className="bookings-confirm">Remove this file?</span>
-                      <button
-                        type="button"
-                        className="bookings-text-btn"
-                        disabled={busy}
-                        onClick={() => void removeBooking(item.itemKey, true)}
-                      >
-                        Remove
-                      </button>
-                      <button
-                        type="button"
-                        className="bookings-text-btn"
-                        disabled={busy}
-                        onClick={() => setConfirmRemoveFile(null)}
-                      >
-                        Cancel
-                      </button>
-                    </>
-                  )}
-                  {item.fileName && confirmRemoveFile !== item.itemKey && (
-                    <button
-                      type="button"
-                      className="bookings-text-btn"
-                      disabled={busy}
-                      onClick={() => {
-                        setConfirmDelete(null);
-                        setConfirmRemoveFile(item.itemKey);
-                      }}
-                    >
-                      Remove file
-                    </button>
-                  )}
-                  {item.kind === 'custom' && confirmDelete === item.itemKey && (
-                    <>
-                      <span className="bookings-confirm">Delete this booking?</span>
-                      <button
-                        type="button"
-                        className="bookings-text-btn"
-                        disabled={busy}
-                        onClick={() => void removeBooking(item.itemKey, false)}
-                      >
-                        Delete
-                      </button>
-                      <button
-                        type="button"
-                        className="bookings-text-btn"
-                        disabled={busy}
-                        onClick={() => setConfirmDelete(null)}
-                      >
-                        Cancel
-                      </button>
-                    </>
-                  )}
-                  {item.kind === 'custom' && confirmDelete !== item.itemKey && (
-                    <button
-                      type="button"
-                      className="bookings-text-btn"
-                      disabled={busy}
-                      onClick={() => {
-                        setConfirmRemoveFile(null);
-                        setConfirmDelete(item.itemKey);
-                      }}
-                    >
-                      Delete
-                    </button>
-                  )}
+                  </div>
                 </div>
               </article>
             );

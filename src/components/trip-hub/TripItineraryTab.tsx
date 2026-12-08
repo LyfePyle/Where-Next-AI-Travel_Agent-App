@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { newBlankBlock } from '@/lib/generate-itinerary-days';
 import { sortBlocksByTimeOfDay } from '@/lib/itinerary-blocks';
@@ -64,6 +65,25 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
   const dayCountPrefill = useRef(false);
   const [savingDayId, setSavingDayId] = useState<string | null>(null);
   const [selectedDayId, setSelectedDayId] = useState<string | null>(null);
+  const [mapPlacement, setMapPlacement] = useState<'pending' | 'inline' | 'rail'>('pending');
+  const [mapSlot, setMapSlot] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1024px)');
+    const update = () => {
+      const slot = document.getElementById('trip-hub-map-slot');
+      if (media.matches && slot) {
+        setMapSlot(slot);
+        setMapPlacement('rail');
+      } else {
+        setMapSlot(null);
+        setMapPlacement('inline');
+      }
+    };
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [dismissedStops, setDismissedStops] = useState<Set<string>>(new Set());
   const [tourSuggest, setTourSuggest] = useState<
@@ -552,16 +572,24 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
     );
   }
 
+  const map = (
+    <TripItineraryMap
+      tripId={tripId}
+      stops={stops}
+      days={days}
+      selectedDayId={selectedDayId}
+      highlightedPointId={highlightedPointId}
+      onSelectDay={selectDay}
+    />
+  );
+
   return (
     <div style={{ padding: '0 0 1.5rem' }}>
-      <TripItineraryMap
-        tripId={tripId}
-        stops={stops}
-        days={days}
-        selectedDayId={selectedDayId}
-        highlightedPointId={highlightedPointId}
-        onSelectDay={selectDay}
-      />
+      {mapSlot
+        ? createPortal(map, mapSlot)
+        : mapPlacement === 'inline'
+          ? <div style={{ marginBottom: 16 }}>{map}</div>
+          : null}
 
       {stayLocal === 'in-town' && stops[0] && (
         <Link

@@ -112,6 +112,28 @@ describe('booking rows', () => {
     expect(custom?.itemKey).toBe('custom:11111111-1111-1111-1111-111111111111');
   });
 
+  it('does not count Before you go prep items as bookings', () => {
+    const derived = deriveBookingItems({
+      stops: [swissStop()],
+      adults: 2,
+      kids: 0,
+      days: [],
+    });
+    const rows = listBookingItems(derived, [
+      { item_key: 'prep:passport', status: 'done' },
+      { item_key: 'prep:insurance', status: 'done' },
+      { item_key: 'stay:stop-0', status: 'booked' },
+      {
+        item_key: 'custom:11111111-1111-1111-1111-111111111111',
+        status: 'booked',
+        title: 'Restaurant reservation',
+      },
+    ]);
+    expect(rows.some((row) => row.itemKey.startsWith('prep:'))).toBe(false);
+    expect(rows.map((row) => row.kind)).toEqual(['stay', 'flights', 'custom']);
+    expect(rows.filter((row) => row.status === 'booked')).toHaveLength(2);
+  });
+
   it('uses a stable passport key', () => {
     expect(prepChecklist({}).some((item) => item.itemKey === 'prep:passport')).toBe(true);
     expect(isAllowedItemKey('custom:11111111-1111-1111-1111-111111111111')).toBe(true);

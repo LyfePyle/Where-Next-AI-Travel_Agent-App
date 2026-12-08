@@ -240,6 +240,7 @@ function applySaved(item: BookingListItem, saved?: SavedBooking): BookingListIte
   };
 }
 
+/** Booking rows only. Prep checklist items (passport, insurance, and the rest) stay off this list. */
 export function listBookingItems(
   derived: BookingListItem[],
   saved: SavedBooking[]

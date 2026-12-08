@@ -21,10 +21,9 @@ import TripChatPanel, { tripAssistantExample } from '@/components/trip-hub/TripC
 import TripItineraryTab from '@/components/trip-hub/TripItineraryTab';
 import TripBudgetTab from '@/components/trip-hub/TripBudgetTab';
 import TripRouteMap from '@/components/trip-hub/TripRouteMap';
+import TripWhatsNext, { TripMonthWeather } from '@/components/trip-hub/TripWhatsNext';
 import { useTripEditState } from '@/components/trip-hub/useTripEditState';
 import type { ChatMessageRow } from '@/app/api/trips/[id]/chat/route';
-import { parseDestinationParts } from '@/lib/parse-destination';
-import { bookableDestinationFromStop } from '@/lib/bookable-place';
 import type { TripStop } from '@/types/trip';
 
 export type { TripStop };
@@ -91,70 +90,30 @@ function fmtShort(d: string) {
   return fmt(d, { day: 'numeric', month: 'short' });
 }
 
-function bookingAmountCents(booking: Booking): number | null {
-  if (typeof booking.total_amount_cents === 'number') return booking.total_amount_cents;
-  if (typeof booking.total_amount === 'number') return booking.total_amount;
-  return null;
-}
-
-function UtilBtn({
-  href,
-  onClick,
-  icon,
-  label,
-}: {
-  href?: string;
-  onClick?: () => void;
-  icon: string;
-  label: string;
-}) {
-  const style: CSSProperties = {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: 5,
-    padding: '14px 8px',
-    borderRadius: 8,
-    background: '#fff',
-    border: '1px solid #EAE3D5',
-    textDecoration: 'none',
-    color: '#44403C',
-    fontSize: 11,
-    fontFamily: 'monospace',
-    textTransform: 'uppercase',
-    letterSpacing: '0.04em',
-    textAlign: 'center',
-    cursor: 'pointer',
-    width: '100%',
-  };
-  const inner = (
-    <>
-      <span style={{ fontSize: '1.4rem' }}>{icon}</span>
-      {label}
-    </>
-  );
-  if (onClick) {
-    return (
-      <button type="button" onClick={onClick} style={style}>
-        {inner}
-      </button>
-    );
+function headerDateSpan(start?: string | null, end?: string | null): string {
+  if (!start) return 'Dates not set';
+  const startLabel = formatTripDate(start, { month: 'short', day: 'numeric' }, 'en-US');
+  if (!end) return startLabel;
+  const startDate = new Date(`${start}T12:00:00`);
+  const endDate = new Date(`${end}T12:00:00`);
+  if (
+    startDate.getFullYear() === endDate.getFullYear() &&
+    startDate.getMonth() === endDate.getMonth()
+  ) {
+    return `${startLabel}–${endDate.getDate()}`;
   }
-  return (
-    <Link href={href ?? '#'} style={style}>
-      {inner}
-    </Link>
-  );
+  const endLabel = formatTripDate(end, { month: 'short', day: 'numeric' }, 'en-US');
+  return `${startLabel}–${endLabel}`;
 }
 
 const TABS: { id: TabId; label: string }[] = [
-  { id: 'overview', label: '🗺 Overview' },
-  { id: 'itinerary', label: '📅 Itinerary' },
-  { id: 'bookings', label: '🎟️ Bookings' },
-  { id: 'budget', label: '💰 Budget' },
+  { id: 'overview', label: 'Overview' },
+  { id: 'itinerary', label: 'Itinerary' },
+  { id: 'bookings', label: 'Bookings' },
+  { id: 'budget', label: 'Budget' },
 ];
 
-function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = false, undoExpiresAt = null }: TripHubProps) {
+function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoExpiresAt = null }: TripHubProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toasts, addToast, removeToast } = useToast();
@@ -424,315 +383,141 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
     ? draftStops[draftStops.length - 1]?.endDate || trip.end_date
     : trip.end_date;
 
-  const primaryDestination = displayStops[0]?.destination || trip.destination;
-  const bookablePrimary = displayStops[0]
-    ? bookableDestinationFromStop(displayStops[0])
-    : primaryDestination;
-  const { city: toolCity, country: toolCountry } = parseDestinationParts(bookablePrimary);
-  const toolDestEnc = encodeURIComponent(bookablePrimary);
   const calendarNights = nightsBetween(displayStart, displayEnd);
   const storedNights = tripKnownNights(displayStops);
   const totalNights = calendarNights > 0 ? calendarNights : storedNights ?? 0;
-  const totalTravelers = (trip.adults ?? 1) + (trip.kids ?? 0);
-  const isConfirmed = booking?.status === 'confirmed';
-  const paidCents = booking ? bookingAmountCents(booking) : null;
+  const adults = trip.adults ?? 1;
+  const kids = trip.kids ?? 0;
   const countdownDays = trip.start_date ? daysUntilTrip(trip.start_date) : null;
-  const countdownColor =
-    countdownDays === null
-      ? '#78716C'
+  const weatherCity =
+    displayStops[0]?.city?.trim() ||
+    displayStops[0]?.destination?.split(',')[0]?.trim() ||
+    trip.destination?.split(',')[0]?.trim() ||
+    '';
+  const weatherCountry = displayStops[0]?.country?.trim();
+  const metaLine = [
+    headerDateSpan(displayStart, displayEnd),
+    totalNights > 0 ? `${totalNights} night${totalNights === 1 ? '' : 's'}` : null,
+    `${adults} adult${adults === 1 ? '' : 's'}`,
+    kids > 0 ? `${kids} ${kids === 1 ? 'child' : 'children'}` : null,
+    trip.budget_amount ? `$${Number(trip.budget_amount).toLocaleString('en-US')}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const countdownLabel =
+    countdownDays === null || countdownDays < 0
+      ? null
       : countdownDays === 0
-        ? '#15803D'
-        : countdownDays <= 7
-          ? '#D97706'
-          : '#0369A1';
+        ? 'Today'
+        : countdownDays === 1
+          ? '1 day to go'
+          : `${countdownDays} days to go`;
 
   return (
     <div
-      className="min-h-screen overflow-x-clip"
+      className="min-h-screen overflow-x-clip pb-28 lg:pb-0"
       style={{
         fontFamily: "Georgia, 'Times New Roman', serif",
         background: '#F5F0E8',
         color: '#1C1917',
       }}
     >
-      <div
-        style={{
-          background: '#1C1917',
-          color: '#fff',
-          padding: '2.5rem 1.5rem 2rem',
-          position: 'relative',
-          overflow: 'hidden',
-        }}
-      >
-        <div style={{ maxWidth: 760, margin: '0 auto', position: 'relative', zIndex: 1 }}>
+      <header className="px-4 sm:px-6 pt-4 pb-3">
+        <div className="max-w-[1440px] mx-auto">
           <Link
             href="/dashboard"
-            style={{
-              display: 'inline-block',
-              fontSize: 12,
-              fontFamily: 'monospace',
-              color: 'rgba(255,255,255,0.4)',
-              textDecoration: 'none',
-              marginBottom: 16,
-            }}
+            className="inline-block text-sm text-[#57534E] no-underline mb-2"
           >
             ← My trips
           </Link>
-
-          <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-            <span
-              style={{
-                fontFamily: 'monospace',
-                fontSize: 10,
-                textTransform: 'uppercase',
-                padding: '3px 10px',
-                borderRadius: 100,
-                background: isConfirmed ? '#DCFCE7' : 'rgba(255,255,255,0.1)',
-                color: isConfirmed ? '#15803D' : 'rgba(255,255,255,0.6)',
-              }}
+          {isEditing ? (
+            <input
+              type="text"
+              value={draftTitle}
+              onChange={(e) => setDraftTitle(e.target.value)}
+              aria-label="Trip title"
+              className="w-full text-[1.7rem] bg-white border border-[#EAE3D5] rounded-lg text-[#1C1917] px-3 py-1.5"
+              style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+            />
+          ) : (
+            <h1
+              className="m-0 font-normal leading-tight whitespace-nowrap overflow-hidden text-ellipsis"
+              style={{ fontSize: 'clamp(1.35rem, 2.2vw, 1.9rem)' }}
+              title={displayTitle}
             >
-              {isConfirmed ? 'Confirmed' : 'Saved'}
-            </span>
-            {trip.vibe && (
-              <span
-                style={{
-                  fontFamily: 'monospace',
-                  fontSize: 10,
-                  padding: '3px 10px',
-                  borderRadius: 100,
-                  background: 'rgba(217,119,6,0.2)',
-                  color: '#FCD34D',
-                }}
-              >
-                {trip.vibe}
-              </span>
-            )}
-          </div>
+              {displayTitle}
+            </h1>
+          )}
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              {isEditing ? (
-                <input
-                  type="text"
-                  value={draftTitle}
-                  onChange={(e) => setDraftTitle(e.target.value)}
-                  aria-label="Trip title"
-                  style={{
-                    width: '100%',
-                    fontSize: 'clamp(1.5rem,4vw,2.5rem)',
-                    fontWeight: 400,
-                    marginBottom: 6,
-                    background: 'rgba(255,255,255,0.08)',
-                    border: '1px solid rgba(255,255,255,0.2)',
-                    borderRadius: 8,
-                    color: '#fff',
-                    padding: '6px 10px',
-                    fontFamily: "Georgia, 'Times New Roman', serif",
-                  }}
-                />
-              ) : (
-                <h1 style={{ fontSize: 'clamp(2rem,5vw,3rem)', fontWeight: 400, marginBottom: 6 }}>
-                  {displayTitle}
-                </h1>
-              )}
-              <div
-                style={{
-                  fontFamily: 'monospace',
-                  fontSize: 12,
-                  color: 'rgba(255,255,255,0.45)',
-                  marginBottom: isEditing ? 0 : 20,
-                }}
+          {!isEditing ? (
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[#44403C]">
+              <span>{metaLine}</span>
+              <button
+                type="button"
+                onClick={openDetails}
+                className="min-h-[36px] px-3 rounded-full border border-[#1C1917] bg-[#1C1917] text-white text-sm font-semibold cursor-pointer"
               >
-                {displayStart ? fmtShort(displayStart) : '—'} —{' '}
-                {displayEnd
-                  ? fmt(displayEnd, { day: 'numeric', month: 'short', year: 'numeric' })
-                  : '—'}
+                Edit
+              </button>
+              {countdownLabel && <span className="text-[#78716C]">{countdownLabel}</span>}
+            </div>
+          ) : (
+            <div className="mt-3">
+              <div className="flex gap-3 flex-wrap items-end">
+                <TripDetailsFields
+                  start={draftTripStart}
+                  end={draftStops[draftStops.length - 1]?.endDate || ''}
+                  nights={nightsInput}
+                  flexibleMonths={draftFlexibleMonths}
+                  flexibleLength={draftFlexibleLength}
+                  adults={draftAdults}
+                  kids={draftKids}
+                  budget={draftBudget}
+                  onDates={commitDates}
+                  onNights={(value) => applyNightsDraft(value, draftTripStart)}
+                  onAdults={setDraftAdults}
+                  onKids={setDraftKids}
+                  onBudget={setDraftBudget}
+                />
+              </div>
+              {displayStops.length > 1 && (
+                <p className="text-xs text-[#78716C] mt-2 mb-0">
+                  Nights are split across your stops. Move them in the stop editor below.
+                </p>
+              )}
+              <div className="flex gap-2 mt-3">
+                <button
+                  type="button"
+                  onClick={cancelEdit}
+                  disabled={isSaving}
+                  className="min-h-[40px] px-3 rounded-full border border-[#EAE3D5] bg-white text-sm font-semibold cursor-pointer disabled:cursor-not-allowed"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={isSaving}
+                  className="min-h-[40px] px-3 rounded-full border-0 bg-[#1C1917] text-white text-sm font-semibold cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+                >
+                  {isSaving ? 'Saving…' : 'Save changes'}
+                </button>
               </div>
             </div>
-
-            <div style={{ display: 'flex', gap: 8, flexShrink: 0, marginTop: 4 }}>
-              {isEditing ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={cancelEdit}
-                    disabled={isSaving}
-                    style={{
-                      fontFamily: 'monospace',
-                      fontSize: 11,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                      padding: '8px 14px',
-                      borderRadius: 8,
-                      border: '1px solid rgba(255,255,255,0.25)',
-                      background: 'transparent',
-                      color: 'rgba(255,255,255,0.75)',
-                      cursor: isSaving ? 'not-allowed' : 'pointer',
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSave}
-                    disabled={isSaving}
-                    style={{
-                      fontFamily: 'monospace',
-                      fontSize: 11,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                      padding: '8px 14px',
-                      borderRadius: 8,
-                      border: 'none',
-                      background: '#D97706',
-                      color: '#fff',
-                      cursor: isSaving ? 'not-allowed' : 'pointer',
-                      opacity: isSaving ? 0.7 : 1,
-                    }}
-                  >
-                    {isSaving ? 'Saving…' : 'Save changes'}
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={openDetails}
-                  style={{
-                    fontFamily: 'monospace',
-                    fontSize: 11,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    padding: '8px 14px',
-                    borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.25)',
-                    background: 'rgba(255,255,255,0.08)',
-                    color: 'rgba(255,255,255,0.85)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Edit details
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap', marginTop: isEditing ? 16 : 0 }}>
-            {isEditing ? (
-              <TripDetailsFields
-                start={draftTripStart}
-                end={draftStops[draftStops.length - 1]?.endDate || ''}
-                nights={nightsInput}
-                flexibleMonths={draftFlexibleMonths}
-                flexibleLength={draftFlexibleLength}
-                adults={draftAdults}
-                kids={draftKids}
-                budget={draftBudget}
-                onDates={commitDates}
-                onNights={(value) => applyNightsDraft(value, draftTripStart)}
-                onAdults={setDraftAdults}
-                onKids={setDraftKids}
-                onBudget={setDraftBudget}
-              />
-            ) : (
-              [
-                {
-                  label: 'Dates',
-                  val:
-                    displayStart && displayEnd
-                      ? `${fmtShort(displayStart)} – ${fmt(displayEnd, { day: 'numeric', month: 'short', year: 'numeric' })}`
-                      : 'Set dates',
-                },
-                {
-                  label: 'Nights',
-                  val: totalNights > 0 ? `${totalNights}` : 'Set nights',
-                },
-                {
-                  label: 'Travellers',
-                  val: `${totalTravelers} (${trip.adults ?? 1} adult${(trip.adults ?? 1) !== 1 ? 's' : ''}${trip.kids ? `, ${trip.kids} child${trip.kids !== 1 ? 'ren' : ''}` : ''})`,
-                },
-                {
-                  label: 'Budget',
-                  val: trip.budget_amount
-                    ? `$${Number(trip.budget_amount).toLocaleString()}`
-                    : 'Set budget',
-                },
-              ].map(({ label, val }) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={openDetails}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                    color: 'inherit',
-                  }}
-                >
-                  <div
-                    style={{
-                      fontFamily: 'monospace',
-                      fontSize: 10,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.08em',
-                      color: 'rgba(255,255,255,0.35)',
-                      marginBottom: 2,
-                    }}
-                  >
-                    {label}
-                  </div>
-                  <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.85)' }}>{val}</div>
-                </button>
-              ))
-            )}
-          </div>
-          {isEditing && displayStops.length > 1 && (
-            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', marginTop: 10, marginBottom: 0 }}>
-              Nights are split across your stops. Move them in the stop editor below.
-            </p>
           )}
           {itineraryNotice && (
-            <p style={{ fontSize: 13, color: '#FCD34D', marginTop: 12, marginBottom: 0 }}>{itineraryNotice}</p>
+            <p className="text-sm text-[#92400E] mt-3 mb-0">{itineraryNotice}</p>
+          )}
+          {saveError && (
+            <div className="text-sm text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-lg px-3 py-2.5 mt-3">
+              {saveError}
+            </div>
           )}
         </div>
-      </div>
+      </header>
 
-      {countdownDays !== null && countdownDays >= 0 && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 16,
-            padding: '14px 24px',
-            background: '#fff',
-            borderBottom: '1px solid #EAE3D5',
-            borderLeft: `4px solid ${countdownColor}`,
-          }}
-        >
-          <span
-            style={{
-              fontFamily: 'monospace',
-              fontSize: '1.75rem',
-              fontWeight: 700,
-              color: '#1C1917',
-              minWidth: 48,
-            }}
-          >
-            {countdownDays === 0 ? '🌍' : countdownDays}
-          </span>
-          <span style={{ fontSize: 14, color: '#44403C' }}>
-            {countdownDays === 0
-              ? 'Your trip starts today! 🎉'
-              : countdownDays === 1
-                ? 'Tomorrow — time to pack 🧳'
-                : `${countdownDays} days until ${primaryDestination}`}
-          </span>
-        </div>
-      )}
-
-      <div className="sticky top-14 z-30 bg-white border-b border-[#EAE3D5]">
-        <div className="max-w-[760px] mx-auto flex gap-2 px-3 py-2.5 overflow-x-auto scrollbar-thin">
+      <div className="sticky top-14 z-30 bg-[#F5F0E8]/95 backdrop-blur-md border-b border-[#EAE3D5]">
+        <div className="max-w-[1440px] mx-auto flex flex-nowrap gap-1 px-3 py-2 overflow-x-auto">
           {TABS.map((tab) => {
             const isTabActive = activeTab === tab.id;
             return (
@@ -744,7 +529,7 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
                 className={`shrink-0 min-h-[44px] px-4 py-2.5 text-sm border-0 rounded-[10px] whitespace-nowrap transition-colors touch-manipulation ${
                   isTabActive
                     ? 'bg-[#1C1917] text-white font-bold'
-                    : 'bg-transparent text-[#78716C] font-medium hover:bg-[#F5F1E8]'
+                    : 'bg-transparent text-[#78716C] font-medium hover:bg-[#EAE3D5]'
                 }`}
               >
                 {tab.label}
@@ -754,244 +539,69 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
         </div>
       </div>
 
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 w-full min-w-0 box-border flex flex-col lg:flex-row gap-6 items-start overflow-x-clip">
-        <div className="flex-1 min-w-0 w-full max-w-[760px]">
+      <style>{`
+        @media (min-width: 1024px) {
+          .trip-hub-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+        }
+      `}</style>
+      <div className="trip-hub-grid max-w-[1440px] mx-auto px-4 sm:px-6 py-6 w-full min-w-0 box-border grid grid-cols-1 gap-6 items-start">
+        <div className="min-w-0 w-full">
         {activeTab === 'overview' && (
           <>
-            {isConfirmed && booking && (
-              <div
-                style={{
-                  background: '#DCFCE7',
-                  border: '1px solid #86EFAC',
-                  borderRadius: 12,
-                  padding: '1.1rem 1.25rem',
-                  display: 'flex',
-                  gap: 12,
-                  marginBottom: '1.75rem',
+            <TripWhatsNext
+              tripId={trip.id}
+              stops={displayStops}
+              adults={adults}
+              kids={kids}
+              origin={tripOverview.from}
+              stayLocal={
+                tripOverview.tripType === 'stay-local' ? tripOverview.localRange : null
+              }
+              startDate={trip.start_date}
+              onOpenBookings={() => setActiveTab('bookings')}
+            />
+
+            {displayStops.length > 0 && (
+              <TripHubStopsSection
+                stops={stops}
+                isEditing={isEditing}
+                draftStops={draftStops}
+                draftTripStart={draftTripStart}
+                onDraftTripStartChange={handleTripStartChange}
+                onDraftStopsChange={handleDraftStopsChange}
+                validationErrors={validationErrors}
+                tripStartDate={trip.start_date}
+                tripEndDate={trip.end_date}
+                tripOverviewDescription={tripOverview.description}
+                stopPreviews={stopPreviews}
+                confirmingStopId={confirmingStopId}
+                onConfirmCity={async (nextStops) => {
+                  const changed = nextStops.find((stop, i) => stop.city !== stops[i]?.city);
+                  setConfirmingStopId(changed?.id ?? null);
+                  try {
+                    await saveStopsOnly(nextStops);
+                  } catch (err) {
+                    setSaveError(err instanceof Error ? err.message : 'Could not save this location.');
+                  } finally {
+                    setConfirmingStopId(null);
+                  }
                 }}
-              >
-                <span style={{ fontSize: '1.4rem' }}>✅</span>
-                <div>
-                  <div style={{ fontWeight: 600, color: '#15803D', marginBottom: 3 }}>
-                    Booking confirmed
-                  </div>
-                  {paidCents != null && (
-                    <div style={{ fontSize: 13, color: '#166534' }}>
-                      {(paidCents / 100).toFixed(2)} {booking.currency ?? 'USD'} paid
-                      {booking.traveler_name && ` · ${booking.traveler_name}`}
-                    </div>
-                  )}
-                  {booking.id && (
-                    <div
-                      style={{
-                        fontFamily: 'monospace',
-                        fontSize: 11,
-                        color: '#15803D',
-                        marginTop: 5,
-                      }}
-                    >
-                      Ref: {booking.id.slice(0, 8).toUpperCase()}
-                    </div>
-                  )}
-                </div>
-              </div>
+              />
             )}
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit,minmax(110px,1fr))',
-                gap: 10,
-                marginBottom: '1.75rem',
-              }}
-            >
-              {[
-                { val: totalNights > 0 ? totalNights : '—', label: 'Nights' },
-                { val: totalTravelers, label: 'Travellers' },
-                { val: displayStops.length, label: displayStops.length === 1 ? 'Destination' : 'Stops' },
-                ...(trip.budget_amount && totalNights > 0
-                  ? [
-                      {
-                        val: `$${Math.round(Number(trip.budget_amount) / totalNights).toLocaleString()}`,
-                        label: 'Per night',
-                      },
-                    ]
-                  : []),
-              ].map(({ val, label }) => (
-                <div
-                  key={label}
-                  style={{
-                    background: '#fff',
-                    borderRadius: 8,
-                    border: '1px solid #EAE3D5',
-                    padding: '14px',
-                    textAlign: 'center',
-                  }}
-                >
-                  <div style={{ fontSize: '1.4rem', fontWeight: 700, fontFamily: 'monospace' }}>
-                    {val}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 10,
-                      color: '#78716C',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                      fontFamily: 'monospace',
-                      marginTop: 2,
-                    }}
-                  >
-                    {label}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {saveError && (
-              <div
-                style={{
-                  fontSize: 13,
-                  color: '#B91C1C',
-                  background: '#FEF2F2',
-                  border: '1px solid #FECACA',
-                  borderRadius: 8,
-                  padding: '10px 12px',
-                  marginBottom: '1rem',
-                }}
-              >
-                {saveError}
-              </div>
+            {weatherCity && (
+              <TripMonthWeather
+                city={weatherCity}
+                country={weatherCountry}
+                startDate={trip.start_date}
+              />
             )}
 
             {displayStops.length > 0 && (
-              <TripRouteMap tripId={trip.id} stops={displayStops} />
-            )}
-
-            <TripHubStopsSection
-              stops={stops}
-              isEditing={isEditing}
-              draftStops={draftStops}
-              draftTripStart={draftTripStart}
-              onDraftTripStartChange={handleTripStartChange}
-              onDraftStopsChange={handleDraftStopsChange}
-              validationErrors={validationErrors}
-              tripStartDate={trip.start_date}
-              tripEndDate={trip.end_date}
-              tripOverviewDescription={tripOverview.description}
-              stopPreviews={stopPreviews}
-              confirmingStopId={confirmingStopId}
-              onConfirmCity={async (nextStops) => {
-                const changed = nextStops.find((stop, i) => stop.city !== stops[i]?.city);
-                setConfirmingStopId(changed?.id ?? null);
-                try {
-                  await saveStopsOnly(nextStops);
-                } catch (err) {
-                  setSaveError(err instanceof Error ? err.message : 'Could not save this location.');
-                } finally {
-                  setConfirmingStopId(null);
-                }
-              }}
-            />
-
-            {tripOverview.description && stops.length <= 1 && !isEditing && (
-              <div style={{ marginBottom: '1.75rem' }}>
-                <SectionTitle>Trip overview</SectionTitle>
-                <p style={{ fontSize: 14, color: '#57534E', lineHeight: 1.5 }}>{tripOverview.description}</p>
-                {tripOverview.whyItFits && (
-                  <p
-                    style={{
-                      fontSize: 13,
-                      color: '#1E3A8A',
-                      background: '#EFF6FF',
-                      borderRadius: 8,
-                      padding: '10px 12px',
-                      marginTop: 8,
-                    }}
-                  >
-                    {tripOverview.whyItFits}
-                  </p>
-                )}
+              <div className="lg:hidden mb-6">
+                <TripRouteMap tripId={trip.id} stops={displayStops} />
               </div>
             )}
-
-            <div style={{ marginBottom: '1.75rem' }}>
-              <SectionTitle>Weather</SectionTitle>
-              <div
-                style={{
-                  background: 'linear-gradient(135deg,#0F172A 0%,#1E3A5F 100%)',
-                  borderRadius: 12,
-                  padding: '1.25rem',
-                  color: '#fff',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                  <span style={{ fontSize: '1.75rem' }}>🌤</span>
-                  <div>
-                    <div style={{ fontSize: 15, fontWeight: 500 }}>{bookablePrimary}</div>
-                    <div
-                      style={{
-                        fontSize: 11,
-                        color: 'rgba(255,255,255,0.45)',
-                        fontFamily: 'monospace',
-                      }}
-                    >
-                      {trip.start_date
-                        ? formatTripDate(trip.start_date, { month: 'long' })
-                        : 'Your trip'}{' '}
-                      forecast
-                    </div>
-                  </div>
-                </div>
-                <p
-                  style={{
-                    fontSize: 12,
-                    color: 'rgba(255,255,255,0.5)',
-                    lineHeight: 1.5,
-                    marginBottom: 8,
-                  }}
-                >
-                  Live weather loads closer to your travel dates.
-                </p>
-                <Link
-                  href={`/utilities/weather?destination=${toolDestEnc}&tripId=${trip.id}`}
-                  style={{
-                    fontSize: 12,
-                    color: 'rgba(255,255,255,0.7)',
-                    textDecoration: 'underline',
-                  }}
-                >
-                  Check full forecast →
-                </Link>
-              </div>
-            </div>
-
-            <div style={{ marginBottom: '1.75rem' }}>
-              <SectionTitle>Quick tools</SectionTitle>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))',
-                  gap: 8,
-                }}
-              >
-                <UtilBtn onClick={() => setActiveTab('budget')} icon="💰" label="Budget" />
-                <UtilBtn
-                  href={`/utilities/weather?destination=${toolDestEnc}&tripId=${trip.id}`}
-                  icon="🌤"
-                  label="Weather"
-                />
-                <UtilBtn
-                  href={`/utilities/currency?destination=${toolDestEnc}&tripId=${trip.id}`}
-                  icon="💱"
-                  label="Currency"
-                />
-                <UtilBtn
-                  href={`/tour?city=${encodeURIComponent(toolCity)}&country=${encodeURIComponent(toolCountry)}&trip_id=${trip.id}`}
-                  icon="🚶"
-                  label="Walking tour"
-                />
-              </div>
-            </div>
           </>
         )}
 
@@ -1034,18 +644,28 @@ function TripHubContent({ trip, booking, chatMessages = [], undoAvailable = fals
             budgetAmount={trip.budget_amount}
             startDate={trip.start_date}
             stops={stops}
+            adults={adults}
+            kids={kids}
           />
         )}
         </div>
 
-        <TripChatPanel
-          tripId={trip.id}
-          initialMessages={chatMessages}
-          initialUndoAvailable={undoAvailable}
-          initialUndoExpiresAt={undoExpiresAt}
-          example={tripAssistantExample(displayStops)}
-        />
+        <aside className="hidden lg:flex flex-col gap-4 sticky top-28 self-start w-full max-h-[calc(100vh-8rem)] overflow-y-auto">
+          <div id="trip-hub-map-slot">
+            {activeTab !== 'itinerary' && displayStops.length > 0 && (
+              <TripRouteMap tripId={trip.id} stops={displayStops} embedded />
+            )}
+          </div>
+          <div id="trip-hub-chat-slot" />
+        </aside>
       </div>
+      <TripChatPanel
+        tripId={trip.id}
+        initialMessages={chatMessages}
+        initialUndoAvailable={undoAvailable}
+        initialUndoExpiresAt={undoExpiresAt}
+        example={tripAssistantExample(displayStops)}
+      />
       <ToastContainer toasts={toasts} onDismiss={removeToast} />
     </div>
   );
@@ -1081,11 +701,10 @@ function TripDetailsFields({
   onBudget: (value: string) => void;
 }) {
   const field: CSSProperties = {
-    background: 'rgba(255,255,255,0.08)',
-    border: '1px solid rgba(255,255,255,0.2)',
+    background: '#fff',
+    border: '1px solid #EAE3D5',
     borderRadius: 8,
-    color: '#fff',
-    colorScheme: 'dark',
+    color: '#1C1917',
     padding: '6px 8px',
     fontSize: 14,
     width: '100%',
@@ -1095,7 +714,7 @@ function TripDetailsFields({
     fontSize: 10,
     textTransform: 'uppercase',
     letterSpacing: '0.08em',
-    color: 'rgba(255,255,255,0.35)',
+    color: '#78716C',
     marginBottom: 4,
   };
   return (
@@ -1103,7 +722,7 @@ function TripDetailsFields({
       <label style={{ minWidth: 240, flex: 1 }}>
         <div style={label}>Dates</div>
         <DateRangePicker
-          tone="dark"
+          tone="light"
           startDate={start}
           endDate={end}
           flexibleMonths={flexibleMonths}
@@ -1167,27 +786,6 @@ function TripDetailsFields({
         />
       </label>
     </>
-  );
-}
-
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        fontFamily: 'monospace',
-        fontSize: 10,
-        textTransform: 'uppercase',
-        letterSpacing: '0.1em',
-        color: '#78716C',
-        marginBottom: '0.65rem',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-      }}
-    >
-      {children}
-      <span style={{ flex: 1, height: 1, background: '#EAE3D5' }} />
-    </div>
   );
 }
 

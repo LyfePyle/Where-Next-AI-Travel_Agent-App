@@ -454,6 +454,18 @@ export function isMissingColumnError(error: { message?: string; code?: string } 
   return error.code === 'PGRST204' || /schema cache|could not find the|column .* does not exist/i.test(message);
 }
 
+const HOME_COLUMNS = ['home_city', 'home_lat', 'home_lng', 'home_country'] as const;
+
+/** True only when PostgREST or Postgres says a home_* profile column is missing. */
+export function isMissingHomeColumnError(error: { message?: string; code?: string } | null | undefined): boolean {
+  if (!isMissingColumnError(error)) return false;
+  const message = error?.message ?? '';
+  const named = message.match(/['"](home_(?:city|lat|lng|country))['"]/i)?.[1]
+    ?? message.match(/\bcolumn\s+(home_(?:city|lat|lng|country))\b/i)?.[1];
+  if (!named) return false;
+  return (HOME_COLUMNS as readonly string[]).includes(named.toLowerCase());
+}
+
 export function omitTripContextColumns<T extends Record<string, unknown>>(row: T): T {
   const next = { ...row };
   for (const key of CONTEXT_KEYS) delete next[key];

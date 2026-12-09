@@ -1,5 +1,6 @@
 import {
   deriveTravelScope,
+  isMissingHomeColumnError,
   legWithMode,
   resolveTripContext,
   suggestTripLegs,
@@ -100,6 +101,33 @@ describe('travel scope and legs', () => {
     expect(again.legs[0].mode).toBe('drive');
     expect(again.legs[0].source).toBe('user');
     expect(again.legs[1].mode).toBe('fly');
+  });
+
+  it('treats a missing home column as the SQL warning, and any other missing column as a real error', () => {
+    expect(
+      isMissingHomeColumnError({
+        code: 'PGRST204',
+        message: "Could not find the 'home_city' column of 'profiles' in the schema cache",
+      })
+    ).toBe(true);
+    expect(
+      isMissingHomeColumnError({
+        code: '42703',
+        message: 'column "home_lat" of relation "profiles" does not exist',
+      })
+    ).toBe(true);
+    expect(
+      isMissingHomeColumnError({
+        code: 'PGRST204',
+        message: "Could not find the 'updated_at' column of 'profiles' in the schema cache",
+      })
+    ).toBe(false);
+    expect(
+      isMissingHomeColumnError({
+        code: '42501',
+        message: 'new row violates row-level security policy for table "profiles"',
+      })
+    ).toBe(false);
   });
 
   it('does not invent a scope when the home city is missing', () => {

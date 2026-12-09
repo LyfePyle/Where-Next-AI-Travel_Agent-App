@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
-import { isMissingColumnError, type HomePlace } from '@/lib/trip-context';
+import { isMissingHomeColumnError, type HomePlace } from '@/lib/trip-context';
 
 async function supabaseServer() {
   const cookieStore = await cookies();
@@ -15,6 +15,16 @@ async function supabaseServer() {
         remove: (name, options) => cookieStore.set({ name, value: '', ...options }),
       },
     }
+  );
+}
+
+function homeWriteError(error: { message?: string; code?: string } | null) {
+  if (isMissingHomeColumnError(error)) {
+    return NextResponse.json({ saved: false, pendingSql: true });
+  }
+  return NextResponse.json(
+    { saved: false, error: error?.message?.trim() || 'Could not save home city' },
+    { status: 500 }
   );
 }
 
@@ -41,8 +51,8 @@ export async function GET() {
     .maybeSingle();
 
   if (error) {
-    if (isMissingColumnError(error)) return NextResponse.json({ home: null, pendingSql: true });
-    return NextResponse.json({ home: null });
+    if (isMissingHomeColumnError(error)) return NextResponse.json({ home: null, pendingSql: true });
+    return NextResponse.json({ home: null, error: error.message || 'Could not load home city' }, { status: 500 });
   }
   return NextResponse.json({ home: homeFromRow(data) });
 }
@@ -76,9 +86,7 @@ export async function PUT(request: NextRequest) {
       .select('home_city')
       .eq('id', user.id)
       .maybeSingle();
-    if (readError && isMissingColumnError(readError)) {
-      return NextResponse.json({ saved: false, pendingSql: true });
-    }
+    if (readError) return homeWriteError(readError);
     if (typeof existing?.home_city === 'string' && existing.home_city.trim()) {
       return NextResponse.json({ saved: false, kept: true });
     }
@@ -92,7 +100,6 @@ export async function PUT(request: NextRequest) {
     home_lat: lat,
     home_lng: lng,
     home_country: country,
-    updated_at: new Date().toISOString(),
   };
 
   // Update the signed-in user's own row. RLS allows this only when auth.uid() = id.
@@ -103,12 +110,7 @@ export async function PUT(request: NextRequest) {
     .select('home_city, home_lat, home_lng, home_country')
     .maybeSingle();
 
-  if (updated.error) {
-    if (isMissingColumnError(updated.error)) {
-      return NextResponse.json({ saved: false, pendingSql: true });
-    }
-    return NextResponse.json({ error: 'Could not save home city' }, { status: 500 });
-  }
+  if (updated.error) return homeWriteError(updated.error);
 
   if (updated.data) {
     return NextResponse.json({ saved: true, home: homeFromRow(updated.data) });
@@ -120,12 +122,7 @@ export async function PUT(request: NextRequest) {
     .select('home_city, home_lat, home_lng, home_country')
     .maybeSingle();
 
-  if (inserted.error) {
-    if (isMissingColumnError(inserted.error)) {
-      return NextResponse.json({ saved: false, pendingSql: true });
-    }
-    return NextResponse.json({ error: 'Could not save home city' }, { status: 500 });
-  }
+  if (inserted.error) return homeWriteError(inserted.error);
   if (!inserted.data) {
     return NextResponse.json({ error: 'Could not save home city' }, { status: 500 });
   }

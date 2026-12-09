@@ -14,6 +14,10 @@ export type NormalizedTrip = {
   kids?: number;
   vibe?: string | null;
   suggestions?: unknown;
+  origin_city?: string | null;
+  origin_country?: string | null;
+  travel_scope?: string | null;
+  legs?: unknown;
 };
 
 export function normalizeFromTrips(row: Record<string, unknown>): NormalizedTrip {
@@ -42,6 +46,10 @@ export function normalizeFromTrips(row: Record<string, unknown>): NormalizedTrip
     kids,
     vibe: (row.vibe as string | null) ?? null,
     suggestions: row.suggestions ?? undefined,
+    origin_city: typeof row.origin_city === 'string' ? row.origin_city : null,
+    origin_country: typeof row.origin_country === 'string' ? row.origin_country : null,
+    travel_scope: typeof row.travel_scope === 'string' ? row.travel_scope : null,
+    legs: row.legs ?? null,
   };
 }
 

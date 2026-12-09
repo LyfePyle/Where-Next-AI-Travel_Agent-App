@@ -68,16 +68,6 @@ const IconArrowDown = () => (
   </svg>
 );
 
-const IconHome = () => (
-  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-    />
-  </svg>
-);
-
 // ---------------------------------------------------------------------------
 // StopCard
 // ---------------------------------------------------------------------------
@@ -125,8 +115,8 @@ function StopCard({
 }) {
   const isFirst = index === 0;
   const isLast = index === total - 1;
-  const label = isFirst ? 'Origin' : `Stop ${index}`;
-  const placeholder = isFirst ? 'e.g. New York, US' : 'e.g. Paris, France';
+  const label = `Stop ${index + 1}`;
+  const placeholder = 'e.g. Paris, France';
   const canReceive = Boolean(chipMode && picked && picked.stopId !== stop.id);
 
   return (
@@ -153,7 +143,7 @@ function StopCard({
               <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
                 isFirst ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
               }`}>
-                {isFirst ? <IconHome /> : index}
+                {index + 1}
               </div>
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
                 {label}

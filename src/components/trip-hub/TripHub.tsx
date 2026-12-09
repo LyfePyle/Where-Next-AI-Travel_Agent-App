@@ -22,6 +22,8 @@ import TripItineraryTab from '@/components/trip-hub/TripItineraryTab';
 import TripBudgetTab from '@/components/trip-hub/TripBudgetTab';
 import TripRouteMap from '@/components/trip-hub/TripRouteMap';
 import TripWhatsNext, { TripMonthWeather } from '@/components/trip-hub/TripWhatsNext';
+import TripGettingThere from '@/components/trip-hub/TripGettingThere';
+import { legWithMode, resolveTripContext, type HomePlace, type TravelMode, type TripContext } from '@/lib/trip-context';
 import { useTripEditState } from '@/components/trip-hub/useTripEditState';
 import type { ChatMessageRow } from '@/app/api/trips/[id]/chat/route';
 import type { TripStop } from '@/types/trip';
@@ -41,6 +43,12 @@ export interface Trip {
   stops?: TripStop[];
   /** Persisted AI preview blob from trips.suggestions */
   suggestions?: unknown;
+  origin_city?: string | null;
+  origin_lat?: number | null;
+  origin_lng?: number | null;
+  origin_country?: string | null;
+  travel_scope?: string | null;
+  legs?: unknown;
   status: string;
   created_at: string;
   user_id?: string;
@@ -133,6 +141,8 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
   );
   const [itineraryNotice, setItineraryNotice] = useState<string | null>(null);
   const [confirmingStopId, setConfirmingStopId] = useState<string | null>(null);
+  const [travelContext, setTravelContext] = useState<TripContext | null>(null);
+  const [travelSaving, setTravelSaving] = useState(false);
   const inferredRef = useRef(false);
 
   const stops: TripStop[] = normalizeTripStopsFromRow({
@@ -376,6 +386,90 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
     };
   }, [isEditing, saveStopsOnly, trip.id]);
 
+  const stopsIdentity = stops
+    .map((stop) => `${stop.id}:${stop.city ?? ''}:${stop.country ?? ''}:${stop.destination}`)
+    .join('|');
+  const travelLocalRange = tripOverview.tripType === 'stay-local' ? tripOverview.localRange ?? null : null;
+
+  useEffect(() => {
+    setTravelContext(
+      resolveTripContext({
+        originLabel: trip.origin_city?.trim() || tripOverview.from || '',
+        originCountry: trip.origin_country || tripOverview.originCountry || null,
+        stops: stopsRef.current,
+        localRange: travelLocalRange,
+        storedLegs: trip.legs,
+      })
+    );
+  }, [
+    trip.id,
+    trip.origin_city,
+    trip.origin_country,
+    trip.legs,
+    tripOverview.from,
+    tripOverview.originCountry,
+    travelLocalRange,
+    stopsIdentity,
+  ]);
+
+  const saveTravel = useCallback(
+    async (body: Record<string, unknown>, next: TripContext) => {
+      const previous = travelContext;
+      setTravelContext(next);
+      setTravelSaving(true);
+      try {
+        await patchTrip(body);
+      } catch (err) {
+        if (previous) setTravelContext(previous);
+        addToast(err instanceof Error ? err.message : 'Could not save how you get there.', { variant: 'error' });
+      } finally {
+        setTravelSaving(false);
+      }
+    },
+    [addToast, patchTrip, travelContext]
+  );
+
+  const changeTravelMode = useCallback(
+    (legId: string, mode: TravelMode) => {
+      if (!travelContext) return;
+      const legs = travelContext.legs.map((leg) => (leg.id === legId ? legWithMode(leg, mode) : leg));
+      void saveTravel(
+        {
+          legs,
+          travel_scope: travelContext.scope,
+          origin_city: travelContext.originLabel || null,
+          origin_country: travelContext.originCountry,
+        },
+        { ...travelContext, legs }
+      );
+    },
+    [saveTravel, travelContext]
+  );
+
+  const changeTravelOrigin = useCallback(
+    (place: HomePlace) => {
+      const next = resolveTripContext({
+        originLabel: place.city,
+        originCountry: place.country,
+        stops: stopsRef.current,
+        localRange: travelLocalRange,
+        storedLegs: travelContext?.legs,
+      });
+      void saveTravel(
+        {
+          origin_city: place.city,
+          origin_lat: place.lat,
+          origin_lng: place.lng,
+          origin_country: next.originCountry,
+          travel_scope: next.scope,
+          legs: next.legs,
+        },
+        next
+      );
+    },
+    [saveTravel, travelContext?.legs, travelLocalRange]
+  );
+
   const displayStops = isEditing ? draftStops : stops;
   const displayTitle = isEditing ? draftTitle : trip.title || trip.destination;
   const displayStart = isEditing ? draftTripStart || trip.start_date : trip.start_date;
@@ -560,6 +654,17 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
               startDate={trip.start_date}
               onOpenBookings={() => setActiveTab('bookings')}
             />
+
+            {travelContext && (
+              <TripGettingThere
+                originLabel={travelContext.originLabel}
+                scope={travelContext.scope}
+                legs={travelContext.legs}
+                saving={travelSaving}
+                onOrigin={changeTravelOrigin}
+                onMode={changeTravelMode}
+              />
+            )}
 
             {displayStops.length > 0 && (
               <TripHubStopsSection

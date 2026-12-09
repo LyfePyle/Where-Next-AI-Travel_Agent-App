@@ -8,8 +8,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import PlaceSuggestInput from '@/components/PlaceSuggestInput';
-import StopsBuilder, { makeEmptyStop } from '@/components/StopsBuilder';
 import type { PlaceSuggestion } from '@/lib/place-suggest';
+import type { HomePlace } from '@/lib/trip-context';
+import StopsBuilder, { makeEmptyStop } from '@/components/StopsBuilder';
 import { cleanDestinationText, isRegionDestination } from '@/lib/home-trip-hints';
 import { parsePlanTripSearchParams } from '@/lib/plan-trip-params';
 import { appendDateSearchParams, type AppliedDates, type FlexibleLength } from '@/lib/date-range';
@@ -77,6 +78,8 @@ export default function PlanTripPage() {
   const [tripStyle, setTripStyle] = useState<TripStyle>('single');
   const [localRange, setLocalRange] = useState<LocalRange>('day');
   const [origin, setOrigin] = useState('');
+  const [originPlace, setOriginPlace] = useState<HomePlace | null>(null);
+  const originFromUrl = useRef(false);
   const [destination, setDestination] = useState('');
   const [confirmedStop, setConfirmedStop] = useState<TripStop | null>(null);
   const [startDate, setStartDate] = useState('');
@@ -111,7 +114,10 @@ export default function PlanTripPage() {
     if (prefill.budget != null) setBudget(prefill.budget);
     if (prefill.additionalDetails) setAdditionalDetails(prefill.additionalDetails);
     if (prefill.vibes?.length) setVibes(prefill.vibes.slice(0, MAX_VIBES));
-    if (prefill.origin) setOrigin(prefill.origin);
+    if (prefill.origin) {
+      originFromUrl.current = true;
+      setOrigin(prefill.origin);
+    }
     if (prefill.adults != null) setAdults(prefill.adults);
     if (prefill.kids != null) setKids(prefill.kids);
     if (prefill.dateMode === 'flexible' && prefill.flexibleMonths?.length) {
@@ -131,6 +137,23 @@ export default function PlanTripPage() {
         Array.from({ length: prefill.numberOfStops }, (_, i) => makeEmptyStop(i * 4))
       );
     }
+  }, []);
+
+  useEffect(() => {
+    if (originFromUrl.current) return;
+    let cancelled = false;
+    fetch('/api/profile/home')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { home?: HomePlace | null } | null) => {
+        const home = data?.home;
+        if (cancelled || !home?.city) return;
+        setOrigin((current) => (current.trim() ? current : home.city));
+        setOriginPlace((current) => current ?? home);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const isSurprise = tripStyle === 'surprise';
@@ -248,6 +271,22 @@ export default function PlanTripPage() {
   function pushPlan(resolvedStops: TripStop[]) {
     const params = new URLSearchParams();
     params.set('from', origin.trim());
+    if (originPlace && originPlace.city === origin.trim()) {
+      if (originPlace.lat != null) params.set('originLat', String(originPlace.lat));
+      if (originPlace.lng != null) params.set('originLng', String(originPlace.lng));
+      if (originPlace.country) params.set('originCountry', originPlace.country);
+    }
+    void fetch('/api/profile/home', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        city: origin.trim(),
+        lat: originPlace?.city === origin.trim() ? originPlace.lat : null,
+        lng: originPlace?.city === origin.trim() ? originPlace.lng : null,
+        country: originPlace?.city === origin.trim() ? originPlace.country : null,
+        saveIfEmpty: true,
+      }),
+    }).catch(() => {});
 
     // Trip style → backend tripType. "surprise" has no destination, single trip.
     if (isLocal) {
@@ -494,6 +533,15 @@ export default function PlanTripPage() {
                 onChange={(value) => {
                   setOrigin(value);
                   setOriginError('');
+                  setOriginPlace((current) => (current && current.city === value ? current : null));
+                }}
+                onPick={(suggestion: PlaceSuggestion) => {
+                  setOriginPlace({
+                    city: suggestion.label,
+                    lat: suggestion.lat,
+                    lng: suggestion.lng,
+                    country: suggestion.country,
+                  });
                 }}
                 style={{
                   ...inputStyle,
@@ -658,8 +706,8 @@ export default function PlanTripPage() {
               title="Your stops"
               subtitle={
                 startDate && tripNights
-                  ? 'Drag nights between any cities — this is a starting split, not a locked plan'
-                  : 'Add 2 or more cities — set dates above to auto-split nights'
+                  ? 'Home is the field above. Drag nights between Stop 1, Stop 2, and the rest.'
+                  : 'Home is the field above. The first city here is Stop 1.'
               }
               optional
             >

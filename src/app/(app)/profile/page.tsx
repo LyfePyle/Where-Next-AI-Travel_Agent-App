@@ -2,6 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
+import PlaceSuggestInput from '@/components/PlaceSuggestInput';
+import type { HomePlace } from '@/lib/trip-context';
+import type { PlaceSuggestion } from '@/lib/place-suggest';
 import { useRouter } from 'next/navigation';
 import { 
   User, 
@@ -40,6 +43,7 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [homePlace, setHomePlace] = useState<HomePlace | null>(null);
   const router = useRouter();
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -57,11 +61,10 @@ export default function ProfilePage() {
 
       if (user) {
         // Load user preferences
-        const { data: prefsData, error } = await supabase
-          .from('user_preferences')
-          .select('*')
-          .eq('user_id', user.id)
-          .single();
+        const [{ data: prefsData, error }, homeRes] = await Promise.all([
+          supabase.from('user_preferences').select('*').eq('user_id', user.id).single(),
+          fetch('/api/profile/home'),
+        ]);
 
         const defaultPrefs: UserPreferences = {
           budget_style: 'comfortable',
@@ -72,8 +75,15 @@ export default function ProfilePage() {
           privacy_settings: { analytics: true, marketing: false }
         };
 
+        const homeJson = homeRes.ok ? await homeRes.json().catch(() => null) : null;
+        const home = homeJson?.home as HomePlace | null | undefined;
+        if (home?.city) setHomePlace(home);
+
         if (prefsData) {
-          setPreferences(prefsData);
+          setPreferences({
+            ...prefsData,
+            home_location: home?.city || prefsData.home_location || '',
+          });
         } else {
           // PGRST116 = no row yet for this user; PGRST205 = table not migrated.
           // Both are expected states that just mean "fall back to defaults".
@@ -82,7 +92,10 @@ export default function ProfilePage() {
               `Error loading preferences: ${error.message} (code: ${error.code})`
             );
           }
-          setPreferences(defaultPrefs);
+          setPreferences({
+            ...defaultPrefs,
+            home_location: home?.city || '',
+          });
         }
       }
     } catch (error) {
@@ -97,6 +110,36 @@ export default function ProfilePage() {
 
     setSaving(true);
     try {
+      const homeCity = preferences.home_location?.trim();
+      let homeSaved = false;
+      let homeError = '';
+      if (homeCity) {
+        const matched = homePlace?.city === homeCity ? homePlace : null;
+        const homeRes = await fetch('/api/profile/home', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            city: homeCity,
+            lat: matched?.lat ?? null,
+            lng: matched?.lng ?? null,
+            country: matched?.country ?? null,
+            saveIfEmpty: false,
+          }),
+        });
+        const homeJson = await homeRes.json().catch(() => ({}));
+        if (homeRes.ok && homeJson.saved && homeJson.home?.city) {
+          homeSaved = true;
+          setHomePlace(homeJson.home);
+          setPreferences((current) =>
+            current ? { ...current, home_location: homeJson.home.city } : current
+          );
+        } else if (homeJson.pendingSql) {
+          homeError = 'Home city is not saved yet. Run the trip context SQL on this database, then try again.';
+        } else {
+          homeError = homeJson.error || 'Could not save your home city.';
+        }
+      }
+
       const { error } = await supabase
         .from('user_preferences')
         .upsert({
@@ -105,7 +148,12 @@ export default function ProfilePage() {
           updated_at: new Date().toISOString()
         });
 
-      if (error) {
+      if (homeError) {
+        alert(homeError);
+      } else if (homeSaved) {
+        setEditing(false);
+        alert('Home city saved.');
+      } else if (error) {
         console.error('Error saving preferences:', error);
         alert('Failed to save preferences');
       } else {
@@ -259,12 +307,24 @@ export default function ProfilePage() {
                     Home Location
                   </label>
                   {editing ? (
-                    <input
-                      type="text"
+                    <PlaceSuggestInput
+                      aria-label="Home city"
                       value={preferences?.home_location || ''}
-                      onChange={(e) => updatePreference('home_location', e.target.value)}
-                      placeholder="e.g., Los Angeles, CA"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      placeholder="e.g. North Vancouver"
+                      onChange={(value) => {
+                        updatePreference('home_location', value);
+                        setHomePlace((current) => (current && current.city === value ? current : null));
+                      }}
+                      onPick={(suggestion: PlaceSuggestion) => {
+                        const next = {
+                          city: suggestion.label,
+                          lat: suggestion.lat,
+                          lng: suggestion.lng,
+                          country: suggestion.country,
+                        };
+                        setHomePlace(next);
+                        updatePreference('home_location', suggestion.label);
+                      }}
                     />
                   ) : (
                     <p className="text-gray-900">{preferences?.home_location || 'Not set'}</p>

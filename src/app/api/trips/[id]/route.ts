@@ -8,6 +8,7 @@ import {
 import { normalizeFromSavedTrips, normalizeFromTrips } from "@/lib/trip-normalize";
 import { tripDestinationSummary, tripEndDate, tripStartDate } from "@/types/trip";
 import type { TripStop } from "@/types/trip";
+import { isMissingColumnError, isTravelScope, parseStoredLegs } from "@/lib/trip-context";
 
 /** @deprecated import from @/lib/trip-normalize */
 export type { NormalizedTrip } from "@/lib/trip-normalize";
@@ -70,6 +71,12 @@ export async function PATCH(
     adults?: unknown;
     kids?: unknown;
     budget_amount?: unknown;
+    origin_city?: unknown;
+    origin_lat?: unknown;
+    origin_lng?: unknown;
+    origin_country?: unknown;
+    travel_scope?: unknown;
+    legs?: unknown;
   };
   try {
     body = await request.json();
@@ -136,6 +143,46 @@ export async function PATCH(
     updates.travelers = adults + kids;
   }
 
+  if (body.origin_city !== undefined) {
+    if (body.origin_city === null) updates.origin_city = null;
+    else if (typeof body.origin_city === "string" && body.origin_city.trim()) {
+      updates.origin_city = body.origin_city.trim();
+    } else {
+      return NextResponse.json({ error: "Home city must be text" }, { status: 400 });
+    }
+  }
+
+  if (body.origin_country !== undefined) {
+    updates.origin_country =
+      typeof body.origin_country === "string" && body.origin_country.trim()
+        ? body.origin_country.trim()
+        : null;
+  }
+
+  if (body.origin_lat !== undefined) {
+    updates.origin_lat = typeof body.origin_lat === "number" && Number.isFinite(body.origin_lat) ? body.origin_lat : null;
+  }
+  if (body.origin_lng !== undefined) {
+    updates.origin_lng = typeof body.origin_lng === "number" && Number.isFinite(body.origin_lng) ? body.origin_lng : null;
+  }
+
+  if (body.travel_scope !== undefined) {
+    if (body.travel_scope === null) updates.travel_scope = null;
+    else if (isTravelScope(body.travel_scope)) updates.travel_scope = body.travel_scope;
+    else return NextResponse.json({ error: "Unknown trip type" }, { status: 400 });
+  }
+
+  if (body.legs !== undefined) {
+    if (!Array.isArray(body.legs)) {
+      return NextResponse.json({ error: "legs must be a list" }, { status: 400 });
+    }
+    const legs = parseStoredLegs(body.legs);
+    if (!legs || legs.length !== body.legs.length) {
+      return NextResponse.json({ error: "A travel leg is missing a mode" }, { status: 400 });
+    }
+    updates.legs = legs;
+  }
+
   if (body.budget_amount !== undefined) {
     if (body.budget_amount === null || body.budget_amount === "") {
       updates.budget_amount = null;
@@ -162,6 +209,12 @@ export async function PATCH(
 
   if (updateError || !updated) {
     console.error("PATCH /api/trips/[id] failed:", updateError);
+    if (isMissingColumnError(updateError)) {
+      return NextResponse.json(
+        { error: "Run the trip context SQL, then try this again.", pendingSql: true },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ error: "Failed to update trip" }, { status: 500 });
   }
 

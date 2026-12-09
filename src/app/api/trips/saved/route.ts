@@ -12,6 +12,8 @@ import {
 } from '@/lib/trip-stops';
 import { buildMultiStopSuggestionsBlobAsync, isStoredSuggestionsEmpty } from '@/lib/trip-preview';
 import { confirmUnpinnedStops } from '@/lib/confirm-stops-at-save';
+import { insertTripRow, tripContextColumns, type HomePlace } from '@/lib/trip-context';
+import { isStayLocalTripType, parseLocalRange } from '@/lib/stay-local';
 
 interface SavedTrip {
   id: string;
@@ -274,9 +276,21 @@ export async function POST(request: NextRequest) {
           }
         : null;
 
-    const { data: newTrip, error } = await supabase
-      .from('trips')
-      .insert({
+    const originCity =
+      (typeof body.from === 'string' && body.from.trim()) ||
+      (typeof body.suggestion?.from === 'string' && body.suggestion.from.trim()) ||
+      '';
+    const origin: HomePlace | null = originCity
+      ? {
+          city: originCity,
+          lat: typeof body.originLat === 'number' ? body.originLat : null,
+          lng: typeof body.originLng === 'number' ? body.originLng : null,
+          country: typeof body.originCountry === 'string' ? body.originCountry : null,
+        }
+      : null;
+    const localRange = isStayLocalTripType(body.tripType) ? parseLocalRange(body.localRange) ?? null : null;
+
+    const { data: newTrip, error } = await insertTripRow(supabase, {
         user_id: user.id,
         title,
         destination,
@@ -291,9 +305,12 @@ export async function POST(request: NextRequest) {
         preferences,
         status: 'saved',
         suggestions: isStoredSuggestionsEmpty(suggestionsBlob) ? {} : suggestionsBlob,
-      })
-      .select()
-      .single();
+        ...tripContextColumns({
+          origin,
+          stops: stopsForDb ?? [],
+          localRange,
+        }),
+      });
 
     if (error) {
       console.error('Supabase error saving trip:', error);

@@ -12,6 +12,8 @@ import {
   suggestionPlaceFields,
 } from '@/lib/trip-stops';
 import { confirmUnpinnedStops } from '@/lib/confirm-stops-at-save';
+import { insertTripRow, tripContextColumns } from '@/lib/trip-context';
+import { isStayLocalTripType, parseLocalRange } from '@/lib/stay-local';
 import type { TripStop } from '@/types/trip';
 
 type TripPayload = {
@@ -30,6 +32,11 @@ type TripPayload = {
   };
   suggestion?: Record<string, unknown>;
   selections?: unknown;
+  originLat?: number | null;
+  originLng?: number | null;
+  originCountry?: string | null;
+  tripType?: string;
+  localRange?: string | null;
 };
 
 function strField(v: unknown): string | undefined {
@@ -154,9 +161,11 @@ export async function POST(req: NextRequest) {
       bestTime: suggestion.seasonality,
     });
 
-    const { data, error } = await supabase
-      .from('trips')
-      .insert({
+    const originCity = body.from?.trim() || strField(suggestion.from) || '';
+    const localRange = isStayLocalTripType(body.tripType ?? strField(suggestion.tripType))
+      ? parseLocalRange(body.localRange ?? strField(suggestion.localRange)) ?? null
+      : null;
+    const { data, error } = await insertTripRow(supabase, {
         user_id: user.id,
         title,
         destination,
@@ -171,9 +180,19 @@ export async function POST(req: NextRequest) {
         stops: stopsForDb,
         status: 'saved',
         suggestions: isStoredSuggestionsEmpty(suggestionsBlob) ? {} : suggestionsBlob,
-      })
-      .select()
-      .single();
+        ...tripContextColumns({
+          origin: originCity
+            ? {
+                city: originCity,
+                lat: typeof body.originLat === 'number' ? body.originLat : null,
+                lng: typeof body.originLng === 'number' ? body.originLng : null,
+                country: body.originCountry ?? strField(suggestion.originCountry) ?? null,
+              }
+            : null,
+          stops: stopsForDb ?? [],
+          localRange,
+        }),
+      });
 
     if (error) {
       console.error('Error inserting trip', error);

@@ -1,0 +1,113 @@
+import {
+  deriveTravelScope,
+  legWithMode,
+  resolveTripContext,
+  suggestTripLegs,
+} from '@/lib/trip-context';
+import type { TripStop } from '@/types/trip';
+
+function stop(id: string, city: string, country: string): TripStop {
+  return {
+    id,
+    city,
+    country,
+    destination: `${city}, ${country}`,
+    startDate: '2027-03-20',
+    endDate: '2027-03-24',
+  };
+}
+
+describe('travel scope and legs', () => {
+  it('treats an in-town North Vancouver trip as local with no legs', () => {
+    const context = resolveTripContext({
+      originLabel: 'North Vancouver',
+      stops: [stop('stop-home', 'North Vancouver', 'Canada')],
+      localRange: 'in-town',
+    });
+    expect(context.scope).toBe('local');
+    expect(context.legs).toEqual([]);
+  });
+
+  it('suggests a ferry to Victoria, a drive to Tofino, and a ferry home', () => {
+    const stops = [
+      stop('vic', 'Victoria', 'Canada'),
+      stop('tof', 'Tofino', 'Canada'),
+    ];
+    const context = resolveTripContext({
+      originLabel: 'North Vancouver, British Columbia, Canada',
+      stops,
+    });
+    expect(context.scope).toBe('domestic');
+    expect(context.legs.map((leg) => [leg.mode, leg.note])).toEqual([
+      ['ferry', 'BC Ferries Tsawwassen→Swartz Bay'],
+      ['drive', 'Drive BC-1 N then BC-4 W'],
+      ['ferry', 'Drive to Nanaimo, then BC Ferries Departure Bay→Horseshoe Bay'],
+    ]);
+    const flown = legWithMode(context.legs[0], 'fly');
+    expect(flown.mode).toBe('fly');
+    expect(flown.gateway).toBe('YYJ');
+    expect(flown.note).toContain('YYJ');
+  });
+
+  it('flies to Calgary for Banff and never names the park as an airport', () => {
+    const context = resolveTripContext({
+      originLabel: 'North Vancouver',
+      stops: [stop('banff', 'Banff National Park', 'Canada')],
+    });
+    expect(context.scope).toBe('domestic');
+    expect(context.legs).toHaveLength(2);
+    expect(context.legs[0]).toMatchObject({
+      mode: 'fly',
+      gateway: 'YYC',
+      gatewayName: 'Calgary',
+    });
+    expect(context.legs[0].note).toBe('Fly YVR→YYC, then Banff Airporter ~2h');
+    expect(context.legs[1].note).toContain('YYC→YVR');
+    expect(context.legs[0].note).not.toMatch(/Banff National Park/);
+    const back = suggestTripLegs({
+      originLabel: 'North Vancouver',
+      stops: [stop('banff', 'Banff National Park', 'Canada')],
+      scope: 'domestic',
+    });
+    expect(back[1].gateway).toBe('YYC');
+  });
+
+  it('treats Lucerne as an international flight via Zurich', () => {
+    const scope = deriveTravelScope({
+      originLabel: 'North Vancouver',
+      stops: [stop('luzern', 'Lucerne', 'Switzerland')],
+    });
+    expect(scope).toBe('international');
+    const legs = suggestTripLegs({
+      originLabel: 'North Vancouver',
+      stops: [stop('luzern', 'Lucerne', 'Switzerland')],
+      scope,
+    });
+    expect(legs[0].mode).toBe('fly');
+    expect(legs[0].gateway).toBe('ZRH');
+    expect(legs[0].note).toContain('YVR→ZRH');
+  });
+
+  it('keeps a saved mode override when the stops have not changed', () => {
+    const stops = [stop('banff', 'Banff National Park', 'Canada')];
+    const first = resolveTripContext({ originLabel: 'North Vancouver', stops });
+    const overridden = legWithMode(first.legs[0], 'drive');
+    const again = resolveTripContext({
+      originLabel: 'North Vancouver',
+      stops,
+      storedLegs: [overridden, first.legs[1]],
+    });
+    expect(again.legs[0].mode).toBe('drive');
+    expect(again.legs[0].source).toBe('user');
+    expect(again.legs[1].mode).toBe('fly');
+  });
+
+  it('does not invent a scope when the home city is missing', () => {
+    const context = resolveTripContext({
+      originLabel: '',
+      stops: [stop('luzern', 'Lucerne', 'Switzerland')],
+    });
+    expect(context.scope).toBeNull();
+    expect(context.legs).toEqual([]);
+  });
+});

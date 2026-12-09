@@ -1,0 +1,155 @@
+'use client';
+
+import { useState } from 'react';
+import PlaceSuggestInput from '@/components/PlaceSuggestInput';
+import {
+  TRAVEL_MODES,
+  legWithMode,
+  type HomePlace,
+  type TravelMode,
+  type TravelScope,
+  type TripLeg,
+} from '@/lib/trip-context';
+import type { PlaceSuggestion } from '@/lib/place-suggest';
+
+const SCOPE_LABEL: Record<TravelScope, string> = {
+  local: 'Local',
+  domestic: 'Domestic',
+  international: 'International',
+};
+
+interface TripGettingThereProps {
+  originLabel: string;
+  scope: TravelScope | null;
+  legs: TripLeg[];
+  saving: boolean;
+  onOrigin: (place: HomePlace) => void;
+  onMode: (legId: string, mode: TravelMode) => void;
+}
+
+export default function TripGettingThere({
+  originLabel,
+  scope,
+  legs,
+  saving,
+  onOrigin,
+  onMode,
+}: TripGettingThereProps) {
+  const [editingHome, setEditingHome] = useState(false);
+  const [draft, setDraft] = useState(originLabel);
+
+  return (
+    <section style={{ marginBottom: '1.75rem' }} aria-label="Getting there">
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
+        <h2 style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 22, margin: 0, color: '#1C1917' }}>
+          Getting there
+        </h2>
+        {scope && (
+          <span style={{ fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.04em', color: '#78716C' }}>
+            {SCOPE_LABEL[scope]}
+          </span>
+        )}
+      </div>
+
+      <div style={{ background: '#fff', border: '1px solid #EAE3D5', borderRadius: 12, padding: '12px 14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: scope === 'local' || legs.length ? 0 : 0 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontFamily: 'monospace', fontSize: 10, letterSpacing: '0.08em', color: '#78716C' }}>FROM</div>
+            {editingHome ? (
+              <div style={{ marginTop: 6, minWidth: 220 }}>
+                <PlaceSuggestInput
+                  aria-label="Home city for this trip"
+                  value={draft}
+                  onChange={setDraft}
+                  onPick={(suggestion: PlaceSuggestion) => {
+                    setEditingHome(false);
+                    onOrigin({
+                      city: suggestion.label,
+                      lat: suggestion.lat,
+                      lng: suggestion.lng,
+                      country: suggestion.country,
+                    });
+                  }}
+                  useIpBias
+                />
+              </div>
+            ) : (
+              <div style={{ fontSize: 15, color: '#1C1917', marginTop: 2 }}>
+                {originLabel || 'Add your home city'}
+              </div>
+            )}
+          </div>
+          {!editingHome && (
+            <button
+              type="button"
+              onClick={() => {
+                setDraft(originLabel);
+                setEditingHome(true);
+              }}
+              style={{
+                border: '1px solid #EAE3D5',
+                background: '#fff',
+                borderRadius: 999,
+                padding: '6px 12px',
+                fontSize: 13,
+                color: '#1C1917',
+                cursor: 'pointer',
+              }}
+            >
+              Change
+            </button>
+          )}
+        </div>
+
+        {scope === 'local' && (
+          <p style={{ margin: '12px 0 0', fontSize: 14, color: '#57534E' }}>
+            This trip is in your city. There is no travel to book.
+          </p>
+        )}
+
+        {scope == null && !originLabel && (
+          <p style={{ margin: '12px 0 0', fontSize: 14, color: '#57534E' }}>
+            Add your home city and this trip can suggest a ferry, drive, or flight.
+          </p>
+        )}
+
+        {legs.length > 0 && (
+          <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {legs.map((leg) => (
+              <li key={leg.id} style={{ borderTop: '1px solid #EAE3D5', paddingTop: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: '#1C1917' }}>
+                    {leg.fromLabel.split(',')[0]} → {leg.toLabel.split(',')[0]}
+                  </div>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#57534E' }}>
+                    <select
+                      aria-label={`How you get from ${leg.fromLabel.split(',')[0]} to ${leg.toLabel.split(',')[0]}`}
+                      value={leg.mode}
+                      disabled={saving}
+                      onChange={(event) => onMode(leg.id, event.target.value as TravelMode)}
+                      style={{
+                        border: '1px solid #EAE3D5',
+                        background: '#fff',
+                        borderRadius: 8,
+                        padding: '6px 8px',
+                        fontSize: 14,
+                        color: '#1C1917',
+                      }}
+                    >
+                      {TRAVEL_MODES.map((mode) => (
+                        <option key={mode.value} value={mode.value}>
+                          {mode.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <p style={{ margin: '6px 0 0', fontSize: 13, color: '#57534E' }}>{leg.note}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}

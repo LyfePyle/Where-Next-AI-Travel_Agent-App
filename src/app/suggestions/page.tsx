@@ -977,6 +977,17 @@ function SuggestionsContent() {
                           from,
                           tripType: tripType === 'stay-local' ? 'stay-local' : undefined,
                           localRange,
+                          originLat: (() => {
+                            const raw = searchParams.get('originLat');
+                            const value = raw == null || raw === '' ? NaN : Number(raw);
+                            return Number.isFinite(value) ? value : undefined;
+                          })(),
+                          originLng: (() => {
+                            const raw = searchParams.get('originLng');
+                            const value = raw == null || raw === '' ? NaN : Number(raw);
+                            return Number.isFinite(value) ? value : undefined;
+                          })(),
+                          originCountry: searchParams.get('originCountry') || undefined,
                           stops: resolvedStops,
                         };
                         const response = await fetch('/api/trips/saved', {

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useApp } from '@/contexts/AppContext';
 import { safeNextPath } from '@/lib/auth-return';
+import { openFeedback } from '@/components/FeedbackButton';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -343,6 +344,16 @@ export default function GlobalNav() {
                   </Link>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobileMenu();
+                  openFeedback();
+                }}
+                className="flex w-full items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 transition-all"
+              >
+                Feedback
+              </button>
             </nav>
 
             <div className="mt-auto px-4 py-5 border-t border-slate-100">

@@ -5,6 +5,7 @@ import { TripCartProvider } from "@/components/TripCartDrawer";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { AppProvider } from "@/contexts/AppContext";
 import GlobalNav from "@/components/GlobalNav";
+import FeedbackButton from "@/components/FeedbackButton";
 import AuthHashErrorRedirect from "@/components/auth/AuthHashErrorRedirect";
 import PendingTripSaveResume from "@/components/auth/PendingTripSaveResume";
 import { Analytics } from "@vercel/analytics/react";
@@ -68,6 +69,7 @@ export default function RootLayout({
               <AuthHashErrorRedirect />
               <PendingTripSaveResume />
               {children}
+              <FeedbackButton />
             </TripCartProvider>
           </AppProvider>
         </AuthProvider>

@@ -11,6 +11,11 @@ alter table public.profiles
   add column if not exists home_lng double precision,
   add column if not exists home_country text;
 
+-- A before-update trigger already stamps new.updated_at. The column was missing,
+-- so every profile update failed. Keep the trigger; add the column it writes.
+alter table public.profiles
+  add column if not exists updated_at timestamptz not null default now();
+
 comment on column public.profiles.home_city is
   'Display name of the traveler home city. Plan Trip prefills from this; a trip can override it.';
 

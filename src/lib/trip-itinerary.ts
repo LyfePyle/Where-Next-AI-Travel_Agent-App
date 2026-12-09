@@ -425,9 +425,12 @@ export function itineraryIsComplete(
   if (tripKnownNights(stops) == null) return false;
   // Completeness stays at one day per night. A missing checkout morning is
   // offered as "Plan your last day" and must not mark a saved plan incomplete,
-  // or opening the trip would regenerate it.
+  // or opening the trip would regenerate it. A 0-night day trip is the
+  // exception: that single day is the whole plan.
+  const lastId = stops[stops.length - 1]?.id;
   for (const stop of stops) {
-    const expected = deriveNightsFromStop(stop);
+    const nights = deriveNightsFromStop(stop);
+    const expected = stop.id === lastId && nights < 1 ? 1 : nights;
     const actual = days.filter((d) => d.stop_id === stop.id).length;
     if (actual < expected) return false;
   }

@@ -773,7 +773,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
             How many days is this trip?
           </p>
           <p style={{ fontSize: 13, color: '#78716C', marginBottom: 12, lineHeight: 1.5 }}>
-            Dates can stay blank — we just need a length so the itinerary matches Overview.
+            Dates can stay blank. The plan will have exactly this many days, including the morning you leave.
           </p>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <input

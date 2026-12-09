@@ -13,7 +13,7 @@ import {
 } from '@/lib/trip-preview';
 import { itineraryDaysForStop } from '@/lib/trip-day-count';
 import { chainStopsFromNights, daysUntilTrip, deriveNightsFromStop, formatTripDate, nightsBetween, normalizeTripStopsFromRow, serializeStopsForDb, tripKnownNights, validateStopsForSave } from '@/lib/trip-stops';
-import { applyDurationNights, applyStopNights, evenSplitNights } from '@/lib/split-stop-nights';
+import { applyDurationNights, applyStopNights, applyTypedTripDays, evenSplitNights } from '@/lib/split-stop-nights';
 import DateRangePicker from '@/components/DateRangePicker';
 import type { AppliedDates, FlexibleLength } from '@/lib/date-range';
 import { useToast, ToastContainer } from '@/hooks/useToast';
@@ -382,7 +382,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
           inferredRef.current = false;
           return;
         }
-        await saveStopsOnly(applyDurationNights(stopsRef.current, dayCount), { quiet: true });
+        await saveStopsOnly(applyTypedTripDays(stopsRef.current, dayCount), { quiet: true });
       } catch {
         inferredRef.current = false;
       }

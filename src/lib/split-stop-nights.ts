@@ -29,10 +29,19 @@ export function nightsArray(stops: TripStop[]): number[] {
 
 /**
  * Set per-stop nights (even split) without inventing calendar dates.
- * Used when the user answers "how many days?" on a dateless trip.
+ * `totalNights` is nights slept, not calendar days.
  */
-export function applyDurationNights(stops: TripStop[], totalDays: number): TripStop[] {
-  return applyStopNights(stops, evenSplitNights(totalDays, stops.length), '');
+export function applyDurationNights(stops: TripStop[], totalNights: number): TripStop[] {
+  return applyStopNights(stops, evenSplitNights(totalNights, stops.length), '');
+}
+
+/**
+ * A dateless "how many days?" answer. The plan already adds the morning you
+ * leave, so 3 days is 2 nights and 1 day is a day trip with no overnight.
+ */
+export function applyTypedTripDays(stops: TripStop[], totalDays: number): TripStop[] {
+  const days = Math.max(1, Math.round(totalDays));
+  return applyDurationNights(stops, days - 1);
 }
 
 export function applyStopNights(

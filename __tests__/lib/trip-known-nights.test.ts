@@ -3,7 +3,8 @@ import {
   knownNightsFromStop,
   tripKnownNights,
 } from '@/lib/trip-stops';
-import { applyDurationNights, evenSplitNights } from '@/lib/split-stop-nights';
+import { applyDurationNights, applyTypedTripDays, evenSplitNights } from '@/lib/split-stop-nights';
+import { itineraryDaysForStop } from '@/lib/trip-day-count';
 import type { TripStop } from '@/types/trip';
 
 function stop(partial: Partial<TripStop> & { destination: string }): TripStop {
@@ -73,6 +74,37 @@ describe('applyDurationNights', () => {
     expect(evenSplitNights(5, 2)).toEqual([3, 2]);
     expect(next.map((s) => s.nights)).toEqual([3, 2]);
     expect(next.every((s) => s.startDate === '' && s.endDate === '')).toBe(true);
+  });
+});
+
+describe('applyTypedTripDays', () => {
+  it('stores one fewer night than the days typed so the plan is not a day longer', () => {
+    const next = applyTypedTripDays([stop({ destination: 'Victoria' })], 3);
+    expect(tripKnownNights(next)).toBe(2);
+    expect(itineraryDaysForStop(next[0].nights ?? 0, true)).toBe(3);
+  });
+
+  it('treats 1 day as a day trip with no overnight', () => {
+    const next = applyTypedTripDays([stop({ destination: 'North Vancouver' })], 1);
+    expect(next[0].nights).toBe(0);
+    expect(tripKnownNights(next)).toBe(0);
+    expect(itineraryDaysForStop(0, true)).toBe(1);
+  });
+
+  it('splits the nights and still totals the days typed', () => {
+    const next = applyTypedTripDays(
+      [
+        stop({ id: 'a', destination: 'Victoria' }),
+        stop({ id: 'b', destination: 'Tofino' }),
+      ],
+      5
+    );
+    expect(next.map((s) => s.nights)).toEqual([2, 2]);
+    const days = next.reduce(
+      (sum, stop, index) => sum + itineraryDaysForStop(stop.nights ?? 0, index === next.length - 1),
+      0
+    );
+    expect(days).toBe(5);
   });
 });
 

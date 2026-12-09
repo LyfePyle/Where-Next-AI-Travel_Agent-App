@@ -126,9 +126,11 @@ function buildUserPrompt(input: StopGenerationInput): string {
       : null,
     input.departureDayOnly
       ? `Generate exactly 1 day: the checkout morning in ${city}. Check out, keep the morning light, and travel home. Do not plan a full sightseeing day.`
-      : input.isLastStop
-        ? `Generate exactly ${count} days. The last day is the morning you leave. The earlier days cover the ${input.nights} night${input.nights === 1 ? '' : 's'} you stay.`
-        : `Generate exactly ${count} days.`,
+      : input.isLastStop && input.nights < 1
+        ? `Generate exactly ${count} day. There is no overnight stay. Include heading home on this day.`
+        : input.isLastStop
+          ? `Generate exactly ${count} days. The last day is the morning you leave. The earlier days cover the ${input.nights} night${input.nights === 1 ? '' : 's'} you stay.`
+          : `Generate exactly ${count} days.`,
   ].filter(Boolean);
 
   return lines.join('\n');

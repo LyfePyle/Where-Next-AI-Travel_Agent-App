@@ -1,5 +1,5 @@
 import { confirmCityKeepingTitle } from '@/lib/place-confirmation';
-import { applyDurationNights } from '@/lib/split-stop-nights';
+import { applyTypedTripDays } from '@/lib/split-stop-nights';
 import { tripKnownNights, validateStopsForSave } from '@/lib/trip-stops';
 import { tripAssistantExample } from '@/components/trip-hub/TripChatPanel';
 import type { TripStop } from '@/types/trip';
@@ -30,9 +30,9 @@ describe('trip hub details', () => {
     expect(next.lng).toBe(8.3);
   });
 
-  it('treats itinerary length as nights when dates were never set', () => {
-    const next = applyDurationNights([vibeStop()], 3);
-    expect(tripKnownNights(next)).toBe(3);
+  it('stores typed days as nights minus the checkout morning', () => {
+    const next = applyTypedTripDays([vibeStop()], 3);
+    expect(tripKnownNights(next)).toBe(2);
     expect(validateStopsForSave(next).ok).toBe(true);
     expect(next[0].destination).toBe('Swiss Alps Nature Retreat');
   });

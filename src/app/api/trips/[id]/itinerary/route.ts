@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { normalizeTripStopsFromRow, serializeStopsForDb, tripKnownNights } from '@/lib/trip-stops';
-import { applyDurationNights } from '@/lib/split-stop-nights';
+import { applyTypedTripDays } from '@/lib/split-stop-nights';
 import {
   extractTripItineraryContext,
   fetchItineraryDays,
@@ -205,7 +205,7 @@ export async function POST(
         { status: 409 }
       );
     }
-    const withLength = applyDurationNights(stops, daysRequested);
+    const withLength = applyTypedTripDays(stops, daysRequested);
     const serialized = serializeStopsForDb(withLength);
     if (serialized) {
       const { error: persistError } = await supabase

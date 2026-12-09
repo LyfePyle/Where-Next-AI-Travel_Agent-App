@@ -1,4 +1,4 @@
-import type { ItineraryBlock, TimeOfDay } from '@/types/itinerary';
+import type { BlockBooking, ItineraryBlock, TimeOfDay } from '@/types/itinerary';
 
 const TIME_ORDER: Record<TimeOfDay, number> = {
   morning: 0,
@@ -58,6 +58,14 @@ export function parseItineraryBlock(raw: unknown): ItineraryBlock | null {
     block.lat = coords.lat;
     block.lng = coords.lng;
   }
+  const bookingRaw = typeof o.booking === 'string' ? o.booking.trim().toLowerCase() : '';
+  const booking: BlockBooking | null =
+    bookingRaw === 'free' || bookingRaw === 'pay_on_arrival' || bookingRaw === 'book_ahead'
+      ? bookingRaw
+      : null;
+  if (booking) block.booking = booking;
+  const costHint = typeof o.cost_hint === 'string' ? o.cost_hint.trim().slice(0, 80) : '';
+  if (costHint) block.cost_hint = costHint;
   return block;
 }
 

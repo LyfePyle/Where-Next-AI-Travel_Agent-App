@@ -1,10 +1,13 @@
 import {
+  BC_FERRIES_URL,
+  blockNeedsBooking,
   deriveBookingItems,
   isAllowedItemKey,
   isBookableOuting,
   listBookingItems,
   prepChecklist,
 } from '@/lib/booking-items';
+import { legWithMode, resolveTripContext } from '@/lib/trip-context';
 import type { TripStop } from '@/types/trip';
 
 function swissStop(): TripStop {
@@ -20,11 +23,23 @@ function swissStop(): TripStop {
 }
 
 describe('bookable outings', () => {
-  it('keeps tours and hikes, and skips meals and free time', () => {
-    expect(isBookableOuting('Hike to Mount Pilatus Summit')).toBe(true);
+  it('keeps reserved outings, and leaves hikes, walks, and meals off', () => {
+    expect(isBookableOuting('Hike to Mount Pilatus Summit')).toBe(false);
     expect(isBookableOuting('Cable car to Mount Pilatus')).toBe(true);
     expect(isBookableOuting('Swiss cooking class')).toBe(true);
-    expect(isBookableOuting('Guided walk through the old town')).toBe(true);
+    expect(isBookableOuting('Butchart Gardens')).toBe(true);
+    expect(isBookableOuting('Afternoon tea at the Empress')).toBe(true);
+    expect(
+      blockNeedsBooking({
+        title: 'Lunch at the Empress Dining Room',
+        description: 'A famous afternoon tea in the dining room.',
+      })
+    ).toBe(false);
+    expect(isBookableOuting('Banff Upper Hot Springs')).toBe(true);
+    expect(isBookableOuting('Guided walk through the old town')).toBe(false);
+    expect(isBookableOuting('Mount Douglas Park')).toBe(false);
+    expect(isBookableOuting('Johnston Canyon hike')).toBe(false);
+    expect(isBookableOuting('Pacific Rim stroll')).toBe(false);
     expect(isBookableOuting("Relax at Lake Lucerne's Shores")).toBe(false);
     expect(isBookableOuting('Dinner at Hotel Villa Honegg')).toBe(false);
     expect(isBookableOuting('Traditional Swiss Dinner at Alpenclub')).toBe(false);
@@ -33,10 +48,16 @@ describe('bookable outings', () => {
     expect(isBookableOuting('Explore the Town of Engelberg')).toBe(false);
     expect(isBookableOuting('Stroll the old town')).toBe(false);
   });
+
+  it('trusts a saved booking tag over the keyword rule', () => {
+    expect(blockNeedsBooking({ title: 'Hike to Tunnel Mountain', booking: 'book_ahead' })).toBe(true);
+    expect(blockNeedsBooking({ title: 'Cable car to Mount Pilatus', booking: 'free' })).toBe(false);
+    expect(blockNeedsBooking({ title: 'Museum visit', booking: 'pay_on_arrival' })).toBe(false);
+  });
 });
 
 describe('booking rows', () => {
-  it('builds a dated stay, flights, and Mount Pilatus, and leaves dinner out', () => {
+  it('builds a dated stay, flights via the gateway, and a book-ahead outing', () => {
     const rows = deriveBookingItems({
       stops: [swissStop()],
       adults: 2,
@@ -51,13 +72,14 @@ describe('booking rows', () => {
           blocks: [
             { id: 'rest', title: "Relax at Lake Lucerne's Shores" },
             { id: 'dinner', title: 'Dinner at Hotel Villa Honegg' },
-            { id: 'pilatus', title: 'Hike to Mount Pilatus Summit' },
+            { id: 'hike', title: 'Hike to Mount Pilatus Summit' },
+            { id: 'pilatus', title: 'Cable car to Mount Pilatus', booking: 'book_ahead' },
           ],
         },
       ],
     });
 
-    expect(rows.map((row) => row.kind)).toEqual(['stay', 'flights', 'activity']);
+    expect(rows.map((row) => row.kind)).toEqual(['stay', 'flights', 'flights', 'activity']);
     expect(rows[0].title).toBe('Stay in Lucerne, Switzerland');
     expect(rows[0].subtitle).toContain('3 nights');
     expect(rows[0].subtitle).toContain('2 adults');
@@ -66,20 +88,145 @@ describe('booking rows', () => {
     expect(rows[0].startDate).toBe('2027-07-17');
     expect(rows[0].endDate).toBe('2027-07-20');
     expect(rows[0].link).toBe('hotels');
-    expect(rows[2].title).toBe('Hike to Mount Pilatus Summit');
-    expect(rows[2].itemKey).toBe('activity:day-1:pilatus');
-    expect(rows[2].link).toBe('tours');
+    expect(rows[1].title).toBe('Flights to Zurich (ZRH) for Lucerne');
+    expect(rows[1].destination).toBe('Zurich');
+    expect(rows[1].destination).not.toMatch(/park/i);
+    const activity = rows.find((row) => row.kind === 'activity');
+    expect(activity?.title).toBe('Cable car to Mount Pilatus');
+    expect(activity?.itemKey).toBe('activity:day-1:pilatus');
+    expect(activity?.link).toBe('tours');
   });
 
-  it('omits flights on a stay-local trip', () => {
-    const rows = deriveBookingItems({
+  it('omits the hotel on a local trip and does not treat a blank scope as local', () => {
+    const local = deriveBookingItems({
+      stops: [
+        {
+          ...swissStop(),
+          id: 'stop-local',
+          destination: 'North Vancouver',
+          city: 'North Vancouver',
+          country: 'Canada',
+        },
+      ],
+      adults: 2,
+      kids: 0,
+      origin: 'North Vancouver',
+      stayLocal: 'in-town',
+      days: [],
+    });
+    expect(local.map((row) => row.kind)).toEqual([]);
+
+    const unknownHome = deriveBookingItems({
       stops: [swissStop()],
       adults: 2,
       kids: 0,
-      stayLocal: 'weekend',
       days: [],
     });
-    expect(rows.map((row) => row.kind)).toEqual(['stay']);
+    expect(unknownHome.map((row) => row.kind)).toEqual(['stay']);
+  });
+
+  it('books a ferry, skips a drive, and flies only through the gateway airport', () => {
+    const island = deriveBookingItems({
+      stops: [
+        {
+          id: 'vic',
+          destination: 'Victoria, Canada',
+          city: 'Victoria',
+          country: 'Canada',
+          startDate: '2027-03-20',
+          endDate: '2027-03-24',
+          nights: 4,
+        },
+        {
+          id: 'tof',
+          destination: 'Tofino, Canada',
+          city: 'Tofino',
+          country: 'Canada',
+          startDate: '2027-03-24',
+          endDate: '2027-03-27',
+          nights: 3,
+        },
+      ],
+      adults: 2,
+      kids: 0,
+      origin: 'North Vancouver',
+      days: [
+        {
+          id: 'day-vic',
+          stop_id: 'vic',
+          day_index: 1,
+          blocks: [
+            { id: 'butchart', title: 'Butchart Gardens' },
+            { id: 'douglas', title: 'Mount Douglas Park' },
+          ],
+        },
+        {
+          id: 'day-tof',
+          stop_id: 'tof',
+          day_index: 1,
+          blocks: [{ id: 'rim', title: 'Pacific Rim stroll' }],
+        },
+      ],
+    });
+    expect(island.map((row) => row.kind)).toEqual(['stay', 'stay', 'ferry', 'ferry', 'activity']);
+    expect(island.some((row) => row.kind === 'flights')).toBe(false);
+    expect(island.filter((row) => row.kind === 'ferry').map((row) => row.title)).toEqual([
+      'BC Ferries Tsawwassen→Swartz Bay',
+      'Drive to Nanaimo, then BC Ferries Departure Bay→Horseshoe Bay',
+    ]);
+    expect(island.find((row) => row.kind === 'ferry')?.href).toBe(BC_FERRIES_URL);
+    expect(island.find((row) => row.kind === 'ferry')?.link).toBe('ferry');
+    expect(island.find((row) => row.kind === 'activity')?.title).toBe('Butchart Gardens');
+
+    const suggested = resolveTripContext({
+      originLabel: 'North Vancouver',
+      stops: [
+        {
+          id: 'banff',
+          destination: 'Banff National Park, Canada',
+          city: 'Banff National Park',
+          country: 'Canada',
+          startDate: '2027-06-12',
+          endDate: '2027-06-19',
+        },
+      ],
+    });
+    const driven = legWithMode(suggested.legs[0], 'drive');
+    const banff = deriveBookingItems({
+      stops: [
+        {
+          id: 'banff',
+          destination: 'Banff National Park, Canada',
+          city: 'Banff National Park',
+          country: 'Canada',
+          startDate: '2027-06-12',
+          endDate: '2027-06-19',
+          nights: 7,
+        },
+      ],
+      adults: 2,
+      kids: 0,
+      origin: 'North Vancouver',
+      storedLegs: [driven, suggested.legs[1]],
+      days: [
+        {
+          id: 'day-banff',
+          stop_id: 'banff',
+          day_index: 1,
+          blocks: [
+            { id: 'canyon', title: 'Johnston Canyon hike' },
+            { id: 'springs', title: 'Banff Upper Hot Springs' },
+          ],
+        },
+      ],
+    });
+    const flights = banff.filter((row) => row.kind === 'flights');
+    expect(banff.some((row) => row.kind === 'stay')).toBe(true);
+    expect(flights).toHaveLength(1);
+    expect(flights[0].title).toBe('Flights from Calgary (YYC)');
+    expect(flights[0].destination).toBe('Calgary');
+    expect(flights[0].title).not.toMatch(/National Park/);
+    expect(banff.find((row) => row.kind === 'activity')?.title).toBe('Banff Upper Hot Springs');
   });
 
   it('keeps a custom row and a booked stay with its file', () => {
@@ -130,13 +277,16 @@ describe('booking rows', () => {
       },
     ]);
     expect(rows.some((row) => row.itemKey.startsWith('prep:'))).toBe(false);
-    expect(rows.map((row) => row.kind)).toEqual(['stay', 'flights', 'custom']);
+    expect(rows.map((row) => row.kind)).toEqual(['stay', 'custom']);
     expect(rows.filter((row) => row.status === 'booked')).toHaveLength(2);
   });
 
   it('uses a stable passport key', () => {
     expect(prepChecklist({}).some((item) => item.itemKey === 'prep:passport')).toBe(true);
     expect(isAllowedItemKey('custom:11111111-1111-1111-1111-111111111111')).toBe(true);
+    expect(isAllowedItemKey('ferry:home-vic')).toBe(true);
+    expect(isAllowedItemKey('flights:banff-home')).toBe(true);
+    expect(isAllowedItemKey('ferry:home→vic')).toBe(false);
     expect(isAllowedItemKey('prep:passport')).toBe(true);
     expect(isAllowedItemKey('custom:not-a-uuid')).toBe(false);
   });

@@ -653,12 +653,14 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
               stops={displayStops}
               adults={adults}
               kids={kids}
-              origin={tripOverview.from}
+              origin={trip.origin_city?.trim() || tripOverview.from}
               stayLocal={
                 tripOverview.tripType === 'stay-local' ? tripOverview.localRange : null
               }
+              storedLegs={trip.legs}
               startDate={trip.start_date}
               onOpenBookings={() => setActiveTab('bookings')}
+              onOpenItinerary={() => setActiveTab('itinerary')}
             />
 
             {travelContext && (
@@ -721,11 +723,12 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
             tripId={trip.id}
             adults={trip.adults ?? 1}
             kids={trip.kids ?? 0}
-            origin={tripOverview.from}
+            origin={trip.origin_city?.trim() || tripOverview.from}
             stops={displayStops}
             stayLocal={
               tripOverview.tripType === 'stay-local' ? tripOverview.localRange : null
             }
+            storedLegs={trip.legs}
             originCountry={tripOverview.originCountry}
             destinationCountry={tripOverview.destinationCountry}
             tripType={

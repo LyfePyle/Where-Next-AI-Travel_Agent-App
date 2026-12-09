@@ -1,35 +1,45 @@
 /**
  * Rows for the Bookings tab.
  *
- * An outing is bookable by a keyword rule on its title and description, not a
- * flag stored at generation time. The Swiss trip (and any other saved
- * itinerary) was written before a flag existed, so the rule has to work on
- * text that is already saved. Meals are never bookable. A tour, ticket, cable
- * car, class, guided outing, hike, or similar is. Anything else, including
- * "relax at the lake" or "stroll the old town", is left off the list.
+ * Travel rows follow each leg: a flight only when that leg is Fly, a plain
+ * BC Ferries link when it is Ferry, and nothing when it is Drive. A local
+ * trip has no hotel row. A block becomes an activity row only when it is
+ * marked book_ahead. Plans written before that flag use a small rule: a hike,
+ * walk, viewpoint, or park stays off the list, and a tour, garden, or hot
+ * spring stays on, until that day is generated again.
  */
 
 import { displayPlaceName } from '@/lib/book-offers';
 import { stayLocalChecklist, type LocalRange } from '@/lib/stay-local';
+import { recognizePlace, resolveTripContext, type TripLeg } from '@/lib/trip-context';
 import { formatTripDate, nightsBetween } from '@/lib/trip-stops';
+import type { BlockBooking } from '@/types/itinerary';
 import type { TripStop } from '@/types/trip';
 
 const MEAL =
-  /\b(dinners?|lunches?|breakfasts?|brunches?|suppers?|restaurants?)\b/i;
+  /\b(dinner|lunch|breakfast|brunch|supper|restaurant)s?\b/i;
 
-const BOOKABLE =
-  /\b(tours?|tickets?|cable\s*cars?|gondolas?|funiculars?|cogwheels?|cog railways?|class(?:es)?|lessons?|workshops?|guided|hikes?|hiking|summits?|museums?|cruises?|excursions?|admissions?|safaris?|concerts?|climbs?|climbing|ferr(?:y|ies)|tastings?)\b/i;
+/** Untagged blocks. A hike or a park is free until the day is generated again. */
+const FREE_UNTAGGED =
+  /\b(hikes?|hiking|walks?|walking|strolls?|viewpoints?|parks?|beaches?|trails?|lookouts?)\b/i;
+
+/** Untagged blocks that still need a booking row. Ferry is a leg, not an activity. */
+const PAID_UNTAGGED =
+  /\b(tours?|tickets?|cable\s*cars?|gondolas?|funiculars?|cogwheels?|cog railways?|class(?:es)?|lessons?|workshops?|guided|museums?|cruises?|excursions?|admissions?|safaris?|concerts?|climbs?|climbing|tastings?|gardens?|hot\s*springs?)\b|\bteas?\b/i;
 
 const UUID =
   '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
 const ITEM_KEY = new RegExp(
-  `^(stay:[A-Za-z0-9_-]{1,80}|flights|activity:[A-Za-z0-9_-]{1,80}:[A-Za-z0-9_-]{1,80}|prep:[a-z0-9-]{1,40}|custom:${UUID})$`
+  `^(stay:[A-Za-z0-9_-]{1,80}|flights(?::[A-Za-z0-9_-]{1,80})?|ferry:[A-Za-z0-9_-]{1,80}|activity:[A-Za-z0-9_-]{1,80}:[A-Za-z0-9_-]{1,80}|prep:[a-z0-9-]{1,40}|custom:${UUID})$`
 );
 
+/** Schedule lookup only. Where Next does not earn a commission on this link. */
+export const BC_FERRIES_URL = 'https://www.bcferries.com/';
+
 export type BookingStatus = 'to_book' | 'booked' | 'done';
-export type BookingKind = 'stay' | 'flights' | 'activity' | 'custom';
-export type BookingLink = 'hotels' | 'flights' | 'tours';
+export type BookingKind = 'stay' | 'flights' | 'ferry' | 'activity' | 'custom';
+export type BookingLink = 'hotels' | 'flights' | 'tours' | 'ferry';
 
 export interface ItineraryDayInput {
   id: string;
@@ -40,6 +50,8 @@ export interface ItineraryDayInput {
     id: string;
     title: string;
     description?: string;
+    booking?: BlockBooking;
+    cost_hint?: string;
   }>;
 }
 
@@ -63,6 +75,8 @@ export interface BookingListItem {
   adults: number;
   origin?: string;
   link: BookingLink | null;
+  /** Set for a ferry row. This is not an affiliate link. */
+  href?: string | null;
   /** Set on a custom row when the person typed a day. */
   dayLabel?: string | null;
   status: 'to_book' | 'booked';
@@ -89,11 +103,22 @@ const PREP_KEY_BY_LABEL: Record<string, string> = {
   'Book airport transfer': 'prep:transfer',
 };
 
-export function isBookableOuting(title: string, description = ''): boolean {
-  const text = `${title} ${description}`.replace(/\s+/g, ' ').trim();
+export function blockNeedsBooking(block: {
+  title: string;
+  description?: string;
+  booking?: BlockBooking | string;
+}): boolean {
+  if (block.booking === 'book_ahead') return true;
+  if (block.booking === 'free' || block.booking === 'pay_on_arrival') return false;
+  const text = `${block.title} ${block.description ?? ''}`.replace(/\s+/g, ' ').trim();
   if (!text) return false;
   if (MEAL.test(text)) return false;
-  return BOOKABLE.test(text);
+  if (FREE_UNTAGGED.test(text)) return false;
+  return PAID_UNTAGGED.test(text);
+}
+
+export function isBookableOuting(title: string, description = ''): boolean {
+  return blockNeedsBooking({ title, description });
 }
 
 export function isAllowedItemKey(itemKey: string): boolean {
@@ -139,7 +164,40 @@ function travellersLabel(adults: number, kids: number): string {
 function blankItem(
   partial: Omit<BookingListItem, 'status' | 'fileName' | 'signedUrl'>
 ): BookingListItem {
-  return { ...partial, status: 'to_book', fileName: null, signedUrl: null };
+  return { ...partial, href: partial.href ?? null, status: 'to_book', fileName: null, signedUrl: null };
+}
+
+function safeLegToken(id: string): string {
+  return id.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'leg';
+}
+
+function shortPlace(label: string): string {
+  return label.split(',')[0]?.trim() || label.trim();
+}
+
+function flightCopy(leg: TripLeg): { title: string; destination: string } {
+  const to = recognizePlace(leg.toLabel);
+  const from = recognizePlace(leg.fromLabel);
+  const code = leg.gateway;
+  const city = leg.gatewayName;
+  const toName = shortPlace(leg.toLabel);
+  const airport = city && code ? `${city} (${code})` : city || code || '';
+  if (airport && to && !to.airport) {
+    return { title: `Flights to ${airport} for ${toName}`, destination: city || code || '' };
+  }
+  if (airport && from && !from.airport) {
+    return { title: `Flights from ${airport}`, destination: city || code || '' };
+  }
+  if (airport) {
+    return { title: `Flights to ${airport}`, destination: city || code || '' };
+  }
+  if (to?.airportName && to.airport) {
+    return { title: `Flights to ${to.airportName} (${to.airport})`, destination: to.airportName };
+  }
+  if (/park/i.test(toName)) {
+    return { title: `Flights for ${toName}`, destination: '' };
+  }
+  return { title: `Flights to ${toName}`, destination: toName };
 }
 
 export function deriveBookingItems(input: {
@@ -149,52 +207,88 @@ export function deriveBookingItems(input: {
   kids: number;
   origin?: string;
   stayLocal?: LocalRange | null;
+  /** Saved leg overrides. A blank travel scope is derived here, not treated as local. */
+  storedLegs?: unknown;
 }): BookingListItem[] {
   const adults = Math.max(1, input.adults || 1);
   const kids = Math.max(0, input.kids || 0);
   const who = travellersLabel(adults, kids);
   const items: BookingListItem[] = [];
+  const context = resolveTripContext({
+    originLabel: input.origin ?? '',
+    stops: input.stops,
+    localRange: input.stayLocal ?? null,
+    storedLegs: input.storedLegs,
+  });
+  const local = context.scope === 'local';
+  const first = input.stops[0];
+  const last = input.stops[input.stops.length - 1];
+  const tripDates = first
+    ? dateRange(first.startDate, last?.endDate || first.endDate)
+    : '';
 
-  for (const stop of input.stops) {
-    const place = displayPlaceName(stop);
-    const nights = stopNights(stop);
-    const dates = dateRange(stop.startDate, stop.endDate);
-    const subtitle = [dates, nights > 0 ? `${nights} night${nights === 1 ? '' : 's'}` : '', who]
-      .filter(Boolean)
-      .join(' · ');
-    items.push(
-      blankItem({
-        itemKey: `stay:${stop.id}`,
-        kind: 'stay',
-        title: `Stay in ${place}`,
-        subtitle,
-        destination: place,
-        startDate: stop.startDate || undefined,
-        endDate: stop.endDate || undefined,
-        adults,
-        origin: input.origin,
-        link: 'hotels',
-      })
-    );
+  if (!local) {
+    for (const stop of input.stops) {
+      const place = displayPlaceName(stop);
+      const nights = stopNights(stop);
+      const dates = dateRange(stop.startDate, stop.endDate);
+      const subtitle = [dates, nights > 0 ? `${nights} night${nights === 1 ? '' : 's'}` : '', who]
+        .filter(Boolean)
+        .join(' · ');
+      items.push(
+        blankItem({
+          itemKey: `stay:${stop.id}`,
+          kind: 'stay',
+          title: `Stay in ${place}`,
+          subtitle,
+          destination: place,
+          startDate: stop.startDate || undefined,
+          endDate: stop.endDate || undefined,
+          adults,
+          origin: input.origin,
+          link: 'hotels',
+        })
+      );
+    }
   }
 
-  if (!input.stayLocal && input.stops.length > 0) {
-    const first = input.stops[0];
-    const last = input.stops[input.stops.length - 1];
-    const place = displayPlaceName(first);
-    const dates = dateRange(first.startDate, last.endDate || first.endDate);
+  let flyCount = 0;
+  for (const leg of context.legs) {
+    if (leg.mode === 'fly') {
+      const copy = flightCopy(leg);
+      items.push(
+        blankItem({
+          itemKey: flyCount === 0 ? 'flights' : `flights:${safeLegToken(leg.id)}`,
+          kind: 'flights',
+          title: copy.title,
+          subtitle: [leg.note, tripDates, who].filter(Boolean).join(' · '),
+          destination: copy.destination,
+          startDate: first?.startDate || undefined,
+          endDate: (last?.endDate || first?.endDate) || undefined,
+          adults,
+          origin: input.origin,
+          link: copy.destination ? 'flights' : null,
+        })
+      );
+      flyCount += 1;
+      continue;
+    }
+    if (leg.mode !== 'ferry') continue;
+    const route =
+      leg.note.trim() || `Ferry from ${shortPlace(leg.fromLabel)} to ${shortPlace(leg.toLabel)}`;
     items.push(
       blankItem({
-        itemKey: 'flights',
-        kind: 'flights',
-        title: `Flights to ${place}`,
-        subtitle: [dates, who].filter(Boolean).join(' · '),
-        destination: place,
-        startDate: first.startDate || undefined,
-        endDate: (last.endDate || first.endDate) || undefined,
+        itemKey: `ferry:${safeLegToken(leg.id)}`,
+        kind: 'ferry',
+        title: route,
+        subtitle: [tripDates, who].filter(Boolean).join(' · '),
+        destination: shortPlace(leg.toLabel),
+        startDate: first?.startDate || undefined,
+        endDate: (last?.endDate || first?.endDate) || undefined,
         adults,
         origin: input.origin,
-        link: 'flights',
+        link: 'ferry',
+        href: BC_FERRIES_URL,
       })
     );
   }
@@ -209,13 +303,14 @@ export function deriveBookingItems(input: {
       ? `Day ${day.day_index} · ${formatTripDate(day.date, { day: 'numeric', month: 'short' })}`
       : `Day ${day.day_index}`;
     for (const block of day.blocks) {
-      if (!isBookableOuting(block.title, block.description)) continue;
+      if (!blockNeedsBooking(block)) continue;
+      const hint = block.cost_hint?.trim();
       items.push(
         blankItem({
           itemKey: `activity:${day.id}:${block.id}`,
           kind: 'activity',
           title: block.title.trim() || 'Activity',
-          subtitle: when,
+          subtitle: [when, hint].filter(Boolean).join(' · '),
           destination: place,
           startDate: day.date || stop.startDate || undefined,
           endDate: day.date || stop.startDate || undefined,

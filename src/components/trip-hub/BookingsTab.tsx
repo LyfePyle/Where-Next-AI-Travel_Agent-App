@@ -21,6 +21,7 @@ interface BookingsTabProps {
   origin?: string;
   stops: TripStop[];
   stayLocal?: LocalRange | null;
+  storedLegs?: unknown;
   originCountry?: string | null;
   destinationCountry?: string | null;
   tripType?: string;
@@ -116,6 +117,7 @@ export default function BookingsTab({
   origin,
   stops,
   stayLocal,
+  storedLegs,
   originCountry,
   destinationCountry,
   tripType,
@@ -172,10 +174,10 @@ export default function BookingsTab({
   const items = useMemo(
     () =>
       listBookingItems(
-        deriveBookingItems({ stops, days, adults, kids, origin, stayLocal }),
+        deriveBookingItems({ stops, days, adults, kids, origin, stayLocal, storedLegs }),
         saved
       ),
-    [stops, days, adults, kids, origin, stayLocal, saved]
+    [stops, days, adults, kids, origin, stayLocal, storedLegs, saved]
   );
 
   const prep = useMemo(
@@ -361,7 +363,10 @@ export default function BookingsTab({
         .bookings-find, .bookings-more {
           min-height: 40px; border-radius: 999px; font-size: 14px; font-weight: 600; cursor: pointer;
         }
-        .bookings-find { border: 0; background: #1C1917; color: #fff; padding: 0 16px; }
+        .bookings-find {
+          border: 0; background: #1C1917; color: #fff; padding: 0 16px;
+          display: inline-flex; align-items: center; text-decoration: none;
+        }
         .bookings-more {
           width: 40px; border: 1px solid #EAE3D5; background: #fff; color: #1C1917; font-size: 18px; line-height: 1;
         }
@@ -413,7 +418,7 @@ export default function BookingsTab({
       `}</style>
 
       <p className="bookings-lead">
-        Each stay, flight, and bookable outing is one row. Mark it booked and keep the confirmation here.
+        Stays, flights, ferries, and anything you need to book ahead. Mark it booked and keep the confirmation here.
       </p>
       {setupError && <div className="bookings-banner">{setupError}</div>}
       {rowError && <p className="bookings-error">{rowError}</p>}
@@ -432,9 +437,11 @@ export default function BookingsTab({
                         ? 'Stay'
                         : item.kind === 'flights'
                           ? 'Flights'
-                          : item.kind === 'activity'
-                            ? 'Activity'
-                            : 'Your booking'}
+                          : item.kind === 'ferry'
+                            ? 'Ferry'
+                            : item.kind === 'activity'
+                              ? 'Activity'
+                              : 'Your booking'}
                     </div>
                     <h2 className="bookings-title">{item.title}</h2>
                     {item.subtitle && <p className="bookings-sub">{item.subtitle}</p>}
@@ -453,7 +460,16 @@ export default function BookingsTab({
                   </span>
                 </div>
                 <div className="bookings-actions">
-                  {item.link && (
+                  {item.link === 'ferry' && item.href ? (
+                    <a
+                      className="bookings-find"
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      BC Ferries
+                    </a>
+                  ) : item.link ? (
                     <div className="bookings-menu">
                       <button
                         type="button"
@@ -472,7 +488,7 @@ export default function BookingsTab({
                         </div>
                       )}
                     </div>
-                  )}
+                  ) : null}
                   <div className="bookings-menu">
                     <button
                       type="button"

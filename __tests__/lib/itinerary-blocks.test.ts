@@ -36,6 +36,8 @@ describe('parseItineraryBlock', () => {
       place: 'Sacré-Cœur',
       lat: 48.8867,
       lng: 2.3431,
+      booking: 'book_ahead',
+      cost_hint: 'reserve ahead',
       extra: 'strip me',
       hallucinated_id: 'd0-ttd',
     });
@@ -48,6 +50,8 @@ describe('parseItineraryBlock', () => {
       place: 'Sacré-Cœur',
       lat: 48.8867,
       lng: 2.3431,
+      booking: 'book_ahead',
+      cost_hint: 'reserve ahead',
     });
     expect(block && 'extra' in block).toBe(false);
     expect(block && 'hallucinated_id' in block).toBe(false);

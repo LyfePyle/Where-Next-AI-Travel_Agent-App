@@ -20,8 +20,10 @@ interface TripWhatsNextProps {
   kids: number;
   origin?: string;
   stayLocal?: LocalRange | null;
+  storedLegs?: unknown;
   startDate?: string | null;
   onOpenBookings: () => void;
+  onOpenItinerary?: () => void;
 }
 
 function placeOf(item: BookingListItem): string {
@@ -30,7 +32,6 @@ function placeOf(item: BookingListItem): string {
 
 function stepSentence(item: BookingListItem): string {
   if (item.kind === 'stay') return `Book your stay in ${placeOf(item)}`;
-  if (item.kind === 'flights') return `Book flights to ${placeOf(item)}`;
   return item.title;
 }
 
@@ -47,7 +48,9 @@ export default function TripWhatsNext({
   kids,
   origin,
   stayLocal,
+  storedLegs,
   onOpenBookings,
+  onOpenItinerary,
 }: TripWhatsNextProps) {
   const [days, setDays] = useState<ItineraryDayInput[]>([]);
   const [saved, setSaved] = useState<SavedBooking[]>([]);
@@ -90,10 +93,10 @@ export default function TripWhatsNext({
   const items = useMemo(
     () =>
       listBookingItems(
-        deriveBookingItems({ stops, days, adults, kids, origin, stayLocal }),
+        deriveBookingItems({ stops, days, adults, kids, origin, stayLocal, storedLegs }),
         saved
       ),
-    [stops, days, adults, kids, origin, stayLocal, saved]
+    [stops, days, adults, kids, origin, stayLocal, storedLegs, saved]
   );
 
   const bookingRows = items.filter((item) => !item.itemKey.startsWith('prep:'));
@@ -140,6 +143,45 @@ export default function TripWhatsNext({
           >
             {stepButton(next)}
           </button>
+        </div>
+      )}
+      {ready && !next && bookingRows.length === 0 && (
+        <div
+          style={{
+            background: '#fff',
+            border: '1px solid #EAE3D5',
+            borderRadius: 16,
+            padding: '1rem 1.1rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 12,
+            alignItems: 'center',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 12, color: '#78716C', marginBottom: 4 }}>What’s next</div>
+            <div style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.3 }}>Your plan is on the itinerary</div>
+          </div>
+          {onOpenItinerary && (
+            <button
+              type="button"
+              onClick={onOpenItinerary}
+              style={{
+                background: '#1C1917',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 999,
+                padding: '10px 16px',
+                fontSize: 14,
+                fontWeight: 600,
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              Open itinerary
+            </button>
+          )}
         </div>
       )}
       {ready && !next && bookingRows.length > 0 && (

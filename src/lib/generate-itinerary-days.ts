@@ -69,6 +69,8 @@ RULES
 - Each block has a time_of_day (morning, afternoon, or evening), a short title (5-8 words, concrete), and a 1-2 sentence description that's specific but short.
 - Each block MUST include a "place" — a real, geocodable named location in this city (landmark, neighborhood, market, museum, park, or a specific restaurant/street). Never "the area", "downtown", or the city name alone.
 - Each block MUST include numeric "lat" and "lng" (WGS84) for that place. Prefer the actual site, not the city centroid.
+- Each block MUST include "booking": "free", "pay_on_arrival", or "book_ahead". free = a walk, hike, viewpoint, park, or beach. pay_on_arrival = a meal, cafe, or ticket you can buy at the door. book_ahead = a tour, reserved seat, garden, hot spring, or class you should book before the trip.
+- Optional "cost_hint": a short price note such as "reserve ahead", or "".
 - No filler language. Never write "explore the vibrant streets of" or "discover the magic of".
 - Don't repeat the same activity type two days running unless the place genuinely calls for it.
 - Day 1 should account for arrival (lighter); if this is the last stop, the final day should account for departure.
@@ -91,7 +93,9 @@ OUTPUT — strict JSON, no prose, no markdown fences:
           "description": "string",
           "place": "string",
           "lat": 0,
-          "lng": 0
+          "lng": 0,
+          "booking": "free",
+          "cost_hint": ""
         }
       ]
     }
@@ -127,7 +131,7 @@ function buildUserPrompt(input: StopGenerationInput): string {
     input.departureDayOnly
       ? `Generate exactly 1 day: the checkout morning in ${city}. Check out, keep the morning light, and travel home. Do not plan a full sightseeing day.`
       : input.isLastStop && input.nights < 1
-        ? `Generate exactly ${count} day. There is no overnight stay. Include heading home on this day.`
+        ? 'Generate exactly 1 day. There is no overnight stay. Include heading home on this day.'
         : input.isLastStop
           ? `Generate exactly ${count} days. The last day is the morning you leave. The earlier days cover the ${input.nights} night${input.nights === 1 ? '' : 's'} you stay.`
           : `Generate exactly ${count} days.`,

@@ -3,6 +3,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { keptDayIndexLimit } from '@/lib/trip-day-count';
 import { deriveNightsFromStop, isoAddDays, tripKnownNights } from '@/lib/trip-stops';
 import {
   generateItineraryDaysForStop,
@@ -19,7 +20,11 @@ import { buildTourDaySuggestion } from '@/lib/itinerary-tour-suggest';
 import type { ItineraryBlock, TripItineraryDay } from '@/types/itinerary';
 import type { TripStop } from '@/types/trip';
 import type { ToolCallInput } from '@/lib/trip-mutations';
-import { parseTravelNoteKind, type TravelNoteKind } from '@/lib/itinerary-travel-note';
+import {
+  applyTravelNotesToDays,
+  parseTravelNoteKind,
+  type TravelNoteKind,
+} from '@/lib/itinerary-travel-note';
 import {
   blockToRestore,
   dayHasSimilarBlock,
@@ -256,9 +261,13 @@ export async function syncItineraryDatesForStops(
   tripId: string,
   stops: TripStop[]
 ): Promise<void> {
+  const lastStopId = stops[stops.length - 1]?.id;
   for (const stop of stops) {
     const nights = deriveNightsFromStop(stop);
-    for (let i = 1; i <= nights; i++) {
+    // The last stop may already have a checkout-morning row at nights + 1.
+    // Updating a missing row changes nothing, so older plans stay as they are.
+    const limit = stop.id === lastStopId ? nights + 1 : nights;
+    for (let i = 1; i <= limit; i++) {
       await supabase
         .from('trip_itinerary_days')
         .update({
@@ -316,6 +325,72 @@ export async function generateItineraryForStop(
   return fetchItineraryDaysForStop(supabase, tripId, stop.id);
 }
 
+/**
+ * Add the checkout morning on the last stop only.
+ * Leaves every existing day in place.
+ */
+export async function appendDepartureDay(
+  supabase: SupabaseClient,
+  tripId: string,
+  stops: TripStop[],
+  context: TripItineraryContext
+): Promise<TripItineraryDay[]> {
+  if (stops.length === 0) return [];
+  const index = stops.length - 1;
+  const stop = stops[index];
+  const nights = deriveNightsFromStop(stop);
+  const dayIndex = Math.max(1, nights + 1);
+  const existing = await fetchItineraryDays(supabase, tripId);
+  const stopDays = existing.filter((d) => d.stop_id === stop.id);
+  // A stop with no plan yet is filled by a full generate, not a lone morning.
+  if (stopDays.length === 0) return existing;
+  const checkout = stop.endDate || (stop.startDate ? isoAddDays(stop.startDate, nights) : '');
+  if (
+    stopDays.some((d) => d.day_index === dayIndex || (checkout && d.date === checkout))
+  ) {
+    return existing;
+  }
+
+  const neighbors = neighborCities(stops, index);
+  const generated = await generateItineraryDaysForStop({
+    city: cityFromStop(stop),
+    country: countryFromStop(stop),
+    nights,
+    vibes: context.vibes,
+    additionalDetails: context.additionalDetails,
+    isFirstStop: index === 0,
+    isLastStop: true,
+    prevCity: neighbors.prevCity,
+    nextCity: null,
+    stayLocal: context.stayLocal,
+    homeCity: context.homeCity,
+    groundLabel: context.groundLabel,
+    departureDayOnly: true,
+  });
+  const raw = generated[0];
+  if (!raw) return existing;
+
+  const [noted] = applyTravelNotesToDays([{ ...raw, day_index: dayIndex }], {
+    city: cityFromStop(stop),
+    isLastStop: true,
+    prevCity: neighbors.prevCity,
+    nextCity: null,
+    stayLocal: context.stayLocal,
+    homeCity: context.homeCity,
+    groundLabel: context.groundLabel,
+    totalDays: dayIndex,
+  });
+  const [withIds] = withBlockIds([noted]);
+  const located = await attachCoordsToGeneratedDays(
+    [withIds],
+    cityFromStop(stop),
+    countryFromStop(stop),
+    storedCenterDeps(stop)
+  );
+  await upsertDayRows(supabase, tripId, stop, located);
+  return fetchItineraryDays(supabase, tripId);
+}
+
 export async function fetchItineraryDaysForStop(
   supabase: SupabaseClient,
   tripId: string,
@@ -348,6 +423,9 @@ export function itineraryIsComplete(
   days: TripItineraryDay[]
 ): boolean {
   if (tripKnownNights(stops) == null) return false;
+  // Completeness stays at one day per night. A missing checkout morning is
+  // offered as "Plan your last day" and must not mark a saved plan incomplete,
+  // or opening the trip would regenerate it.
   for (const stop of stops) {
     const expected = deriveNightsFromStop(stop);
     const actual = days.filter((d) => d.stop_id === stop.id).length;
@@ -431,9 +509,33 @@ export async function syncItineraryAfterStopMutations(
     });
   }
 
+  // The checkout morning belongs to whichever stop is last. Reorder only
+  // resyncs dates, add only generates the new stop, and remove only deletes
+  // the removed stop — so move that one morning without rebuilding the rest.
+  await moveCheckoutMorning(supabase, tripId, newStops, context);
+
   if (needsDateSync) {
     await syncItineraryDatesForStops(supabase, tripId, newStops);
   }
+}
+
+async function moveCheckoutMorning(
+  supabase: SupabaseClient,
+  tripId: string,
+  stops: TripStop[],
+  context: TripItineraryContext
+): Promise<void> {
+  if (stops.length === 0) return;
+  const lastId = stops[stops.length - 1].id;
+
+  for (const stop of stops) {
+    if (stop.id === lastId) continue;
+    const limit = keptDayIndexLimit(deriveNightsFromStop(stop), false);
+    if (limit < 1) continue;
+    await trimItineraryForStop(supabase, tripId, stop.id, limit);
+  }
+
+  await appendDepartureDay(supabase, tripId, stops, context);
 }
 
 export interface ApplyItineraryOptions {

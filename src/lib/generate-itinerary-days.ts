@@ -10,6 +10,7 @@ import {
   parseTravelNoteKind,
   type TravelNoteContext,
 } from '@/lib/itinerary-travel-note';
+import { generationDayCount } from '@/lib/trip-day-count';
 import type { GeneratedItineraryDay, ItineraryBlock } from '@/types/itinerary';
 
 const openai = process.env.OPENAI_API_KEY
@@ -29,6 +30,10 @@ export interface StopGenerationInput {
   stayLocal?: 'in-town' | 'day' | 'weekend' | null;
   homeCity?: string | null;
   groundLabel?: string | null;
+  /** Override the day count. A single-day regenerate passes 1. */
+  dayCount?: number;
+  /** Append only the checkout morning. Does not rebuild the rest of the stop. */
+  departureDayOnly?: boolean;
 }
 
 export interface RegenerateDayInput extends StopGenerationInput {
@@ -55,7 +60,7 @@ STAY LOCAL
     : '';
   const travelNoteRule = stayLocal
     ? '- First and last generated days MUST include a short "travel_note" (1-2 practical sentences) about getting around on the ground: walk, local transit, drive, ferry, or train. Do not mention an airport or a flight.'
-    : '- First and last generated days MUST include a short "travel_note" (1-2 practical sentences, not turn-by-turn directions): airport/station to hotel on arrival; hotel to airport/station on the trip\'s last day. If there is a next stop, the last generated day gets an onward note — checkout is the NEXT morning, which is the next city\'s arrival date and has NO itinerary row here. Never invent an extra checkout day.';
+    : '- First and last generated days MUST include a short "travel_note" (1-2 practical sentences, not turn-by-turn directions): airport/station to hotel on arrival; hotel to airport/station on the trip\'s last day. If there is a next stop, the last generated day gets an onward note — checkout is the NEXT morning, which is the next city\'s arrival date and has NO itinerary row here. On the trip\'s final stop, the last day IS that checkout morning and the trip home — include it.';
   return `You are generating a starting-point day-by-day plan for one stop on a traveler's trip. This is a DRAFT the traveler will personally edit, add to, and remove from — not a finished product. Write it that way: light, concrete, and easy to change, not exhaustive or padded.${stayLocalRules}
 
 RULES
@@ -95,6 +100,8 @@ OUTPUT — strict JSON, no prose, no markdown fences:
 }
 
 function buildUserPrompt(input: StopGenerationInput): string {
+  const count = generationDayCount(input);
+  const city = input.city.trim() || 'this city';
   const lines = [
     `City: ${input.city.trim()}`,
     `Country: ${input.country.trim()}`,
@@ -104,7 +111,9 @@ function buildUserPrompt(input: StopGenerationInput): string {
       ? `Traveler notes: ${input.additionalDetails}\nApply only the notes that fit this stop. Do not force a must-do from another place onto this day.`
       : null,
     input.isFirstStop ? 'This is the first stop on the trip (account for arrival).' : null,
-    input.isLastStop ? 'This is the final stop on the trip (account for departure on the last day).' : null,
+    input.isLastStop && !input.departureDayOnly
+      ? 'This is the final stop on the trip. The last day is the checkout morning and the trip home.'
+      : null,
     input.stayLocal === 'in-town'
       ? 'Include one block that is a walking tour in a real neighbourhood of this city.'
       : null,
@@ -115,14 +124,18 @@ function buildUserPrompt(input: StopGenerationInput): string {
     input.nextCity
       ? `Next stop after this one: ${input.nextCity}. Checkout morning is that city's arrival date — do not generate an extra day for checkout; put the onward travel_note on the last generated day.`
       : null,
-    `Generate exactly ${input.nights} days.`,
+    input.departureDayOnly
+      ? `Generate exactly 1 day: the checkout morning in ${city}. Check out, keep the morning light, and travel home. Do not plan a full sightseeing day.`
+      : input.isLastStop
+        ? `Generate exactly ${count} days. The last day is the morning you leave. The earlier days cover the ${input.nights} night${input.nights === 1 ? '' : 's'} you stay.`
+        : `Generate exactly ${count} days.`,
   ].filter(Boolean);
 
   return lines.join('\n');
 }
 
 function buildRegenerateUserPrompt(input: RegenerateDayInput): string {
-  const base = buildUserPrompt({ ...input, nights: 1 });
+  const base = buildUserPrompt({ ...input, nights: 1, dayCount: 1 });
   const current = JSON.stringify(
     input.currentBlocks.map(({ time_of_day, title, description, place, lat, lng }) => ({
       time_of_day,
@@ -241,9 +254,16 @@ function fallbackDayBlocks(
 
 function fallbackDaysForStop(input: StopGenerationInput): GeneratedItineraryDay[] {
   const city = input.city.trim() || 'town';
-  const nights = Math.max(1, input.nights);
+  if (input.departureDayOnly) {
+    const index = Math.max(1, Math.round(input.nights) + 1);
+    return applyTravelNotesToDays([fallbackDayBlocks(index, index, city)], {
+      ...travelContext(input),
+      totalDays: index,
+    });
+  }
+  const count = generationDayCount(input);
   return applyTravelNotesToDays(
-    Array.from({ length: nights }, (_, i) => fallbackDayBlocks(i + 1, nights, city)),
+    Array.from({ length: count }, (_, i) => fallbackDayBlocks(i + 1, count, city)),
     travelContext(input)
   );
 }
@@ -307,10 +327,10 @@ async function callOpenAI(
 export async function generateItineraryDaysForStop(
   input: StopGenerationInput
 ): Promise<GeneratedItineraryDay[]> {
-  const nights = Math.max(1, Math.round(input.nights));
+  const count = generationDayCount(input);
 
   try {
-    const days = await callOpenAI(buildUserPrompt({ ...input, nights }), nights, input.stayLocal);
+    const days = await callOpenAI(buildUserPrompt(input), count, input.stayLocal);
     if (days.length > 0) {
       return scrubStayLocalDays(applyTravelNotesToDays(days, travelContext(input)), input);
     }
@@ -318,7 +338,7 @@ export async function generateItineraryDaysForStop(
     console.error('generateItineraryDaysForStop failed:', err);
   }
 
-  return scrubStayLocalDays(fallbackDaysForStop({ ...input, nights }), input);
+  return scrubStayLocalDays(fallbackDaysForStop(input), input);
 }
 
 /** Regenerate a single day with optional user guidance. */

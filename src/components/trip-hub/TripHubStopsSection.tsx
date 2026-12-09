@@ -6,6 +6,7 @@ import PlaceSuggestInput from '@/components/PlaceSuggestInput';
 import { confirmCityKeepingTitle } from '@/lib/place-confirmation';
 import type { PlaceSuggestion } from '@/lib/place-suggest';
 import { getStopPreviewForDestination, type StopPreview } from '@/lib/trip-preview';
+import { nightsLabel } from '@/lib/trip-day-count';
 import { nightsBetween } from '@/lib/trip-stops';
 import type { TripStop } from '@/types/trip';
 
@@ -141,7 +142,7 @@ export default function TripHubStopsSection({
           />
           {draftTripStart && editEndDate && (
             <p style={{ fontSize: 12, color: '#78716C', marginTop: 8, marginBottom: 0 }}>
-              {editTotalNights} nights total · ends {fmtShort(editEndDate)}
+              {nightsLabel(editTotalNights)} total · ends {fmtShort(editEndDate)}
             </p>
           )}
         </div>
@@ -290,7 +291,7 @@ export default function TripHubStopsSection({
                   flexShrink: 0,
                 }}
               >
-                {stopNights} nights
+                {nightsLabel(stopNights)}
               </div>
             )}
           </div>

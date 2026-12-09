@@ -2,6 +2,7 @@
 
 import type { DragEvent } from 'react';
 import { nightsOnStop } from '@/lib/split-stop-nights';
+import { checkoutChipDate, nightChipIsoDates } from '@/lib/trip-day-count';
 import { isoAddDays } from '@/lib/trip-stops';
 import type { TripStop } from '@/types/trip';
 
@@ -47,6 +48,10 @@ export function StopNightsRow({
   onDragOverChange,
 }: StopNightsRowProps) {
   const nights = nightsOnStop(stop);
+  const checkout = checkoutChipDate(stop, tripStart);
+  const fromStay = nightChipIsoDates(stop, tripStart);
+  const chipDates =
+    fromStay.length > 0 ? fromStay : Array.from({ length: nights }, () => '');
   const canReceive = Boolean(picked && picked.stopId !== stop.id);
 
   function handleDragOver(e: DragEvent) {
@@ -110,11 +115,12 @@ export function StopNightsRow({
       }`}
     >
       <div className="flex flex-wrap gap-1.5">
-        {Array.from({ length: nights }, (_, i) => {
+        {chipDates.map((iso, i) => {
           const date =
-            stop.startDate || tripStart
+            iso ||
+            (stop.startDate || tripStart
               ? isoAddDays(stop.startDate || tripStart || '', i)
-              : '';
+              : '');
           const night: PickedNight = { stopId: stop.id, nightIndex: i };
           const selected = isSamePickedNight(picked, night);
           const label = date ? fmtChip(date) : `Night ${i + 1}`;
@@ -153,6 +159,14 @@ export function StopNightsRow({
             </button>
           );
         })}
+        {checkout && (
+          <span
+            className="inline-flex h-8 items-center px-2.5 rounded-full border border-dashed border-slate-300 bg-white text-[11px] font-medium text-slate-500"
+            aria-label={`Checkout ${fmtChip(checkout)}`}
+          >
+            Checkout {fmtChip(checkout)}
+          </span>
+        )}
       </div>
     </div>
   );

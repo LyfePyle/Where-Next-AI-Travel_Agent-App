@@ -6,6 +6,7 @@ import { applyDurationNights } from '@/lib/split-stop-nights';
 import {
   extractTripItineraryContext,
   fetchItineraryDays,
+  appendDepartureDay,
   generateItineraryForTrip,
   itineraryIsComplete,
 } from '@/lib/trip-itinerary';
@@ -163,6 +164,12 @@ function requestedTripDays(body: unknown): number | null {
   return Math.min(MAX_ITINERARY_DAYS, Math.round(n));
 }
 
+function wantsDepartureDay(body: unknown): boolean {
+  return Boolean(
+    body && typeof body === 'object' && (body as { planLastDay?: unknown }).planLastDay === true
+  );
+}
+
 /** POST — generate itinerary for all stops (also used after save) */
 export async function POST(
   req: NextRequest,
@@ -219,6 +226,31 @@ export async function POST(
   const probe = await supabase.from('trip_itinerary_days').select('id').limit(1);
   if (probe.error?.message?.includes('trip_itinerary_days') || probe.error?.code === 'PGRST205') {
     return tableMissingResponse();
+  }
+
+  if (wantsDepartureDay(body)) {
+    if (tripKnownNights(stops) == null) {
+      return NextResponse.json(
+        {
+          error: 'Add trip dates before planning the last day.',
+          code: 'NEEDS_DAY_COUNT',
+          needsDayCount: true,
+        },
+        { status: 409 }
+      );
+    }
+    try {
+      const context = extractTripItineraryContext(trip);
+      const days = await appendDepartureDay(supabase, id, stops, context);
+      return NextResponse.json({
+        days,
+        complete: itineraryIsComplete(stops, days),
+        needsDayCount: false,
+      });
+    } catch (err) {
+      console.error('itinerary POST departure day failed:', err);
+      return NextResponse.json({ error: 'Failed to plan the last day' }, { status: 500 });
+    }
   }
 
   try {

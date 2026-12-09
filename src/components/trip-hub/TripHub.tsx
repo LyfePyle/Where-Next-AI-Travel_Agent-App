@@ -11,7 +11,8 @@ import BookingsTab from '@/components/trip-hub/BookingsTab';
 import {
   parseStoredSuggestions,
 } from '@/lib/trip-preview';
-import { chainStopsFromNights, daysUntilTrip, formatTripDate, nightsBetween, normalizeTripStopsFromRow, serializeStopsForDb, tripKnownNights, validateStopsForSave } from '@/lib/trip-stops';
+import { itineraryDaysForStop } from '@/lib/trip-day-count';
+import { chainStopsFromNights, daysUntilTrip, deriveNightsFromStop, formatTripDate, nightsBetween, normalizeTripStopsFromRow, serializeStopsForDb, tripKnownNights, validateStopsForSave } from '@/lib/trip-stops';
 import { applyDurationNights, applyStopNights, evenSplitNights } from '@/lib/split-stop-nights';
 import DateRangePicker from '@/components/DateRangePicker';
 import type { AppliedDates, FlexibleLength } from '@/lib/date-range';
@@ -309,9 +310,14 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
         const res = await fetch(`/api/trips/${trip.id}/itinerary`);
         const data = await res.json().catch(() => null);
         const dayCount = Array.isArray(data?.days) ? data.days.length : 0;
-        if (dayCount > 0 && dayCount !== nextNights) {
+        const expectedDays = stopsToSave.reduce(
+          (sum, stop, index) =>
+            sum + itineraryDaysForStop(deriveNightsFromStop(stop), index === stopsToSave.length - 1),
+          0
+        );
+        if (dayCount > 0 && dayCount !== expectedDays) {
           setItineraryNotice(
-            `Your itinerary still has ${dayCount} day${dayCount === 1 ? '' : 's'}. Open Itinerary and generate it again so it matches ${nextNights} nights.`
+            `Your itinerary still has ${dayCount} day${dayCount === 1 ? '' : 's'}. Open Itinerary and generate it again so it matches ${nextNights} night${nextNights === 1 ? '' : 's'}.`
           );
         } else {
           setItineraryNotice(null);

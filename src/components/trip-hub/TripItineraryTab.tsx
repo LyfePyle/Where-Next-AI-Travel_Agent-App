@@ -20,6 +20,7 @@ import TourDaySuggestionCard, {
 } from '@/components/trip-hub/TourDaySuggestionCard';
 import type { ItineraryBlock, TripItineraryDay } from '@/types/itinerary';
 import type { TripStop } from '@/types/trip';
+import { lastStopNeedsDepartureDay, tripDayNumberById } from '@/lib/trip-day-count';
 import { tripKnownNights } from '@/lib/trip-stops';
 import type { LocalRange } from '@/lib/stay-local';
 import Link from 'next/link';
@@ -65,6 +66,8 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
   const dayCountPrefill = useRef(false);
   const [savingDayId, setSavingDayId] = useState<string | null>(null);
   const [selectedDayId, setSelectedDayId] = useState<string | null>(null);
+  const [planningLast, setPlanningLast] = useState(false);
+  const ignoreScrollSync = useRef(false);
   const [mapPlacement, setMapPlacement] = useState<'pending' | 'inline' | 'rail'>('pending');
   const [mapSlot, setMapSlot] = useState<HTMLElement | null>(null);
 
@@ -108,6 +111,11 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
       stops.flatMap((stop) =>
         days.filter((d) => d.stop_id === stop.id).sort((a, b) => a.day_index - b.day_index)
       ),
+    [stops, days]
+  );
+  const dayNumber = useMemo(() => tripDayNumberById(stops, days), [stops, days]);
+  const needsLastDay = useMemo(
+    () => lastStopNeedsDepartureDay(stops, days),
     [stops, days]
   );
 
@@ -247,6 +255,38 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
   }, [fetchDays]);
 
   useEffect(() => {
+    if (!active || orderedDays.length === 0) return;
+    const nodes = orderedDays
+      .map((day) => document.querySelector(`[data-itinerary-day="${day.id}"]`))
+      .filter((node): node is Element => node instanceof Element);
+    if (nodes.length === 0) return;
+
+    const visible = new Map<string, number>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (ignoreScrollSync.current) return;
+        for (const entry of entries) {
+          const id = (entry.target as HTMLElement).dataset.itineraryDay;
+          if (!id) continue;
+          visible.set(id, entry.isIntersecting ? entry.intersectionRatio : 0);
+        }
+        let bestId: string | null = null;
+        let best = 0;
+        for (const [id, ratio] of visible) {
+          if (ratio > best) {
+            best = ratio;
+            bestId = id;
+          }
+        }
+        if (bestId) setSelectedDayId(bestId);
+      },
+      { threshold: [0.2, 0.45, 0.7] }
+    );
+    for (const node of nodes) observer.observe(node);
+    return () => observer.disconnect();
+  }, [active, orderedDays]);
+
+  useEffect(() => {
     const ordered = stops.flatMap((stop) =>
       days
         .filter((d) => d.stop_id === stop.id)
@@ -297,6 +337,40 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
     setSelectedDayId(dayId);
     setSelectedBlockId(null);
   };
+
+  const selectDayFromMap = (dayId: string) => {
+    selectDay(dayId);
+    ignoreScrollSync.current = true;
+    document
+      .querySelector<HTMLElement>(`[data-itinerary-day="${dayId}"]`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.setTimeout(() => {
+      ignoreScrollSync.current = false;
+    }, 900);
+  };
+
+  const planLastDay = useCallback(async () => {
+    setPlanningLast(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/trips/${tripId}/itinerary`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planLastDay: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Could not plan the last day');
+        return;
+      }
+      setDays(data.days ?? []);
+      setComplete(!!data.complete);
+    } catch {
+      setError('Network error while planning the last day');
+    } finally {
+      setPlanningLast(false);
+    }
+  }, [tripId]);
 
   const selectBlock = (day: TripItineraryDay, blockId: string) => {
     setSelectedDayId(day.id);
@@ -579,7 +653,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
       days={days}
       selectedDayId={selectedDayId}
       highlightedPointId={highlightedPointId}
-      onSelectDay={selectDay}
+      onSelectDay={selectDayFromMap}
     />
   );
 
@@ -610,6 +684,59 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
         >
           Walking tour in {stops[0].city?.trim() || stops[0].destination.split(',')[0]?.trim()}
         </Link>
+      )}
+
+      {needsLastDay && !planningLast && !generating && (
+        <div
+          style={{
+            marginBottom: 16,
+            padding: '12px 14px',
+            background: '#FFFBEB',
+            border: '1px solid #FDE68A',
+            borderRadius: 8,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          <p style={{ margin: 0, fontSize: 13, color: '#92400E', lineHeight: 1.45 }}>
+            This plan stops the night before you leave. The last morning is still open.
+          </p>
+          <button
+            type="button"
+            onClick={() => void planLastDay()}
+            style={{
+              padding: '10px 16px',
+              background: '#D97706',
+              color: '#fff',
+              border: 'none',
+              borderRadius: 8,
+              fontSize: 13,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Plan your last day
+          </button>
+        </div>
+      )}
+
+      {planningLast && (
+        <div
+          style={{
+            marginBottom: 16,
+            padding: '10px 14px',
+            background: '#FFFBEB',
+            border: '1px solid #FDE68A',
+            borderRadius: 8,
+            fontSize: 13,
+            color: '#92400E',
+          }}
+        >
+          Planning the last morning…
+        </div>
       )}
 
       {(generating || (!complete && !needsDayCount && days.length > 0)) && (
@@ -766,12 +893,14 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
               return (
               <div
                 key={day.id}
+                data-itinerary-day={day.id}
                 style={{
                   marginBottom: 16,
                   border: selected ? '1.5px solid #D97706' : '1px solid #EAE3D5',
                   borderRadius: 12,
                   overflow: 'hidden',
                   background: '#fff',
+                  scrollMarginTop: 96,
                 }}
               >
                 <div
@@ -796,7 +925,14 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
                   }}
                 >
                   <div>
-                    <span style={{ fontWeight: 600, fontSize: 14 }}>Day {day.day_index}</span>
+                    <span style={{ fontWeight: 600, fontSize: 14 }}>
+                      Day {dayNumber.get(day.id) ?? day.day_index}
+                    </span>
+                    {stops.length > 1 && (
+                      <span style={{ fontSize: 12, color: '#78716C', marginLeft: 8 }}>
+                        {stopLabel(stop)}
+                      </span>
+                    )}
                     {day.date && (
                       <span style={{ fontSize: 12, color: '#78716C', marginLeft: 8 }}>
                         {fmtDate(day.date)}

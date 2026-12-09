@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { nightsLabel } from '@/lib/trip-day-count';
 import { daysUntilTrip, formatTripDate } from '@/lib/trip-stops';
 
 interface Trip {
@@ -327,7 +328,7 @@ export default function SavedPage() {
                         month: 'short',
                         year: 'numeric',
                       })}`}
-                    {nightsNum !== null && ` · ${nightsNum} nights`}
+                    {nightsNum !== null && ` · ${nightsLabel(nightsNum)}`}
                   </p>
                 )}
 

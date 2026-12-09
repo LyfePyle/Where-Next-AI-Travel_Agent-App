@@ -1,8 +1,9 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { shortStopLabel } from '@/lib/place-names';
+import { tripDayNumberById } from '@/lib/trip-day-count';
 import { itineraryDayMapPoints } from '@/lib/itinerary-map-points';
 import { storedStopCoords } from '@/lib/place-confirmation';
 import { useRouteMapPins } from '@/components/maps/useRouteMapPins';
@@ -79,11 +80,23 @@ export default function TripItineraryMap({
       ),
     [stops, days]
   );
+  const dayNumber = useMemo(() => tripDayNumberById(stops, days), [stops, days]);
+  const chipRowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const row = chipRowRef.current;
+    if (!row || !selectedDayId) return;
+    const chip = row.querySelector<HTMLElement>(`[data-day-chip="${selectedDayId}"]`);
+    if (!chip) return;
+    const left = chip.offsetLeft - row.clientWidth / 2 + chip.clientWidth / 2;
+    row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+  }, [selectedDayId, orderedDays]);
 
   if (stops.length === 0) return null;
 
+  const selectedNumber = selectedDay ? dayNumber.get(selectedDay.id) : null;
   const subtitle = selectedDay
-    ? `${shortStopLabel(selectedStop ?? { destination: '' })} · Day ${selectedDay.day_index}`
+    ? `${shortStopLabel(selectedStop ?? { destination: '' })} · Day ${selectedNumber ?? selectedDay.day_index}`
     : selectedStop
       ? shortStopLabel(selectedStop)
       : '';
@@ -123,13 +136,19 @@ export default function TripItineraryMap({
 
       {orderedDays.length > 1 && (
         <div
+          ref={chipRowRef}
           role="tablist"
           aria-label="Itinerary days"
           style={{
             display: 'flex',
+            flexWrap: 'nowrap',
             gap: 6,
             padding: '8px 12px',
+            width: '100%',
+            minWidth: 0,
+            maxWidth: '100%',
             overflowX: 'auto',
+            overscrollBehaviorX: 'contain',
             borderBottom: '1px solid #EAE3D5',
           }}
         >
@@ -137,14 +156,16 @@ export default function TripItineraryMap({
             const stop = stops.find((s) => s.id === day.stop_id);
             const selected = day.id === selectedDayId;
             const multiStop = stops.length > 1;
+            const number = dayNumber.get(day.id) ?? day.day_index;
             const label = multiStop && stop
-              ? `${shortStopLabel(stop)} · Day ${day.day_index}`
-              : `Day ${day.day_index}`;
+              ? `${shortStopLabel(stop)} · Day ${number}`
+              : `Day ${number}`;
             return (
               <button
                 key={day.id}
                 type="button"
                 role="tab"
+                data-day-chip={day.id}
                 aria-selected={selected}
                 onClick={() => onSelectDay(day.id)}
                 className="shrink-0 min-h-[36px] px-3 text-[12px] rounded-full border touch-manipulation"

@@ -7,6 +7,7 @@ import {
   budgetedByCategory,
   getBudgetMode,
 } from '@/lib/trip-budget';
+import { nightsLabel } from '@/lib/trip-day-count';
 import { nightsBetween } from '@/lib/trip-stops';
 import { EXPENSE_CATEGORIES } from '@/types/trip-expense';
 import TravelingExpenseTracker from '@/components/trip-hub/TravelingExpenseTracker';
@@ -189,7 +190,7 @@ function BudgetCalculator({
         </div>
       </div>
       <p className="mt-3 mb-0 text-xs text-[#78716C]">
-        {nights > 0 ? `${nights} nights` : 'Add dates to split this by night'}
+        {nights > 0 ? nightsLabel(nights) : 'Add dates to split this by night'}
         {` · ${travelers} ${travelers === 1 ? 'traveller' : 'travellers'}`}
       </p>
       <button

@@ -1021,6 +1021,7 @@ nav a {
 .bg-ink { background-color: var(--wn-ink); }
 .bg-card { background-color: var(--wn-card); }
 .border-line { border-color: var(--wn-line); }
+.border-ink { border-color: var(--wn-ink); }
 .font-serif { font-family: Georgia, "Times New Roman", serif; }
 
 .wn-btn,

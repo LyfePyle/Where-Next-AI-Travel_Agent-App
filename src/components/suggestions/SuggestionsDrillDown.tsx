@@ -53,15 +53,15 @@ function SaveSelectedBar({
 }) {
   if (count === 0) return null;
   return (
-    <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 p-4 bg-gradient-to-r from-purple-50 to-blue-50 rounded-xl border border-purple-200">
-      <p className="text-sm text-purple-900 font-medium flex-1">
+    <div className="wn-card mt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+      <p className="text-sm text-ink font-medium flex-1">
         {count} {count === 1 ? 'city' : 'cities'} selected — save as one multi-stop trip
       </p>
       <button
         type="button"
         onClick={onSave}
         disabled={isSaving}
-        className="bg-purple-600 text-white px-5 py-2.5 rounded-lg font-medium hover:bg-purple-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shadow-md"
+        className="wn-btn disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {isSaving
           ? '💾 Saving...'
@@ -201,12 +201,12 @@ export default function SuggestionsDrillDown({
     return (
       <section className="mb-8">
         <div className="flex items-center gap-3 mb-4">
-          <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
+          <div className="w-8 h-8 bg-cream rounded-lg flex items-center justify-center">
             <span className="text-sm">📍</span>
           </div>
           <div>
-            <h2 className="text-lg font-semibold text-black">Pick your cities</h2>
-            <p className="text-sm text-gray-500">
+            <h2 className="wn-h2">Pick your cities</h2>
+            <p className="text-sm text-muted">
               Select one or more places, then save as a single multi-stop trip
             </p>
           </div>
@@ -246,12 +246,12 @@ export default function SuggestionsDrillDown({
   return (
     <section className="mb-8">
       <div className="flex items-center gap-3 mb-4">
-        <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
+        <div className="w-8 h-8 bg-cream rounded-lg flex items-center justify-center">
           <span className="text-sm">🌎</span>
         </div>
         <div>
-          <h2 className="text-lg font-semibold text-black">Pick your countries & cities</h2>
-          <p className="text-sm text-gray-500">
+          <h2 className="wn-h2">Pick your countries & cities</h2>
+          <p className="text-sm text-muted">
             Expand a country to browse its cities — tap to select, then save as one trip
           </p>
         </div>
@@ -268,27 +268,28 @@ export default function SuggestionsDrillDown({
           return (
             <div
               key={group.country}
-              className="bg-white rounded-xl border-2 border-gray-200 shadow-sm overflow-hidden"
+              className="wn-card overflow-hidden"
+              style={{ padding: 0 }}
             >
               <button
                 type="button"
                 onClick={() => toggleCountry(group.country)}
-                className="w-full flex items-center justify-between gap-4 p-4 text-left hover:bg-gray-50 transition-colors"
+                className="w-full flex items-center justify-between gap-4 p-4 text-left"
                 aria-expanded={isExpanded}
               >
                 <div>
-                  <h3 className="text-base font-bold text-black">{group.country}</h3>
-                  <p className="text-sm text-gray-600">
+                  <h3 className="text-base font-bold text-ink">{group.country}</h3>
+                  <p className="text-sm text-muted">
                     {placeCount} {placeCount === 1 ? 'place' : 'places'}
                     {selectedInCountry > 0 && (
-                      <span className="ml-2 text-purple-600 font-medium">
+                      <span className="ml-2 text-ink font-medium">
                         · {selectedInCountry} selected
                       </span>
                     )}
                   </p>
                 </div>
                 <svg
-                  className={`w-5 h-5 text-gray-500 flex-shrink-0 transition-transform ${
+                  className={`w-5 h-5 text-muted flex-shrink-0 transition-transform ${
                     isExpanded ? 'rotate-180' : ''
                   }`}
                   fill="none"
@@ -305,7 +306,7 @@ export default function SuggestionsDrillDown({
               </button>
 
               {isExpanded && (
-                <div className="px-4 pb-4 border-t border-gray-100 bg-gradient-to-br from-gray-50/80 to-white">
+                <div className="px-4 pb-4 border-t border-line bg-cream">
                   {renderCityGrid(group.country)}
                 </div>
               )}

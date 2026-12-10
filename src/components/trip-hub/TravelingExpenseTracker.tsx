@@ -31,13 +31,7 @@ function formatDate(ymd: string) {
   }
 }
 
-const CATEGORY_COLORS: Record<ExpenseCategory, string> = {
-  flights: '#3B82F6',
-  hotel: '#10B981',
-  food: '#F59E0B',
-  activities: '#8B5CF6',
-  other: '#6B7280',
-};
+const CATEGORY_BAR = '#1C1917';
 
 export default function TravelingExpenseTracker({
   tripId,
@@ -234,7 +228,7 @@ export default function TravelingExpenseTracker({
         </div>
         <div
           className="text-4xl font-bold tabular-nums"
-          style={{ color: remaining == null ? '#1C1917' : overBudget ? '#B91C1C' : '#15803D' }}
+          style={{ color: overBudget ? '#B91C1C' : '#1C1917' }}
         >
           {remaining == null ? '—' : formatUsd(remaining)}
         </div>
@@ -267,7 +261,7 @@ export default function TravelingExpenseTracker({
                     className="h-2 rounded-full transition-all"
                     style={{
                       width: `${pct}%`,
-                      background: over ? '#DC2626' : CATEGORY_COLORS[cat],
+                      background: over ? '#B91C1C' : CATEGORY_BAR,
                     }}
                   />
                 </div>

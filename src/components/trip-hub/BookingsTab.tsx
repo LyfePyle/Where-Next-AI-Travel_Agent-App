@@ -358,6 +358,7 @@ export default function BookingsTab({
           border: 1px solid #EAE3D5; background: #F5F0E8; color: #57534E;
         }
         .bookings-status.is-booked { background: transparent; border-color: transparent; color: #78716C; padding-left: 0; padding-right: 0; }
+        .bookings-booked-mark { color: #1C1917; margin-right: 0.35em; }
         .bookings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
         .bookings-menu { position: relative; flex: 0 0 auto; }
         .bookings-find, .bookings-more {
@@ -462,7 +463,14 @@ export default function BookingsTab({
                     )}
                   </div>
                   <span className={`bookings-status${item.status === 'booked' ? ' is-booked' : ''}`}>
-                    {item.status === 'booked' ? '✓ Booked' : 'To book'}
+                    {item.status === 'booked' ? (
+                      <>
+                        <span className="bookings-booked-mark">✓</span>
+                        Booked
+                      </>
+                    ) : (
+                      'To book'
+                    )}
                   </span>
                 </div>
                 <div className="bookings-actions">

@@ -111,18 +111,10 @@ export default function SavedPage() {
           marginBottom: 8,
         }}
       >
-        <h1 style={{ fontSize: 24, fontWeight: 600, color: '#1C1917' }}>My trips</h1>
+        <h1 className="wn-h2" style={{ margin: 0 }}>My trips</h1>
         <Link
           href="/plan-trip"
-          style={{
-            background: '#1C1917',
-            color: '#fff',
-            borderRadius: 8,
-            padding: '8px 16px',
-            fontSize: 13,
-            fontWeight: 600,
-            textDecoration: 'none',
-          }}
+          className="wn-btn"
         >
           + Plan a trip
         </Link>
@@ -163,8 +155,9 @@ export default function SavedPage() {
       {trips.length === 0 ? (
         <div
           style={{
-            borderRadius: 12,
-            border: '1px solid #E5E7EB',
+            borderRadius: 16,
+            border: '1px solid #EAE3D5',
+            background: '#fff',
             padding: '3rem',
             textAlign: 'center',
           }}
@@ -174,7 +167,7 @@ export default function SavedPage() {
           <p style={{ fontSize: 13, color: '#78716C', marginBottom: 16 }}>
             Plan your first trip and save it to see it here.
           </p>
-          <Link href="/plan-trip" style={{ color: '#6366F1', textDecoration: 'underline', fontSize: 13 }}>
+          <Link href="/plan-trip" className="text-ink" style={{ textDecoration: 'underline', fontSize: 13 }}>
             Start planning →
           </Link>
         </div>
@@ -200,11 +193,10 @@ export default function SavedPage() {
               <div
                 key={trip.id}
                 style={{
-                  borderRadius: 14,
-                  border: '1px solid #E5E7EB',
+                  borderRadius: 16,
+                  border: '1px solid #EAE3D5',
                   padding: '1.25rem',
                   background: '#fff',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
                   opacity: isDeleting ? 0.5 : 1,
                   transition: 'opacity 0.2s',
                 }}
@@ -266,9 +258,9 @@ export default function SavedPage() {
                           width: 28,
                           height: 28,
                           borderRadius: 6,
-                          border: '1px solid #E5E7EB',
+                          border: '1px solid #EAE3D5',
                           background: '#fff',
-                          color: '#9CA3AF',
+                          color: '#78716C',
                           cursor: 'pointer',
                           fontSize: 14,
                           display: 'flex',
@@ -317,7 +309,7 @@ export default function SavedPage() {
                 </div>
 
                 {start && (
-                  <p style={{ fontSize: 12, color: '#6B7280', marginBottom: 4 }}>
+                  <p style={{ fontSize: 12, color: '#78716C', marginBottom: 4 }}>
                     {formatTripDate(start, {
                       day: 'numeric',
                       month: 'short',
@@ -333,7 +325,7 @@ export default function SavedPage() {
                 )}
 
                 {(trip.adults || trip.travelers) && (
-                  <p style={{ fontSize: 12, color: '#9CA3AF', marginBottom: 4 }}>
+                  <p style={{ fontSize: 12, color: '#78716C', marginBottom: 4 }}>
                     {trip.adults ?? trip.travelers} adult
                     {(trip.adults ?? trip.travelers ?? 1) !== 1 ? 's' : ''}
                     {trip.kids ? ` + ${trip.kids} child${trip.kids !== 1 ? 'ren' : ''}` : ''}
@@ -341,7 +333,7 @@ export default function SavedPage() {
                 )}
 
                 {trip.budget_amount != null && (
-                  <p style={{ fontSize: 12, color: '#6B7280', marginBottom: 4 }}>
+                  <p style={{ fontSize: 12, color: '#78716C', marginBottom: 4 }}>
                     Budget: ${Number(trip.budget_amount).toLocaleString()}
                   </p>
                 )}
@@ -351,8 +343,8 @@ export default function SavedPage() {
                     <span
                       style={{
                         fontSize: 11,
-                        background: '#EEF2FF',
-                        color: '#6366F1',
+                        background: '#F5F0E8',
+                        color: '#1C1917',
                         padding: '2px 8px',
                         borderRadius: 100,
                         fontFamily: 'monospace',
@@ -380,34 +372,14 @@ export default function SavedPage() {
                 <div style={{ display: 'flex', gap: 8 }}>
                   <Link
                     href={`/my-trip/${trip.id}`}
-                    style={{
-                      flex: 1,
-                      textAlign: 'center',
-                      background: '#1C1917',
-                      color: '#fff',
-                      borderRadius: 8,
-                      padding: '9px 12px',
-                      fontSize: 13,
-                      fontWeight: 600,
-                      textDecoration: 'none',
-                    }}
+                    className="wn-btn"
+                    style={{ flex: 1 }}
                   >
                     Open trip hub
                   </Link>
                   <Link
                     href={`/my-trip/${trip.id}?tab=bookings`}
-                    style={{
-                      textAlign: 'center',
-                      border: '1px solid #E0E7FF',
-                      background: '#EEF2FF',
-                      color: '#6366F1',
-                      borderRadius: 8,
-                      padding: '9px 14px',
-                      fontSize: 13,
-                      fontWeight: 600,
-                      textDecoration: 'none',
-                      whiteSpace: 'nowrap',
-                    }}
+                    className="wn-btn-outline"
                   >
                     Bookings →
                   </Link>

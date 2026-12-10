@@ -349,9 +349,10 @@ export default function BookingsTab({
         .bookings-card { background: #fff; border: 1px solid #EAE3D5; border-radius: 16px; padding: 1.15rem 1.2rem; }
         .bookings-card-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
         .bookings-kicker {
-          font-family: monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #78716C;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+          font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #78716C;
         }
-        .bookings-title { font-size: 15px; font-weight: 600; margin: 3px 0 0; }
+        .bookings-title { font-family: Georgia, "Times New Roman", serif; font-size: 16px; font-weight: 500; margin: 3px 0 0; }
         .bookings-sub { font-size: 13px; color: #57534E; margin: 4px 0 0; }
         .bookings-status {
           flex-shrink: 0; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600;
@@ -361,6 +362,9 @@ export default function BookingsTab({
         .bookings-booked-mark { color: #1C1917; margin-right: 0.35em; }
         .bookings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
         .bookings-menu { position: relative; flex: 0 0 auto; }
+        .bookings-find, .bookings-more, .bookings-ferry, .bookings-btn, .bookings-text-btn, .bookings-add, .bookings-menu-item {
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
         .bookings-find, .bookings-more {
           min-height: 40px; border-radius: 999px; font-size: 14px; font-weight: 600; cursor: pointer;
         }
@@ -412,8 +416,9 @@ export default function BookingsTab({
         }
         .bookings-prep { margin-top: 1.75rem; background: #fff; border: 1px solid #EAE3D5; border-radius: 16px; overflow: hidden; }
         .bookings-prep h2 {
-          margin: 0; padding: 12px 14px 0; font-size: 12px; font-family: monospace; letter-spacing: 0.08em;
-          text-transform: uppercase; color: #78716C; font-weight: 500;
+          margin: 0; padding: 12px 14px 0; font-size: 12px;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+          letter-spacing: 0.06em; text-transform: uppercase; color: #78716C; font-weight: 600;
         }
         .bookings-check {
           display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid #F5F0E8;

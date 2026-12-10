@@ -830,12 +830,8 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
             style={{ marginBottom: 28 }}
           >
             <div
+              className="wn-kicker"
               style={{
-                fontFamily: 'monospace',
-                fontSize: 10,
-                textTransform: 'uppercase',
-                letterSpacing: '0.1em',
-                color: '#78716C',
                 marginBottom: 10,
                 display: 'flex',
                 alignItems: 'center',
@@ -928,18 +924,10 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
                         {TIME_ICON[block.time_of_day] ?? '📍'}
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontSize: 10,
-                            fontFamily: 'monospace',
-                            textTransform: 'uppercase',
-                            color: '#A8A29E',
-                            marginBottom: 2,
-                          }}
-                        >
+                        <div className="wn-kicker" style={{ marginBottom: 2 }}>
                           {block.time_of_day}
                         </div>
-                        <div style={{ fontWeight: 500, fontSize: 14, marginBottom: 4 }}>
+                        <div className="font-serif" style={{ fontWeight: 500, fontSize: 16, marginBottom: 4 }}>
                           {block.title || 'Untitled'}
                         </div>
                         {block.description && (
@@ -1010,7 +998,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
                   <button
                     type="button"
                     onClick={() => openDayInChat(day)}
-                    className="wn-btn-outline mt-2 w-full min-h-[44px] touch-manipulation"
+                    className="wn-day-chat touch-manipulation"
                   >
                     Change this day in chat
                   </button>

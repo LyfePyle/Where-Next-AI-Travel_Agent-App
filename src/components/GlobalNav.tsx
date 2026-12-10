@@ -234,7 +234,7 @@ export default function GlobalNav() {
   return (
     <>
       <header
-        className={`fixed top-0 left-0 right-0 z-40 h-14 bg-white/90 backdrop-blur-md border-b border-slate-200/80 ${
+        className={`fixed top-0 left-0 right-0 z-40 h-14 border-b border-line bg-white ${
           mobileOpen ? 'max-md:invisible' : ''
         }`}
       >

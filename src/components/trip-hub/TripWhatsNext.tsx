@@ -174,20 +174,11 @@ export function TripMonthWeather({
 
   return (
     <section style={{ marginBottom: '1.75rem' }}>
-      <div
-        style={{
-          fontFamily: 'monospace',
-          fontSize: 10,
-          textTransform: 'uppercase',
-          letterSpacing: '0.1em',
-          color: '#78716C',
-          marginBottom: '0.65rem',
-        }}
-      >
+      <div className="wn-kicker mb-[0.65rem]">
         Weather
       </div>
       <div className="wn-card">
-        <div style={{ fontSize: 16, fontWeight: 600 }}>{city}</div>
+        <div className="font-serif" style={{ fontSize: 16, fontWeight: 500 }}>{city}</div>
         <p style={{ margin: '6px 0 0', fontSize: 14, color: '#44403C' }}>
           {weather === undefined ? 'Looking up typical conditions…' : summary}
         </p>

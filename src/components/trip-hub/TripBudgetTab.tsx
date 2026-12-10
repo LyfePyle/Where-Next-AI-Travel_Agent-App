@@ -52,13 +52,13 @@ export default function TripBudgetTab({
   const hasBudget = typeof budgetAmount === 'number' && budgetAmount > 0;
 
   return (
-    <div style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
+    <div>
       <p className="mb-5 text-sm leading-relaxed text-[#78716C]">
         Planning estimates for this trip. Expense logging unlocks on your start date.
       </p>
 
       <div className="wn-card mb-5 text-center">
-        <div className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C]">
+        <div className="wn-kicker mb-1">
           Estimated budget
         </div>
         <div className="text-4xl font-bold text-[#1C1917]">
@@ -68,7 +68,7 @@ export default function TripBudgetTab({
 
       {hasBudget && (
         <div className="mb-5">
-          <div className="mb-2 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C]">
+          <div className="wn-kicker mb-2 flex items-center gap-2">
             Category breakdown
             <span className="h-px flex-1 bg-[#EAE3D5]" />
           </div>
@@ -80,7 +80,7 @@ export default function TripBudgetTab({
                 <div key={cat}>
                   <div className="mb-1 flex items-center justify-between text-sm">
                     <span className="font-medium">{EXPENSE_CATEGORY_LABELS[cat]}</span>
-                    <span className="font-mono text-xs">
+                    <span className="wn-meta">
                       {formatUsd(amount)} · {Math.round(pct)}%
                     </span>
                   </div>
@@ -168,7 +168,7 @@ function BudgetCalculator({
 
   return (
     <form onSubmit={(event) => void save(event)} className="wn-card">
-      <h2 className="m-0 mb-3 text-lg font-medium text-[#1C1917]">Budget calculator</h2>
+      <h2 className="m-0 mb-3 font-serif text-lg font-medium text-[#1C1917]">Budget calculator</h2>
       <label className="block text-sm text-[#44403C]">
         Total budget (USD)
         <input

@@ -43,7 +43,7 @@ export default function TripGettingThere({
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
         <h2 className="wn-h2">Getting there</h2>
         {scope && (
-          <span style={{ fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.04em', color: '#78716C' }}>
+          <span className="wn-meta">
             {SCOPE_LABEL[scope]}
           </span>
         )}
@@ -52,7 +52,7 @@ export default function TripGettingThere({
       <div className="wn-card">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: scope === 'local' || legs.length ? 0 : 0 }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontFamily: 'monospace', fontSize: 10, letterSpacing: '0.08em', color: '#78716C' }}>FROM</div>
+            <div className="wn-kicker">From</div>
             {editingHome ? (
               <div style={{ marginTop: 6, minWidth: 220 }}>
                 <PlaceSuggestInput

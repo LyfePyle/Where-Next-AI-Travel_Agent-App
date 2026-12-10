@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { MessageSquare } from 'lucide-react';
 
 export const OPEN_FEEDBACK_EVENT = 'wherenext:feedback';
 
@@ -11,21 +12,12 @@ export function openFeedback() {
 export default function FeedbackButton() {
   const titleId = useId();
   const [open, setOpen] = useState(false);
-  const [showFloating, setShowFloating] = useState(false);
   const [message, setMessage] = useState('');
   const [rating, setRating] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    const query = window.matchMedia('(min-width: 768px)');
-    const apply = () => setShowFloating(query.matches);
-    apply();
-    query.addEventListener('change', apply);
-    return () => query.removeEventListener('change', apply);
-  }, []);
 
   useEffect(() => {
     function onOpen() {
@@ -95,9 +87,10 @@ export default function FeedbackButton() {
           setError('');
           setOpen(true);
         }}
-        className={`${showFloating ? 'inline-flex' : 'hidden'} fixed left-4 bottom-4 z-30 items-center rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-md hover:bg-slate-50`}
+        className="wn-feedback-fab"
+        aria-label="Feedback"
       >
-        Feedback
+        <MessageSquare aria-hidden="true" />
       </button>
 
       {open && (

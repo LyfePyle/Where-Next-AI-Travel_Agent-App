@@ -27,19 +27,7 @@ function fmtShort(d: string) {
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div
-      style={{
-        fontFamily: 'monospace',
-        fontSize: 10,
-        textTransform: 'uppercase',
-        letterSpacing: '0.1em',
-        color: '#78716C',
-        marginBottom: '0.65rem',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-      }}
-    >
+    <div className="wn-kicker mb-[0.65rem] flex items-center gap-2">
       {children}
       <span style={{ flex: 1, height: 1, background: '#EAE3D5' }} />
     </div>
@@ -114,17 +102,7 @@ export default function TripHubStopsSection({
             border: '1px solid #EAE3D5',
           }}
         >
-          <label
-            style={{
-              display: 'block',
-              fontFamily: 'monospace',
-              fontSize: 10,
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-              color: '#78716C',
-              marginBottom: 6,
-            }}
-          >
+          <label className="wn-kicker mb-1.5 block">
             Trip start date
           </label>
           <input
@@ -203,7 +181,6 @@ export default function TripHubStopsSection({
                 borderRadius: '50%',
                 background: '#1C1917',
                 color: '#fff',
-                fontFamily: 'monospace',
                 fontSize: 12,
                 display: 'flex',
                 alignItems: 'center',
@@ -215,7 +192,7 @@ export default function TripHubStopsSection({
               {i + 1}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 2 }}>
+              <div className="font-serif" style={{ fontSize: 16, fontWeight: 500, marginBottom: 2 }}>
                 {stop.destination}
               </div>
               {!stop.city?.trim() && onConfirmCity && (
@@ -267,10 +244,8 @@ export default function TripHubStopsSection({
             </div>
             {stopNights > 0 && (
               <div
+                className="wn-meta"
                 style={{
-                  fontFamily: 'monospace',
-                  fontSize: 11,
-                  color: '#78716C',
                   background: '#F5F0E8',
                   padding: '3px 8px',
                   borderRadius: 6,

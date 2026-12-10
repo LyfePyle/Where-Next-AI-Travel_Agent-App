@@ -180,7 +180,7 @@ export default function TravelingExpenseTracker({
 
   if (loading) {
     return (
-      <p className="text-sm text-[#78716C]" style={{ fontFamily: 'Georgia, serif' }}>
+      <p className="text-sm text-[#78716C]">
         Loading expenses…
       </p>
     );
@@ -212,7 +212,7 @@ export default function TravelingExpenseTracker({
   const overBudget = remaining != null && remaining < 0;
 
   return (
-    <div className="space-y-6" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
+    <div className="space-y-6">
       <div
         className="wn-card text-center"
         style={
@@ -222,7 +222,7 @@ export default function TravelingExpenseTracker({
         }
       >
         <div
-          className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C]"
+          className="wn-kicker mb-1"
         >
           Remaining
         </div>
@@ -251,7 +251,7 @@ export default function TravelingExpenseTracker({
               <div key={cat}>
                 <div className="mb-1 flex items-center justify-between text-sm">
                   <span className="font-medium text-[#1C1917]">{EXPENSE_CATEGORY_LABELS[cat]}</span>
-                  <span className="font-mono text-xs text-[#44403C]">
+                  <span className="wn-meta">
                     {formatUsd(catSpent)}
                     {budgetAmount != null ? ` / ${formatUsd(budgeted)}` : ''}
                   </span>
@@ -279,7 +279,7 @@ export default function TravelingExpenseTracker({
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block text-sm">
-              <span className="mb-1 block font-mono text-[10px] uppercase tracking-wide text-[#78716C]">
+              <span className="mb-1 block wn-kicker">
                 Amount (USD)
               </span>
               <input
@@ -294,7 +294,7 @@ export default function TravelingExpenseTracker({
               />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block font-mono text-[10px] uppercase tracking-wide text-[#78716C]">
+              <span className="mb-1 block wn-kicker">
                 Category
               </span>
               <select
@@ -312,7 +312,7 @@ export default function TravelingExpenseTracker({
               </select>
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block font-mono text-[10px] uppercase tracking-wide text-[#78716C]">
+              <span className="mb-1 block wn-kicker">
                 Date
               </span>
               <input
@@ -323,7 +323,7 @@ export default function TravelingExpenseTracker({
               />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block font-mono text-[10px] uppercase tracking-wide text-[#78716C]">
+              <span className="mb-1 block wn-kicker">
                 Note (optional)
               </span>
               <input
@@ -428,7 +428,7 @@ export default function TravelingExpenseTracker({
                             · {EXPENSE_CATEGORY_LABELS[expense.category]}
                           </span>
                         </div>
-                        <div className="mt-0.5 font-mono text-[11px] text-[#78716C]">
+                        <div className="wn-meta mt-0.5">
                           {formatDate(expense.spent_on)}
                           {expense.note ? ` · ${expense.note}` : ''}
                         </div>
@@ -463,7 +463,7 @@ export default function TravelingExpenseTracker({
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-2 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C]">
+    <div className="wn-kicker mb-2 flex items-center gap-2">
       {children}
       <span className="h-px flex-1 bg-[#EAE3D5]" />
     </div>

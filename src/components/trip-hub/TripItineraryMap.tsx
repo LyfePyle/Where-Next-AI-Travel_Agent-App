@@ -104,14 +104,10 @@ export default function TripItineraryMap({
   return (
     <div className="wn-card" style={{ marginBottom: 20, padding: 0, overflow: 'hidden' }}>
       <div
+        className="wn-kicker"
         style={{
           padding: '10px 14px',
           borderBottom: '1px solid #EAE3D5',
-          fontFamily: 'monospace',
-          fontSize: 10,
-          textTransform: 'uppercase',
-          letterSpacing: '0.1em',
-          color: '#78716C',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',

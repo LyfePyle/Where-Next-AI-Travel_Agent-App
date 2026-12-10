@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { daysUntilTrip, formatTripDate, nightsBetween } from '@/lib/trip-stops';
@@ -151,42 +151,28 @@ export default function MyTripsPage() {
   }
 
   return (
-    <main style={{ background: '#F5F0E8', minHeight: '100vh', color: '#1C1917' }}>
+    <main style={{ minHeight: '100vh' }}>
       <div style={{ maxWidth: 880, margin: '0 auto', padding: '2rem 1.25rem 4rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, marginBottom: 28 }}>
-          <h1 style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 40, fontWeight: 500, margin: 0, letterSpacing: '-0.02em' }}>
-            My trips
-          </h1>
-          <Link
-            href="/plan-trip"
-            style={{
-              background: '#1C1917',
-              color: '#fff',
-              borderRadius: 999,
-              padding: '10px 16px',
-              fontSize: 14,
-              fontWeight: 600,
-              textDecoration: 'none',
-              whiteSpace: 'nowrap',
-            }}
-          >
+          <h1 className="wn-h1">My trips</h1>
+          <Link href="/plan-trip" className="wn-btn">
             Plan a new trip
           </Link>
         </div>
 
-        {loading && <p style={{ color: '#78716C', fontSize: 14 }}>Loading your trips…</p>}
+        {loading && <p className="text-muted text-sm">Loading your trips…</p>}
 
         {error && (
-          <p style={{ color: '#B91C1C', fontSize: 14 }}>
+          <p className="text-danger text-sm">
             {error}
           </p>
         )}
 
         {!loading && !error && trips.length === 0 && (
-          <div style={{ background: '#fff', border: '1px solid #EAE3D5', borderRadius: 16, padding: '2.5rem 1.5rem', textAlign: 'center' }}>
-            <p style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 22, margin: '0 0 8px' }}>No trips yet</p>
-            <p style={{ color: '#57534E', fontSize: 14, margin: '0 0 16px' }}>Plan a trip, then it will show up here.</p>
-            <Link href="/plan-trip" style={{ color: '#1C1917', fontWeight: 600 }}>
+          <div className="wn-card" style={{ padding: '2.5rem 1.5rem', textAlign: 'center' }}>
+            <p className="wn-h2" style={{ marginBottom: 8 }}>No trips yet</p>
+            <p className="text-body text-sm" style={{ margin: '0 0 16px' }}>Plan a trip, then it will show up here.</p>
+            <Link href="/plan-trip" className="text-ink font-semibold">
               Plan a new trip
             </Link>
           </div>
@@ -208,30 +194,23 @@ export default function MyTripsPage() {
             return (
               <article
                 key={trip.id}
-                style={{
-                  background: '#fff',
-                  border: '1px solid #EAE3D5',
-                  borderRadius: 16,
-                  padding: '1.15rem 1.2rem',
-                  opacity: deleting === trip.id ? 0.5 : 1,
-                }}
+                className="wn-card"
+                style={{ opacity: deleting === trip.id ? 0.5 : 1 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
                   <div style={{ minWidth: 0 }}>
-                    <h2 style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 22, fontWeight: 500, margin: 0, lineHeight: 1.25 }}>
-                      {title}
-                    </h2>
+                    <h2 className="wn-h2">{title}</h2>
                     {showPlace && (
-                      <p style={{ margin: '4px 0 0', color: '#57534E', fontSize: 14 }}>{place}</p>
+                      <p className="text-body text-sm" style={{ margin: '4px 0 0' }}>{place}</p>
                     )}
                   </div>
                   {daysLeft != null && daysLeft >= 0 && (
-                    <span style={{ fontSize: 12, color: '#78716C', whiteSpace: 'nowrap' }}>
+                    <span className="text-muted text-xs" style={{ whiteSpace: 'nowrap' }}>
                       {daysLeft === 0 ? 'Today' : `${daysLeft} days`}
                     </span>
                   )}
                 </div>
-                <p style={{ margin: '10px 0 0', fontSize: 14, color: '#44403C' }}>
+                <p className="text-subtle text-sm" style={{ margin: '10px 0 0' }}>
                   {dateLine(trip)}
                   {nights != null ? ` · ${nights} night${nights === 1 ? '' : 's'}` : ''}
                   {` · ${adults} adult${adults === 1 ? '' : 's'}`}
@@ -239,31 +218,20 @@ export default function MyTripsPage() {
                 </p>
                 <p style={{ margin: '8px 0 0', fontSize: 15, fontWeight: 600 }}>{step}</p>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 14, flexWrap: 'wrap' }}>
-                  <Link
-                    href={`/my-trip/${trip.id}`}
-                    style={{
-                      background: '#1C1917',
-                      color: '#fff',
-                      borderRadius: 999,
-                      padding: '8px 16px',
-                      fontSize: 14,
-                      fontWeight: 600,
-                      textDecoration: 'none',
-                    }}
-                  >
+                  <Link href={`/my-trip/${trip.id}`} className="wn-btn">
                     Open
                   </Link>
                   {confirmDelete === trip.id ? (
                     <>
-                      <button type="button" onClick={() => void handleDelete(trip.id)} style={textButtonStyle}>
+                      <button type="button" onClick={() => void handleDelete(trip.id)} className="wn-btn-text">
                         Confirm delete
                       </button>
-                      <button type="button" onClick={() => setConfirmDelete(null)} style={textButtonStyle}>
+                      <button type="button" onClick={() => setConfirmDelete(null)} className="wn-btn-text">
                         Cancel
                       </button>
                     </>
                   ) : (
-                    <button type="button" onClick={() => setConfirmDelete(trip.id)} style={textButtonStyle}>
+                    <button type="button" onClick={() => setConfirmDelete(trip.id)} className="wn-btn-text">
                       Delete
                     </button>
                   )}
@@ -276,12 +244,3 @@ export default function MyTripsPage() {
     </main>
   );
 }
-
-const textButtonStyle: CSSProperties = {
-  background: 'transparent',
-  border: 'none',
-  color: '#78716C',
-  fontSize: 13,
-  cursor: 'pointer',
-  padding: '8px 4px',
-};

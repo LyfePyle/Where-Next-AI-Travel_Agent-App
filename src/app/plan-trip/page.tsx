@@ -421,13 +421,13 @@ export default function PlanTripPage() {
     <div
       style={{
         minHeight: '100vh',
-        background: '#F8F7F4',
+        background: 'var(--wn-cream)',
         fontFamily: "Georgia, 'Times New Roman', serif",
       }}
     >
       <div
         style={{
-          background: '#1C1917',
+          background: 'var(--wn-ink)',
           color: '#fff',
           padding: '3rem 1.5rem 2.5rem',
           textAlign: 'center',
@@ -490,9 +490,9 @@ export default function PlanTripPage() {
                     style={{
                       padding: '16px 10px',
                       borderRadius: 12,
-                      border: `1.5px solid ${active ? '#1C1917' : '#E2DDD6'}`,
-                      background: active ? '#1C1917' : '#fff',
-                      color: active ? '#fff' : '#44403C',
+                      border: `1.5px solid ${active ? 'var(--wn-ink)' : 'var(--wn-line)'}`,
+                      background: active ? 'var(--wn-ink)' : '#fff',
+                      color: active ? '#fff' : 'var(--wn-subtle)',
                       cursor: 'pointer',
                       fontFamily: 'inherit',
                       textAlign: 'center',
@@ -507,7 +507,7 @@ export default function PlanTripPage() {
                       style={{
                         fontSize: 10,
                         fontFamily: 'monospace',
-                        color: active ? 'rgba(255,255,255,0.6)' : '#9CA3AF',
+                        color: active ? 'rgba(255,255,255,0.6)' : 'var(--wn-muted)',
                         lineHeight: 1.3,
                       }}
                     >
@@ -543,16 +543,17 @@ export default function PlanTripPage() {
                     country: suggestion.country,
                   });
                 }}
+                className="wn-input"
                 style={{
                   ...inputStyle,
-                  borderColor: originError ? '#DC2626' : '#E2DDD6',
+                  borderColor: originError ? 'var(--wn-danger)' : undefined,
                 }}
               />
               {originError && (
                 <p
                   style={{
                     fontSize: 12,
-                    color: '#DC2626',
+                    color: 'var(--wn-danger)',
                     marginTop: 6,
                     fontFamily: 'monospace',
                   }}
@@ -580,9 +581,9 @@ export default function PlanTripPage() {
                       style={{
                         padding: '14px 16px',
                         borderRadius: 12,
-                        border: `1.5px solid ${active ? '#1C1917' : '#E2DDD6'}`,
-                        background: active ? '#1C1917' : '#fff',
-                        color: active ? '#fff' : '#44403C',
+                        border: `1.5px solid ${active ? 'var(--wn-ink)' : 'var(--wn-line)'}`,
+                        background: active ? 'var(--wn-ink)' : '#fff',
+                        color: active ? '#fff' : 'var(--wn-subtle)',
                         cursor: 'pointer',
                         fontFamily: 'inherit',
                         textAlign: 'left',
@@ -593,7 +594,7 @@ export default function PlanTripPage() {
                         style={{
                           fontSize: 12,
                           fontFamily: 'monospace',
-                          color: active ? 'rgba(255,255,255,0.65)' : '#9CA3AF',
+                          color: active ? 'rgba(255,255,255,0.65)' : 'var(--wn-muted)',
                           marginTop: 2,
                         }}
                       >
@@ -643,6 +644,7 @@ export default function PlanTripPage() {
                     )
                   );
                 }}
+                className="wn-input"
                 style={inputStyle}
               />
               {destination.trim() ? (
@@ -650,7 +652,7 @@ export default function PlanTripPage() {
                   style={{
                     marginTop: 8,
                     fontSize: 12,
-                    color: '#0F766E',
+                    color: 'var(--wn-ink)',
                     fontFamily: 'monospace',
                     display: 'flex',
                     alignItems: 'center',
@@ -667,7 +669,7 @@ export default function PlanTripPage() {
                   style={{
                     marginTop: 8,
                     fontSize: 12,
-                    color: '#78716C',
+                    color: 'var(--wn-muted)',
                     fontFamily: 'monospace',
                     display: 'flex',
                     alignItems: 'center',
@@ -773,7 +775,7 @@ export default function PlanTripPage() {
                   marginBottom: 12,
                 }}
               >
-                <span style={{ fontSize: 13, color: '#78716C' }}>
+                <span style={{ fontSize: 13, color: 'var(--wn-muted)' }}>
                   Total budget (USD) for all travellers
                 </span>
                 <span
@@ -781,7 +783,7 @@ export default function PlanTripPage() {
                     fontSize: 22,
                     fontWeight: 700,
                     fontFamily: 'monospace',
-                    color: '#1C1917',
+                    color: 'var(--wn-ink)',
                   }}
                 >
                   ${budget.toLocaleString()}
@@ -803,7 +805,7 @@ export default function PlanTripPage() {
                   justifyContent: 'space-between',
                   marginTop: 6,
                   fontSize: 11,
-                  color: '#9CA3AF',
+                  color: 'var(--wn-muted)',
                   fontFamily: 'monospace',
                 }}
               >
@@ -815,7 +817,7 @@ export default function PlanTripPage() {
                   style={{
                     marginTop: 8,
                     fontSize: 12,
-                    color: '#78716C',
+                    color: 'var(--wn-muted)',
                     fontFamily: 'monospace',
                   }}
                 >
@@ -842,16 +844,12 @@ export default function PlanTripPage() {
                     type="button"
                     onClick={() => toggleVibe(v.value)}
                     disabled={disabled}
+                    className={selected ? 'wn-chip is-selected' : 'wn-chip'}
                     style={{
-                      padding: '8px 16px',
-                      borderRadius: 100,
-                      fontSize: 13,
-                      border: `1.5px solid ${selected ? '#1C1917' : '#E2DDD6'}`,
-                      background: selected ? '#1C1917' : '#fff',
-                      color: selected ? '#fff' : disabled ? '#C7C2BA' : '#44403C',
+                      fontFamily: 'inherit',
                       cursor: disabled ? 'not-allowed' : 'pointer',
                       opacity: disabled ? 0.6 : 1,
-                      fontFamily: 'inherit',
+                      color: !selected && disabled ? 'var(--wn-muted)' : undefined,
                     }}
                   >
                     {v.label}
@@ -864,7 +862,7 @@ export default function PlanTripPage() {
                 style={{
                   marginTop: 8,
                   fontSize: 12,
-                  color: '#78716C',
+                  color: 'var(--wn-muted)',
                   fontFamily: 'monospace',
                 }}
               >
@@ -885,6 +883,7 @@ export default function PlanTripPage() {
               placeholder="e.g. Train only, no flights • Celebrating our anniversary • Need step-free access"
               rows={3}
               maxLength={400}
+              className="wn-input"
               style={{
                 ...inputStyle,
                 resize: 'vertical',
@@ -896,7 +895,7 @@ export default function PlanTripPage() {
               style={{
                 marginTop: 6,
                 fontSize: 11,
-                color: '#9CA3AF',
+                color: 'var(--wn-muted)',
                 fontFamily: 'monospace',
                 textAlign: 'right',
               }}
@@ -921,7 +920,7 @@ export default function PlanTripPage() {
                   : placeGate.message}
               </p>
               {placeGate.kind === 'choose' && (
-                <p style={{ margin: '6px 0 0', fontSize: 13, color: '#78716C' }}>
+                <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--wn-muted)' }}>
                   {placeGate.label}
                 </p>
               )}
@@ -960,11 +959,11 @@ export default function PlanTripPage() {
                       textAlign: 'left',
                       padding: '10px 12px',
                       borderRadius: 8,
-                      border: '1px solid #E7E5E4',
+                      border: '1px solid var(--wn-line)',
                       background: '#fff',
                       cursor: 'pointer',
                       fontFamily: 'inherit',
-                      color: '#57534E',
+                      color: 'var(--wn-body)',
                     }}
                   >
                     None of these
@@ -977,22 +976,15 @@ export default function PlanTripPage() {
           <button
             type="submit"
             disabled={submitting}
+            className="wn-btn"
             style={{
               width: '100%',
               padding: '16px 24px',
-              background: submitting ? '#6B7280' : '#1C1917',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 12,
-              fontSize: 15,
-              fontWeight: 600,
+              background: submitting ? 'var(--wn-muted)' : undefined,
               fontFamily: 'inherit',
+              fontSize: 15,
               cursor: submitting ? 'not-allowed' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
               gap: 10,
-              boxShadow: '0 4px 12px rgba(28,25,23,0.25)',
             }}
           >
             {submitting ? (
@@ -1023,7 +1015,7 @@ export default function PlanTripPage() {
             style={{
               textAlign: 'center',
               fontSize: 12,
-              color: '#9CA3AF',
+              color: 'var(--wn-muted)',
               marginTop: 12,
               fontFamily: 'monospace',
             }}
@@ -1038,15 +1030,8 @@ export default function PlanTripPage() {
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
-  padding: '12px 14px',
-  border: '1.5px solid #E2DDD6',
-  borderRadius: 10,
-  fontSize: 14,
-  fontFamily: "Georgia, 'Times New Roman', serif",
-  background: '#fff',
-  color: '#1C1917',
-  outline: 'none',
   boxSizing: 'border-box',
+  fontFamily: "Georgia, 'Times New Roman', serif",
 };
 
 const labelStyle: React.CSSProperties = {
@@ -1055,7 +1040,7 @@ const labelStyle: React.CSSProperties = {
   fontFamily: 'monospace',
   textTransform: 'uppercase',
   letterSpacing: '0.06em',
-  color: '#78716C',
+  color: 'var(--wn-muted)',
   marginBottom: 6,
 };
 
@@ -1073,16 +1058,7 @@ function FormSection({
   children: React.ReactNode;
 }) {
   return (
-    <div
-      style={{
-        background: '#fff',
-        border: '1px solid #E2DDD6',
-        borderRadius: 14,
-        padding: '1.5rem',
-        marginBottom: 16,
-        boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-      }}
-    >
+    <div className="wn-card" style={{ marginBottom: 16, padding: '1.5rem' }}>
       <div style={{ marginBottom: 16 }}>
         <div
           style={{
@@ -1097,7 +1073,7 @@ function FormSection({
               width: 24,
               height: 24,
               borderRadius: '50%',
-              background: '#1C1917',
+              background: 'var(--wn-ink)',
               color: '#fff',
               fontFamily: 'monospace',
               fontSize: 11,
@@ -1110,14 +1086,14 @@ function FormSection({
           >
             {step}
           </span>
-          <h2 style={{ fontSize: 15, fontWeight: 600, color: '#1C1917', margin: 0 }}>
+          <h2 style={{ fontSize: 15, fontWeight: 600, color: 'var(--wn-ink)', margin: 0 }}>
             {title}
             {optional && (
               <span
                 style={{
                   fontWeight: 400,
                   fontSize: 12,
-                  color: '#9CA3AF',
+                  color: 'var(--wn-muted)',
                   marginLeft: 6,
                   fontFamily: 'monospace',
                 }}
@@ -1128,7 +1104,7 @@ function FormSection({
           </h2>
         </div>
         {subtitle && (
-          <p style={{ fontSize: 12, color: '#78716C', margin: '0 0 0 34px', lineHeight: 1.5 }}>
+          <p style={{ fontSize: 12, color: 'var(--wn-muted)', margin: '0 0 0 34px', lineHeight: 1.5 }}>
             {subtitle}
           </p>
         )}
@@ -1160,15 +1136,15 @@ function Counter({
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '12px 14px',
-        border: '1.5px solid #E2DDD6',
+        border: '1.5px solid var(--wn-line)',
         borderRadius: 10,
-        background: '#FAFAF9',
-        color: '#1C1917',
+        background: 'var(--wn-card)',
+        color: 'var(--wn-ink)',
       }}
     >
       <div>
-        <div style={{ fontSize: 13, fontWeight: 500, color: '#1C1917' }}>{label}</div>
-        <div style={{ fontSize: 11, color: '#9CA3AF', fontFamily: 'monospace' }}>{sub}</div>
+        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--wn-ink)' }}>{label}</div>
+        <div style={{ fontSize: 11, color: 'var(--wn-muted)', fontFamily: 'monospace' }}>{sub}</div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <button
@@ -1189,8 +1165,8 @@ function Counter({
             lineHeight: 1,
             fontFamily: 'var(--font-geist-mono), ui-monospace, monospace',
             // Same ink as labels/inputs — OS dark mode otherwise inherits light --foreground.
-            color: '#1C1917',
-            WebkitTextFillColor: '#1C1917',
+            color: 'var(--wn-ink)',
+            WebkitTextFillColor: 'var(--wn-ink)',
           }}
         >
           {value}
@@ -1215,9 +1191,9 @@ const counterBtnStyle = (disabled: boolean): React.CSSProperties => ({
   minWidth: 44,
   minHeight: 44,
   borderRadius: '50%',
-  border: disabled ? '1.5px solid #E5E7EB' : '1.5px solid #1C1917',
-  background: disabled ? '#F3F4F6' : '#fff',
-  color: disabled ? '#9CA3AF' : '#1C1917',
+  border: disabled ? '1.5px solid var(--wn-line)' : '1.5px solid var(--wn-ink)',
+  background: disabled ? 'var(--wn-cream)' : '#fff',
+  color: disabled ? 'var(--wn-muted)' : 'var(--wn-ink)',
   fontSize: 20,
   fontWeight: 600,
   lineHeight: 1,

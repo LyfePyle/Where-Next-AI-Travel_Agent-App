@@ -102,15 +102,7 @@ export default function TripItineraryMap({
       : '';
 
   return (
-    <div
-      style={{
-        marginBottom: 20,
-        background: '#FAFAF9',
-        border: '1px solid #EAE3D5',
-        borderRadius: 12,
-        overflow: 'hidden',
-      }}
-    >
+    <div className="wn-card" style={{ marginBottom: 20, padding: 0, overflow: 'hidden' }}>
       <div
         style={{
           padding: '10px 14px',
@@ -168,14 +160,7 @@ export default function TripItineraryMap({
                 data-day-chip={day.id}
                 aria-selected={selected}
                 onClick={() => onSelectDay(day.id)}
-                className="shrink-0 min-h-[36px] px-3 text-[12px] rounded-full border touch-manipulation"
-                style={{
-                  borderColor: selected ? '#D97706' : '#EAE3D5',
-                  background: selected ? '#1C1917' : '#fff',
-                  color: selected ? '#fff' : '#44403C',
-                  fontWeight: selected ? 600 : 500,
-                  cursor: 'pointer',
-                }}
+                className={`wn-chip shrink-0 whitespace-nowrap touch-manipulation${selected ? ' is-selected' : ''}`}
               >
                 {label}
               </button>

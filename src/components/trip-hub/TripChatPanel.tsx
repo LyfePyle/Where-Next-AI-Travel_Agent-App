@@ -422,7 +422,7 @@ export default function TripChatPanel({
 
       {chatSlot
         ? createPortal(
-            <aside className="flex w-full max-h-[calc(100vh-22rem)] flex-col bg-white border border-[#EAE3D5] rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.06)] overflow-hidden">
+            <aside className="wn-card flex w-full max-h-[calc(100vh-22rem)] flex-col overflow-hidden" style={{ padding: 0 }}>
               <ChatPanelBody {...bodyProps} />
             </aside>,
             chatSlot

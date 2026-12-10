@@ -526,7 +526,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
         <div className="max-w-[1440px] mx-auto">
           <Link
             href="/dashboard"
-            className="inline-block text-sm text-[#57534E] no-underline mb-2"
+            className="wn-btn-text mb-2 no-underline"
           >
             ← My trips
           </Link>
@@ -555,7 +555,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
               <button
                 type="button"
                 onClick={openDetails}
-                className="min-h-[36px] px-3 rounded-full border border-[#1C1917] bg-[#1C1917] text-white text-sm font-semibold cursor-pointer"
+                className="wn-btn"
               >
                 Edit
               </button>
@@ -590,7 +590,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                   type="button"
                   onClick={cancelEdit}
                   disabled={isSaving}
-                  className="min-h-[40px] px-3 rounded-full border border-[#EAE3D5] bg-white text-sm font-semibold cursor-pointer disabled:cursor-not-allowed"
+                  className="wn-btn-outline disabled:cursor-not-allowed"
                 >
                   Cancel
                 </button>
@@ -598,7 +598,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                   type="button"
                   onClick={handleSave}
                   disabled={isSaving}
-                  className="min-h-[40px] px-3 rounded-full border-0 bg-[#1C1917] text-white text-sm font-semibold cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+                  className="wn-btn disabled:opacity-70 disabled:cursor-not-allowed"
                 >
                   {isSaving ? 'Saving…' : 'Save changes'}
                 </button>
@@ -626,11 +626,8 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 aria-current={isTabActive ? 'page' : undefined}
-                className={`shrink-0 min-h-[44px] px-4 py-2.5 text-sm border-0 rounded-[10px] whitespace-nowrap transition-colors touch-manipulation ${
-                  isTabActive
-                    ? 'bg-[#1C1917] text-white font-bold'
-                    : 'bg-transparent text-[#78716C] font-medium hover:bg-[#EAE3D5]'
-                }`}
+                className={`shrink-0 touch-manipulation ${isTabActive ? 'wn-btn' : 'wn-btn-text'}`}
+                style={{ minHeight: 44 }}
               >
                 {tab.label}
               </button>

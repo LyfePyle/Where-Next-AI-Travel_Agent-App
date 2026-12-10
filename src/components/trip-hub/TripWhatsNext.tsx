@@ -107,11 +107,8 @@ export default function TripWhatsNext({
       </p>
       {ready && next && (
         <div
+          className="wn-card"
           style={{
-            background: '#fff',
-            border: '1px solid #EAE3D5',
-            borderRadius: 16,
-            padding: '1rem 1.1rem',
             display: 'flex',
             justifyContent: 'space-between',
             gap: 12,
@@ -126,33 +123,15 @@ export default function TripWhatsNext({
           <button
             type="button"
             onClick={onOpenBookings}
-            style={{
-              background: '#1C1917',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 999,
-              padding: '10px 16px',
-              fontSize: 14,
-              fontWeight: 600,
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
+            className="wn-btn"
+            style={{ flexShrink: 0 }}
           >
             {stepButton(next)}
           </button>
         </div>
       )}
       {ready && !next && bookingRows.length > 0 && (
-        <div
-          style={{
-            background: '#fff',
-            border: '1px solid #EAE3D5',
-            borderRadius: 16,
-            padding: '1rem 1.1rem',
-            fontSize: 16,
-            fontWeight: 600,
-          }}
-        >
+        <div className="wn-card" style={{ fontSize: 16, fontWeight: 600 }}>
           Everything on your list is booked
         </div>
       )}
@@ -207,14 +186,7 @@ export function TripMonthWeather({
       >
         Weather
       </div>
-      <div
-        style={{
-          background: '#fff',
-          border: '1px solid #EAE3D5',
-          borderRadius: 16,
-          padding: '1rem 1.1rem',
-        }}
-      >
+      <div className="wn-card">
         <div style={{ fontSize: 16, fontWeight: 600 }}>{city}</div>
         <p style={{ margin: '6px 0 0', fontSize: 14, color: '#44403C' }}>
           {weather === undefined ? 'Looking up typical conditions…' : summary}

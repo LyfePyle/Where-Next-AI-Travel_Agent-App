@@ -188,16 +188,12 @@ export default function TripHubStopsSection({
         return (
           <div
             key={stop.id}
+            className="wn-card"
             style={{
-              background: '#fff',
-              borderRadius: 12,
-              border: '1px solid #EAE3D5',
-              padding: '1rem 1.25rem',
               display: 'flex',
               gap: 14,
               alignItems: 'flex-start',
               marginBottom: 8,
-              boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
             }}
           >
             <div
@@ -255,16 +251,7 @@ export default function TripHubStopsSection({
               {stopPreview?.highlights && stopPreview.highlights.length > 0 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                   {stopPreview.highlights.slice(0, 4).map((h, hi) => (
-                    <span
-                      key={`${stop.id}-hl-${hi}`}
-                      style={{
-                        fontSize: 11,
-                        background: '#F5F0E8',
-                        color: '#57534E',
-                        padding: '2px 8px',
-                        borderRadius: 999,
-                      }}
-                    >
+                    <span key={`${stop.id}-hl-${hi}`} className="wn-chip">
                       {h}
                     </span>
                   ))}

@@ -80,20 +80,26 @@ function TourPageInner() {
   };
 
   const stopListDesktop = (
-    <ul className="divide-y divide-gray-100">
+    <ul className="divide-y divide-[#EAE3D5]">
       {stops.map((stop, i) => (
         <li key={i}>
           <button
             type="button"
             onClick={() => setActiveIndex(i)}
-            className={`w-full text-left px-4 py-3 flex items-center gap-3 transition-colors ${
-              i === activeIndex ? 'bg-indigo-50 text-indigo-800' : 'hover:bg-gray-50 text-gray-700'
+            className={`flex w-full items-center gap-3 px-4 py-3 text-left ${
+              i === activeIndex
+                ? 'wn-stop-selected text-ink'
+                : 'text-ink hover:bg-[#F5F0E8]'
             }`}
           >
-            <span className="flex-shrink-0 w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center text-sm font-medium">
+            <span
+              className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-sm font-medium ${
+                i === activeIndex ? 'bg-ink text-white' : 'bg-cream text-ink'
+              }`}
+            >
               {stop.order}
             </span>
-            <span className="font-medium truncate">{stop.name}</span>
+            <span className="truncate font-medium">{stop.name}</span>
           </button>
         </li>
       ))}
@@ -101,20 +107,26 @@ function TourPageInner() {
   );
 
   const stopListMobile = (
-    <ul className="divide-y divide-gray-100 bg-white md:hidden min-h-64">
+    <ul className="min-h-64 divide-y divide-[#EAE3D5] bg-white md:hidden">
       {stops.map((stop, i) => (
         <li key={i}>
           <button
             type="button"
             onClick={() => selectStopAndShowMap(i)}
-            className={`w-full text-left px-3 py-3.5 flex items-center gap-3 transition-colors active:bg-gray-50 ${
-              i === activeIndex ? 'bg-indigo-50 text-indigo-800' : 'text-gray-800'
+            className={`flex w-full items-center gap-3 px-3 py-3.5 text-left ${
+              i === activeIndex
+                ? 'wn-stop-selected text-ink'
+                : 'text-ink'
             }`}
           >
-            <span className="flex-shrink-0 w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-semibold">
+            <span
+              className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                i === activeIndex ? 'bg-ink text-white' : 'bg-cream text-ink'
+              }`}
+            >
               {stop.order}
             </span>
-            <span className="font-medium text-sm leading-snug">{stop.name}</span>
+            <span className="text-sm font-medium leading-snug">{stop.name}</span>
           </button>
         </li>
       ))}
@@ -123,8 +135,8 @@ function TourPageInner() {
 
   const detailContent = activeStop ? (
     <>
-      <h2 className="text-base md:text-lg font-bold text-gray-900 mb-1.5 md:mb-2">{activeStop.name}</h2>
-      <p className="text-gray-600 mb-3 md:mb-4 leading-relaxed text-sm md:text-base">{activeStop.description}</p>
+      <h2 className="mb-1.5 text-base font-semibold text-ink md:mb-2 md:text-lg">{activeStop.name}</h2>
+      <p className="mb-3 text-sm leading-relaxed text-body md:mb-4 md:text-base">{activeStop.description}</p>
       <div className="bg-amber-50 border border-amber-100 rounded-lg p-2.5 md:p-3 mb-3 md:mb-4">
         <p className="text-xs md:text-sm font-medium text-amber-900 mb-0.5 md:mb-1">Local tip</p>
         <p className="text-xs md:text-sm text-amber-800">{activeStop.local_tip}</p>
@@ -133,7 +145,7 @@ function TourPageInner() {
         href={buildMapsUrl(activeStop.lat, activeStop.lng, activeStop.name)}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center gap-2 text-xs md:text-sm font-medium text-indigo-600 hover:text-indigo-800"
+        className="inline-flex items-center gap-2 text-xs font-medium text-ink underline underline-offset-2 md:text-sm"
       >
         <MapPin className="w-4 h-4 flex-shrink-0" />
         Open in Google Maps
@@ -141,11 +153,11 @@ function TourPageInner() {
       </a>
     </>
   ) : (
-    <p className="text-gray-500 text-sm">No stop selected.</p>
+    <p className="text-sm text-muted">No stop selected.</p>
   );
 
   const navRow = (
-    <div className="pt-3 md:pt-6 border-t border-gray-100 md:mt-8">
+    <div className="border-t border-line pt-3 md:mt-8 md:pt-6">
       {/* Mobile: two full-width-style tap targets */}
       <div className="flex flex-col gap-2 md:hidden">
         <div className="grid grid-cols-2 gap-2">
@@ -153,7 +165,7 @@ function TourPageInner() {
             type="button"
             onClick={goPrev}
             disabled={activeIndex === 0}
-            className="flex items-center justify-center gap-2 py-3.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold text-gray-800 active:bg-gray-100 disabled:opacity-40 disabled:pointer-events-none"
+            className="flex items-center justify-center gap-2 rounded-full border border-ink bg-white py-3.5 text-sm font-semibold text-ink disabled:pointer-events-none disabled:opacity-40"
             aria-label="Previous stop"
           >
             <ChevronLeft className="w-5 h-5" />
@@ -163,14 +175,14 @@ function TourPageInner() {
             type="button"
             onClick={goNext}
             disabled={activeIndex === stops.length - 1}
-            className="flex items-center justify-center gap-2 py-3.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold text-gray-800 active:bg-gray-100 disabled:opacity-40 disabled:pointer-events-none"
+            className="flex items-center justify-center gap-2 rounded-full border border-ink bg-white py-3.5 text-sm font-semibold text-ink disabled:pointer-events-none disabled:opacity-40"
             aria-label="Next stop"
           >
             Next
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>
-        <p className="text-center text-xs text-gray-500 tabular-nums">
+        <p className="text-center text-xs tabular-nums text-muted">
           Stop {activeIndex + 1} of {stops.length}
         </p>
       </div>
@@ -180,19 +192,19 @@ function TourPageInner() {
           type="button"
           onClick={goPrev}
           disabled={activeIndex === 0}
-          className="flex items-center gap-1 text-gray-600 hover:text-gray-900 disabled:opacity-50 disabled:pointer-events-none"
+          className="flex items-center gap-1 text-sm font-medium text-ink disabled:pointer-events-none disabled:opacity-40"
         >
           <ChevronLeft className="w-5 h-5" />
           Previous
         </button>
-        <span className="text-sm text-gray-500 tabular-nums">
+        <span className="text-sm tabular-nums text-muted">
           {activeIndex + 1} / {stops.length}
         </span>
         <button
           type="button"
           onClick={goNext}
           disabled={activeIndex === stops.length - 1}
-          className="flex items-center gap-1 text-gray-600 hover:text-gray-900 disabled:opacity-50 disabled:pointer-events-none"
+          className="flex items-center gap-1 text-sm font-medium text-ink disabled:pointer-events-none disabled:opacity-40"
         >
           Next
           <ChevronRight className="w-5 h-5" />
@@ -203,28 +215,28 @@ function TourPageInner() {
 
   if (hasStops && !loading) {
     return (
-      <div className="min-h-screen bg-gray-50 pb-[env(safe-area-inset-bottom)] md:p-6">
+      <div className="min-h-screen bg-cream pb-[env(safe-area-inset-bottom)] md:p-6">
         <div className="max-w-5xl mx-auto">
           {/* —— Mobile: compact bar + Map | Stops toggle —— */}
-          <div className="sticky top-0 z-20 md:static flex md:hidden flex-col gap-2 px-3 pt-2 pb-2 bg-gray-50/95 backdrop-blur-sm border-b border-gray-200">
+          <div className="sticky top-0 z-20 flex flex-col gap-2 border-b border-line bg-cream/95 px-3 pb-2 pt-2 backdrop-blur-sm md:static md:hidden">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <h1 className="text-base font-bold text-gray-900 leading-tight truncate">
+                <h1 className="truncate text-base font-semibold leading-tight text-ink">
                   {title ?? 'Walking tour'}
                 </h1>
                 {locationSubtitle ? (
-                  <p className="text-xs text-gray-500 mt-0.5 truncate">{locationSubtitle}</p>
+                  <p className="mt-0.5 truncate text-xs text-muted">{locationSubtitle}</p>
                 ) : null}
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
-                <div className="flex rounded-lg bg-gray-200/90 p-0.5">
+                <div className="flex rounded-full bg-white p-0.5 border border-line">
                   <button
                     type="button"
                     onClick={() => setMobilePanel('map')}
-                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                    className={`rounded-full px-2.5 py-1.5 text-xs font-semibold ${
                       mobilePanel === 'map'
-                        ? 'bg-white text-gray-900 shadow-sm'
-                        : 'text-gray-600'
+                        ? 'bg-ink text-white'
+                        : 'text-muted'
                     }`}
                   >
                     Map
@@ -232,10 +244,10 @@ function TourPageInner() {
                   <button
                     type="button"
                     onClick={() => setMobilePanel('stops')}
-                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                    className={`rounded-full px-2.5 py-1.5 text-xs font-semibold ${
                       mobilePanel === 'stops'
-                        ? 'bg-white text-gray-900 shadow-sm'
-                        : 'text-gray-600'
+                        ? 'bg-ink text-white'
+                        : 'text-muted'
                     }`}
                   >
                     Stops
@@ -244,7 +256,7 @@ function TourPageInner() {
                 <button
                   type="button"
                   onClick={reset}
-                  className="text-xs font-medium text-indigo-600 hover:text-indigo-800 whitespace-nowrap"
+                  className="whitespace-nowrap text-xs font-medium text-ink underline underline-offset-2"
                 >
                   New tour
                 </button>
@@ -253,26 +265,26 @@ function TourPageInner() {
           </div>
 
           {/* —— Desktop: title row —— */}
-          <div className="hidden md:flex items-center justify-between mb-4">
-            <h1 className="text-xl font-bold text-gray-900">{title ?? 'Walking tour'}</h1>
+          <div className="mb-4 hidden items-center justify-between md:flex">
+            <h1 className="wn-h2">{title ?? 'Walking tour'}</h1>
             <button
               type="button"
               onClick={reset}
-              className="text-sm text-gray-600 hover:text-gray-900 underline"
+              className="text-sm font-medium text-ink underline underline-offset-2"
             >
               New tour
             </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 md:gap-4">
-            <aside className="hidden md:block md:col-span-1 bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <aside className="hidden overflow-hidden rounded-2xl border border-line bg-white md:col-span-1 md:block">
               {stopListDesktop}
             </aside>
 
-            <div className="md:col-span-2 flex flex-col md:bg-white md:rounded-xl md:border md:border-gray-200 md:shadow-sm md:p-6">
+            <div className="flex flex-col md:col-span-2 md:rounded-2xl md:border md:border-line md:bg-white md:p-6">
               {/* Single map: hidden on mobile when Stops tab; always visible on md+ */}
               <div
-                className={`tour-map-shell border-b border-gray-200 md:border-b-0 ${
+                className={`tour-map-shell border-b border-line md:border-b-0 ${
                   mobilePanel === 'stops' ? 'hidden md:block' : 'block'
                 }`}
               >
@@ -282,7 +294,7 @@ function TourPageInner() {
               {/* Mobile: full stop list (Stops tab) */}
               <div className={mobilePanel === 'stops' ? 'md:hidden' : 'hidden'}>
                 {stopListMobile}
-                <p className="px-3 py-2 text-[11px] text-gray-400 text-center border-t border-gray-100 bg-white">
+                <p className="border-t border-line bg-white px-3 py-2 text-center text-[11px] text-muted">
                   Tap a stop to open it on the map
                 </p>
               </div>
@@ -297,7 +309,7 @@ function TourPageInner() {
               >
                 {detailContent}
                 {navRow}
-                <p className="text-[11px] text-gray-400 mt-3 text-center md:hidden">
+                <p className="mt-3 text-center text-[11px] text-muted md:hidden">
                   Swipe left or right on the details to change stops
                 </p>
               </div>
@@ -310,26 +322,26 @@ function TourPageInner() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-6">
-        <div className="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
-        <p className="mt-4 text-gray-600">Building your walking tour…</p>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-cream p-6">
+        <div className="h-12 w-12 animate-spin rounded-full border-4 border-line border-t-ink" />
+        <p className="mt-4 text-body">Building your walking tour…</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-6">
+    <div className="min-h-screen bg-cream p-4 md:p-6">
       <div className="max-w-md mx-auto">
         {tripId && (
           <Link
             href={`/my-trip/${tripId}`}
-            className="text-sm text-indigo-600 hover:underline mb-3 inline-block"
+            className="mb-3 inline-block text-sm font-medium text-ink underline underline-offset-2"
           >
             ← Back to trip
           </Link>
         )}
-        <h1 className="text-xl font-bold text-gray-900 mb-2">Walking tour</h1>
-        <p className="text-gray-600 text-sm mb-6">
+        <h1 className="wn-h1 mb-2">Walking tour</h1>
+        <p className="mb-6 text-sm text-body">
           {city && country
             ? `Generate a walking tour for ${city}, ${country}`
             : 'Enter a city and country to generate a 6–8 stop walking tour with local tips.'}
@@ -337,7 +349,7 @@ function TourPageInner() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="city" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="city" className="mb-1 block font-mono text-[10px] uppercase tracking-wide text-muted">
               City
             </label>
             <input
@@ -346,12 +358,12 @@ function TourPageInner() {
               value={city}
               onChange={(e) => setCity(e.target.value)}
               placeholder="e.g. Paris"
-              className="w-full px-4 py-2.5 rounded-lg border border-gray-300 bg-white text-gray-900 placeholder-gray-400 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="wn-input"
               required
             />
           </div>
           <div>
-            <label htmlFor="country" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="country" className="mb-1 block font-mono text-[10px] uppercase tracking-wide text-muted">
               Country
             </label>
             <input
@@ -360,13 +372,13 @@ function TourPageInner() {
               value={country}
               onChange={(e) => setCountry(e.target.value)}
               placeholder="e.g. France"
-              className="w-full px-4 py-2.5 rounded-lg border border-gray-300 bg-white text-gray-900 placeholder-gray-400 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="wn-input"
               required
             />
           </div>
           <div>
-            <label htmlFor="preferences" className="block text-sm font-medium text-gray-700 mb-1">
-              Preferences <span className="text-gray-400">(optional)</span>
+            <label htmlFor="preferences" className="mb-1 block font-mono text-[10px] uppercase tracking-wide text-muted">
+              Preferences
             </label>
             <textarea
               id="preferences"
@@ -374,7 +386,7 @@ function TourPageInner() {
               onChange={(e) => setPreferences(e.target.value)}
               placeholder="e.g. Art, cafes, less crowded"
               rows={3}
-              className="w-full px-4 py-2.5 rounded-lg border border-gray-300 bg-white text-gray-900 placeholder-gray-400 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-none"
+              className="wn-input resize-none"
             />
           </div>
           {error && (
@@ -382,7 +394,7 @@ function TourPageInner() {
           )}
           <button
             type="submit"
-            className="w-full py-3 px-4 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 flex items-center justify-center gap-2"
+            className="wn-btn min-h-[44px] w-full"
           >
             Generate tour
           </button>
@@ -396,8 +408,8 @@ export default function TourPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-6">
-          <div className="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
+        <div className="flex min-h-screen flex-col items-center justify-center bg-cream p-6">
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-line border-t-ink" />
         </div>
       }
     >

@@ -33,20 +33,17 @@ const CATEGORY_LABELS: Record<TourStopCategory, string> = {
   'kid-friendly': 'Kid-friendly',
 };
 
-function categoryChipClass(category: TourStopCategory, active: boolean) {
-  const base = active ? 'ring-2 ring-indigo-500 ring-offset-1 ' : '';
-  switch (category) {
-    case 'food':
-      return `${base}bg-orange-100 text-orange-800`;
-    case 'scenic':
-      return `${base}bg-emerald-100 text-emerald-800`;
-    case 'historic':
-      return `${base}bg-amber-100 text-amber-900`;
-    case 'kid-friendly':
-      return `${base}bg-sky-100 text-sky-800`;
-    default:
-      return `${base}bg-gray-100 text-gray-700`;
-  }
+const CATEGORY_DOT: Record<TourStopCategory, string> = {
+  food: 'bg-orange-700',
+  scenic: 'bg-emerald-700',
+  historic: 'bg-amber-800',
+  'kid-friendly': 'bg-sky-700',
+};
+
+function CategoryDot({ category }: { category: TourStopCategory }) {
+  return (
+    <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${CATEGORY_DOT[category]}`} aria-hidden />
+  );
 }
 
 type CuratedCardState = CuratedWalkingCity & {
@@ -343,29 +340,29 @@ function WalkingTourPageInner() {
     const detailStop = activeStop;
 
     return (
-      <div className="min-h-screen bg-gray-50 pb-28 lg:pb-[env(safe-area-inset-bottom)]">
+      <div className="min-h-screen bg-cream pb-28 lg:pb-[env(safe-area-inset-bottom)]">
         <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
-          <div className="flex flex-col lg:flex-row gap-4 lg:gap-6">
+          <div className="wn-tour-row flex flex-col gap-4">
             <div className="flex-1 min-w-0">
               <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="min-w-0">
-                  <h1 className="text-lg md:text-xl font-bold text-gray-900 truncate">
+                  <h1 className="wn-h2 truncate">
                     {title ?? 'Walking tour'}
                   </h1>
-                  <p className="text-xs md:text-sm text-gray-500 truncate">
+                  <p className="text-xs md:text-sm text-muted truncate">
                     {[city, country].filter(Boolean).join(', ')}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="text-xs md:text-sm font-medium text-indigo-600 shrink-0"
+                  className="shrink-0 text-sm font-medium text-ink underline underline-offset-2"
                 >
                   New tour
                 </button>
               </div>
 
-              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm mb-3">
+              <div className="mb-3 overflow-hidden rounded-2xl border border-line bg-white">
                 <div className="h-52 sm:h-64 md:h-72">
                   <TourMap
                     stops={visibleStops}
@@ -375,15 +372,12 @@ function WalkingTourPageInner() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2 mb-3">
+              <div className="mb-3 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => setCategoryFilter(null)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                    categoryFilter === null
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-white text-gray-700 border border-gray-200'
-                  }`}
+                  className={`wn-chip${categoryFilter === null ? ' is-selected' : ''}`}
+                  aria-pressed={categoryFilter === null}
                 >
                   All
                 </button>
@@ -394,42 +388,45 @@ function WalkingTourPageInner() {
                     onClick={() =>
                       setCategoryFilter((prev) => (prev === category ? null : category))
                     }
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${categoryChipClass(
-                      category,
-                      categoryFilter === category
-                    )}`}
+                    className={`wn-chip gap-2${categoryFilter === category ? ' is-selected' : ''}`}
+                    aria-pressed={categoryFilter === category}
                   >
+                    <CategoryDot category={category} />
                     {CATEGORY_LABELS[category]}
                   </button>
                 ))}
               </div>
 
               {visibleStops.length === 0 ? (
-                <div className="bg-white rounded-xl border border-gray-200 p-4 text-sm text-gray-600">
+                <div className="rounded-2xl border border-line bg-white p-4 text-sm text-body">
                   No stops match this filter — try another category or show all stops.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-3 md:gap-4">
-                  <aside className="md:col-span-1 bg-white rounded-xl border border-gray-200 overflow-hidden mb-3 md:mb-0">
-                    <div className="px-3 py-2 border-b border-gray-100 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  <aside className="mb-3 overflow-hidden rounded-2xl border border-line bg-white md:col-span-1 md:mb-0">
+                    <div className="border-b border-line px-3 py-2 font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
                       Stops ({visibleStops.length})
                     </div>
-                    <ul className="divide-y divide-gray-100 max-h-48 md:max-h-none overflow-y-auto">
+                    <ul className="max-h-48 divide-y divide-[#EAE3D5] overflow-y-auto md:max-h-none">
                       {visibleStops.map((stop, i) => (
                         <li key={`${stop.order}-${stop.name}`}>
                           <button
                             type="button"
                             onClick={() => selectVisibleStop(i)}
-                            className={`w-full text-left px-3 md:px-4 py-3 flex items-center gap-3 ${
+                            className={`flex w-full items-center gap-3 px-3 py-3 text-left md:px-4 ${
                               i === visibleActiveIndex
-                                ? 'bg-indigo-50 text-indigo-800'
-                                : 'hover:bg-gray-50'
+                                ? 'wn-stop-selected text-ink'
+                                : 'text-ink hover:bg-[#F5F0E8]'
                             }`}
                           >
-                            <span className="w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center text-sm font-medium shrink-0">
+                            <span
+                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-medium ${
+                                i === visibleActiveIndex ? 'bg-ink text-white' : 'bg-cream text-ink'
+                              }`}
+                            >
                               {stop.order}
                             </span>
-                            <span className="font-medium truncate text-sm">{stop.name}</span>
+                            <span className="truncate text-sm font-medium">{stop.name}</span>
                           </button>
                         </li>
                       ))}
@@ -437,24 +434,22 @@ function WalkingTourPageInner() {
                   </aside>
 
                   <div
-                    className="md:col-span-2 bg-white rounded-xl border border-gray-200 p-4 md:p-6"
+                    className="rounded-2xl border border-line bg-white p-4 md:col-span-2 md:p-6"
                     onTouchStart={onTouchStart}
                     onTouchEnd={onTouchEnd}
                   >
                     {detailStop ? (
                       <>
-                        <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
-                          <h2 className="text-lg font-bold text-gray-900">{detailStop.name}</h2>
+                        <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                          <h2 className="text-lg font-semibold text-ink">{detailStop.name}</h2>
                           {detailStop.categories && detailStop.categories.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5">
+                            <div className="flex flex-wrap gap-2">
                               {detailStop.categories.map((category) => (
                                 <span
                                   key={`${detailStop.order}-${category}`}
-                                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${categoryChipClass(
-                                    category as TourStopCategory,
-                                    false
-                                  )}`}
+                                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-subtle"
                                 >
+                                  <CategoryDot category={category as TourStopCategory} />
                                   {CATEGORY_LABELS[category as TourStopCategory] ?? category}
                                 </span>
                               ))}
@@ -471,31 +466,31 @@ function WalkingTourPageInner() {
                           />
                         )}
 
-                        <p className="text-gray-600 mb-4 text-sm md:text-base">{detailStop.description}</p>
+                        <p className="mb-4 text-sm text-body md:text-base">{detailStop.description}</p>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
+                        <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
                           {detailStop.known_for && (
-                            <div className="rounded-lg border border-gray-100 bg-gray-50 p-3">
-                              <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mb-1">
+                            <div className="rounded-xl border border-line bg-cream p-3">
+                              <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
                                 Known for
                               </p>
-                              <p className="text-sm text-gray-800">{detailStop.known_for}</p>
+                              <p className="text-sm text-ink">{detailStop.known_for}</p>
                             </div>
                           )}
                           {detailStop.best_time && (
-                            <div className="rounded-lg border border-gray-100 bg-gray-50 p-3">
-                              <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mb-1">
+                            <div className="rounded-xl border border-line bg-cream p-3">
+                              <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
                                 Best time
                               </p>
-                              <p className="text-sm text-gray-800">{detailStop.best_time}</p>
+                              <p className="text-sm text-ink">{detailStop.best_time}</p>
                             </div>
                           )}
                           {detailStop.time_to_spend && (
-                            <div className="rounded-lg border border-gray-100 bg-gray-50 p-3">
-                              <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mb-1">
+                            <div className="rounded-xl border border-line bg-cream p-3">
+                              <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
                                 Time to spend
                               </p>
-                              <p className="text-sm text-gray-800">{detailStop.time_to_spend}</p>
+                              <p className="text-sm text-ink">{detailStop.time_to_spend}</p>
                             </div>
                           )}
                         </div>
@@ -509,11 +504,11 @@ function WalkingTourPageInner() {
                           <AffiliateLink
                             type="tours"
                             destination={[detailStop.name, city, country].filter(Boolean).join(', ')}
-                            className="mb-4 inline-flex items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-4 py-2.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100"
+                            className="wn-btn-outline mb-4 gap-2"
                           >
                             <span aria-hidden>🎭</span>
                             Find tours &amp; activities near here
-                            <ExternalLink className="w-3.5 h-3.5" />
+                            <ExternalLink className="h-3.5 w-3.5" />
                           </AffiliateLink>
                         )}
 
@@ -521,7 +516,7 @@ function WalkingTourPageInner() {
                           href={buildMapsUrl(detailStop.lat, detailStop.lng, detailStop.name)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 text-sm font-medium text-indigo-600"
+                          className="inline-flex items-center gap-2 text-sm font-medium text-ink underline underline-offset-2"
                         >
                           <MapPin className="w-4 h-4" />
                           Open in Google Maps
@@ -530,24 +525,24 @@ function WalkingTourPageInner() {
                       </>
                     ) : null}
 
-                    <div className="hidden md:flex pt-4 mt-4 border-t border-gray-100 items-center justify-between">
+                    <div className="mt-4 hidden items-center justify-between border-t border-line pt-4 md:flex">
                       <button
                         type="button"
                         onClick={goPrevVisible}
                         disabled={visibleActiveIndex === 0}
-                        className="flex items-center gap-1 text-sm text-gray-600 disabled:opacity-40"
+                        className="flex items-center gap-1 text-sm font-medium text-ink disabled:opacity-40"
                       >
                         <ChevronLeft className="w-5 h-5" />
                         Previous
                       </button>
-                      <span className="text-sm text-gray-500">
+                      <span className="text-sm text-muted">
                         {visibleActiveIndex + 1} / {visibleStops.length}
                       </span>
                       <button
                         type="button"
                         onClick={goNextVisible}
                         disabled={visibleActiveIndex === visibleStops.length - 1}
-                        className="flex items-center gap-1 text-sm text-gray-600 disabled:opacity-40"
+                        className="flex items-center gap-1 text-sm font-medium text-ink disabled:opacity-40"
                       >
                         Next
                         <ChevronRight className="w-5 h-5" />
@@ -574,24 +569,24 @@ function WalkingTourPageInner() {
             className="lg:hidden fixed inset-x-0 z-30 px-4 pointer-events-none"
             style={{ bottom: 'max(5.25rem, calc(env(safe-area-inset-bottom) + 4.5rem))' }}
           >
-            <div className="pointer-events-auto mx-auto flex max-w-lg items-center justify-between gap-3 rounded-full border border-gray-200 bg-white/95 px-4 py-2.5 shadow-lg backdrop-blur">
+            <div className="pointer-events-auto mx-auto flex max-w-lg items-center justify-between gap-3 rounded-full border border-line bg-white/95 px-4 py-2.5 shadow-lg backdrop-blur">
               <button
                 type="button"
                 onClick={goPrevVisible}
                 disabled={visibleActiveIndex === 0}
-                className="flex min-h-[44px] items-center gap-1 rounded-full px-2 text-sm font-medium text-gray-700 disabled:opacity-40"
+                className="flex min-h-[44px] items-center gap-1 rounded-full px-2 text-sm font-medium text-ink disabled:opacity-40"
               >
                 <ChevronLeft className="h-5 w-5" />
                 Prev
               </button>
-              <span className="text-sm font-medium text-gray-500 tabular-nums">
+              <span className="text-sm font-medium tabular-nums text-muted">
                 {visibleActiveIndex + 1} / {visibleStops.length}
               </span>
               <button
                 type="button"
                 onClick={goNextVisible}
                 disabled={visibleActiveIndex === visibleStops.length - 1}
-                className="flex min-h-[44px] items-center gap-1 rounded-full bg-indigo-600 px-4 text-sm font-semibold text-white disabled:opacity-40"
+                className="wn-btn min-h-[44px] gap-1 disabled:opacity-40"
               >
                 Next
                 <ChevronRight className="h-5 w-5" />
@@ -605,9 +600,9 @@ function WalkingTourPageInner() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-6">
-        <div className="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
-        <p className="mt-4 text-gray-600">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-cream p-6">
+        <div className="h-12 w-12 animate-spin rounded-full border-4 border-line border-t-ink" />
+        <p className="mt-4 text-body">
           {browsePhase === 'picking'
             ? 'Finding tour options for your destination…'
             : 'Building your walking tour…'}
@@ -619,7 +614,7 @@ function WalkingTourPageInner() {
   if (browsePhase === 'picking' && searchOptions.length > 0) {
     const locationLabel = [city, country].filter(Boolean).join(', ');
     return (
-      <div className="min-h-screen bg-gray-50 p-4 md:p-6">
+      <div className="min-h-screen bg-cream p-4 md:p-6">
         <div className="mx-auto max-w-5xl">
           <button
             type="button"
@@ -627,12 +622,12 @@ function WalkingTourPageInner() {
               setSearchOptions([]);
               setBrowsePhase('landing');
             }}
-            className="mb-4 text-sm font-medium text-indigo-600 hover:text-indigo-700"
+            className="mb-4 text-sm font-medium text-ink underline underline-offset-2"
           >
             ← Back to browse
           </button>
-          <h1 className="mb-1 text-2xl font-bold text-gray-900">Pick a walking tour</h1>
-          <p className="mb-6 text-sm text-gray-600">
+          <h1 className="wn-h1 mb-1">Pick a walking tour</h1>
+          <p className="mb-6 text-sm text-body">
             Sample routes for {locationLabel} — choose one to open the full map and stop guide.
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -654,10 +649,10 @@ function WalkingTourPageInner() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-6">
+    <div className="min-h-screen bg-cream p-4 md:p-6">
       <div className="mx-auto max-w-5xl">
-        <h1 className="mb-2 text-2xl font-bold text-gray-900">Walking tour</h1>
-        <p className="mb-6 text-sm text-gray-600">
+        <h1 className="wn-h1 mb-2">Walking tour</h1>
+        <p className="mb-6 text-sm text-body">
           Browse sample routes in top tour cities, or search any destination for AI-generated options
           to pick from — no account needed.
         </p>
@@ -665,8 +660,8 @@ function WalkingTourPageInner() {
         <section className="mb-8">
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold text-gray-900">Popular tour cities</h2>
-              <p className="text-xs text-gray-500">
+              <h2 className="wn-h2">Popular tour cities</h2>
+              <p className="text-xs text-muted">
                 Curated samples — cached for a few hours after first load.
               </p>
             </div>
@@ -688,10 +683,10 @@ function WalkingTourPageInner() {
         </section>
 
         <section>
-          <h2 className="mb-3 text-lg font-semibold text-gray-900">Search any destination</h2>
-          <form onSubmit={handleSubmit} className="mx-auto max-w-lg space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+          <h2 className="wn-h2 mb-3">Search any destination</h2>
+          <form onSubmit={handleSubmit} className="wn-card mx-auto max-w-lg space-y-4">
           <div>
-            <label htmlFor="destination" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="destination" className="mb-1 block font-mono text-[10px] uppercase tracking-wide text-muted">
               Destination
             </label>
             <input
@@ -704,16 +699,16 @@ function WalkingTourPageInner() {
                 setValidateError(null);
               }}
               placeholder="e.g. Berlin or Paris, France"
-              className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="wn-input"
               required
             />
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="mt-1 text-xs text-muted">
               City name is enough for well-known places — add a country when needed.
             </p>
           </div>
           <div>
-            <label htmlFor="preferences" className="block text-sm font-medium text-gray-700 mb-1">
-              Preferences <span className="text-gray-400">(optional)</span>
+            <label htmlFor="preferences" className="mb-1 block font-mono text-[10px] uppercase tracking-wide text-muted">
+              Preferences
             </label>
             <textarea
               id="preferences"
@@ -721,15 +716,15 @@ function WalkingTourPageInner() {
               onChange={(e) => setPreferences(e.target.value)}
               placeholder="e.g. Art, cafes, less crowded"
               rows={3}
-              className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-indigo-500 resize-none"
+              className="wn-input resize-none"
             />
           </div>
           {(validateError || error) && (
             <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{validateError || error}</p>
           )}
           {placeCandidates.length > 0 && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50/80 p-3 space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-amber-900">
+            <div className="space-y-2 rounded-xl border border-line bg-cream p-3">
+              <p className="font-mono text-[10px] uppercase tracking-wide text-muted">
                 Did you mean
               </p>
               <div className="flex flex-col gap-2">
@@ -738,7 +733,7 @@ function WalkingTourPageInner() {
                     key={`${candidate.place}-${candidate.country}`}
                     type="button"
                     onClick={() => handlePickCandidate(candidate.place, candidate.country)}
-                    className="w-full text-left px-3 py-2 rounded-lg border border-amber-200 bg-white hover:bg-amber-50 text-sm font-medium text-gray-900"
+                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-left text-sm font-medium text-ink hover:bg-cream"
                   >
                     {candidate.place}, {candidate.country}
                   </button>
@@ -748,7 +743,7 @@ function WalkingTourPageInner() {
           )}
           <button
             type="submit"
-            className="w-full py-3 px-4 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700"
+            className="wn-btn min-h-[44px] w-full"
           >
             Find tour options
           </button>
@@ -763,8 +758,8 @@ export default function WalkingTourPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-          <div className="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
+        <div className="flex min-h-screen items-center justify-center bg-cream">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-line border-t-ink" />
         </div>
       }
     >

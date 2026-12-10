@@ -1144,3 +1144,27 @@ select.wn-input:focus {
   color: #fff;
   border-color: var(--wn-ink);
 }
+
+button.wn-stop-selected {
+  background: var(--wn-cream);
+  border-left: 2px solid var(--wn-ink);
+}
+
+@media (min-width: 1024px) {
+  .wn-tour-row {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 1.5rem;
+  }
+
+  .wn-tour-chat {
+    display: flex;
+    width: 360px;
+    max-width: 360px;
+    flex-shrink: 0;
+  }
+
+  button.wn-btn.lg\:hidden {
+    display: none;
+  }
+}

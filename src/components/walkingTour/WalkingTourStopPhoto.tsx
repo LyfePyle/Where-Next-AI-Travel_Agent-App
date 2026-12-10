@@ -45,7 +45,7 @@ export default function WalkingTourStopPhoto({
   if (loading) {
     return (
       <div
-        className="mb-4 h-44 md:h-52 w-full rounded-xl bg-gray-100 animate-pulse"
+        className="mb-4 h-44 w-full animate-pulse rounded-xl bg-cream md:h-52"
         aria-hidden
       />
     );
@@ -54,7 +54,7 @@ export default function WalkingTourStopPhoto({
   if (!imageUrl) {
     return (
       <div
-        className="mb-4 flex h-44 md:h-52 w-full items-center justify-center rounded-xl border border-gray-100 bg-gray-50 text-2xl text-gray-300"
+        className="mb-4 flex h-44 w-full items-center justify-center rounded-xl border border-line bg-cream text-2xl text-muted md:h-52"
         aria-hidden
       >
         <span>📍</span>
@@ -63,7 +63,7 @@ export default function WalkingTourStopPhoto({
   }
 
   return (
-    <div className="mb-4 overflow-hidden rounded-xl border border-gray-100">
+    <div className="mb-4 overflow-hidden rounded-xl border border-line">
       <img
         src={imageUrl}
         alt={`${stopName}, ${city}`}

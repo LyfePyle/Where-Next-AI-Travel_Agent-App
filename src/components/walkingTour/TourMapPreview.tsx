@@ -36,7 +36,7 @@ function Overlay({
           <>
             <defs>
               <pattern id={gridId} width="10" height="10" patternUnits="userSpaceOnUse">
-                <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#cbd5e1" strokeWidth="0.3" opacity="0.5" />
+                <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#EAE3D5" strokeWidth="0.3" opacity="0.8" />
               </pattern>
             </defs>
             <rect width="100" height="100" fill={`url(#${gridId})`} />
@@ -46,7 +46,7 @@ function Overlay({
           <polyline
             points={linePoints}
             fill="none"
-            stroke="#64748b"
+            stroke="#1C1917"
             strokeWidth="1.2"
             strokeDasharray="3 2"
             strokeLinecap="round"
@@ -57,7 +57,7 @@ function Overlay({
       {points.map((p) => (
         <span
           key={`${p.order}-${p.x}-${p.y}`}
-          className="absolute flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-gray-900 text-[9px] font-bold text-white shadow-sm"
+          className="absolute flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-ink text-[9px] font-bold text-white"
           style={{ left: `${p.x}%`, top: `${p.y}%` }}
         >
           {p.order}
@@ -82,9 +82,9 @@ export default function TourMapPreview({ stops, className = '' }: TourMapPreview
   if (points.length === 0) {
     return (
       <div
-        className={`flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 ${className}`}
+        className={`flex items-center justify-center bg-cream ${className}`}
       >
-        <span className="text-xs text-slate-500">Map preview</span>
+        <span className="text-xs text-muted">Map preview</span>
       </div>
     );
   }
@@ -92,7 +92,7 @@ export default function TourMapPreview({ stops, className = '' }: TourMapPreview
   const showTile = Boolean(tileUrl);
 
   return (
-    <div className={`relative overflow-hidden bg-[#e8eef4] ${className}`}>
+    <div className={`relative overflow-hidden bg-cream ${className}`}>
       {showTile ? (
         // eslint-disable-next-line @next/next/no-img-element -- Mapbox static URL; overlay alignment needs object-fill
         <img
@@ -105,7 +105,7 @@ export default function TourMapPreview({ stops, className = '' }: TourMapPreview
       ) : null}
       <Overlay points={points} showGrid={!showTile} gridId={gridId} />
       {showTile ? (
-        <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-white/75 px-1 py-px text-[8px] leading-tight text-slate-600">
+        <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-white/75 px-1 py-px text-[8px] leading-tight text-muted">
           © Mapbox © OSM
         </span>
       ) : null}

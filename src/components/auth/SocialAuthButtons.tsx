@@ -4,8 +4,7 @@ import { useApp } from '@/contexts/AppContext';
 
 export type SocialProvider = 'google' | 'facebook' | 'apple';
 
-const BUTTON_CLASS =
-  'flex items-center justify-center gap-2 px-4 py-3 border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
+const BUTTON_CLASS = 'wn-social';
 
 function GoogleIcon() {
   return (
@@ -95,10 +94,10 @@ export default function SocialAuthButtons({
     <div className="mt-6">
       <div className="relative">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-gray-300" />
+          <div className="w-full border-t border-line" />
         </div>
         <div className="relative flex justify-center text-sm">
-          <span className="px-2 bg-white text-gray-500">Or continue with</span>
+          <span className="bg-white px-2 text-muted">Or continue with</span>
         </div>
       </div>
 

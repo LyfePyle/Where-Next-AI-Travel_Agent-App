@@ -2,6 +2,9 @@ import type { TravelNoteKind } from '@/lib/itinerary-travel-note';
 
 export type TimeOfDay = 'morning' | 'afternoon' | 'evening';
 
+/** Whether a block belongs on the Bookings tab. Older saved blocks omit this. */
+export type BlockBooking = 'free' | 'pay_on_arrival' | 'book_ahead';
+
 export interface ItineraryBlock {
   id: string;
   time_of_day: TimeOfDay;
@@ -13,6 +16,10 @@ export interface ItineraryBlock {
   lat?: number;
   /** WGS84 longitude. Omitted on older saved trips until regenerated. */
   lng?: number;
+  /** Set when a day is generated. Missing on plans written before this field. */
+  booking?: BlockBooking;
+  /** Short price note from generation. Not a live fare. */
+  cost_hint?: string;
 }
 
 export interface TripItineraryDay {

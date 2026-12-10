@@ -346,26 +346,36 @@ export default function BookingsTab({
         }
         .bookings-error { font-size: 13px; color: #B91C1C; margin: 0 0 1rem; }
         .bookings-list { display: flex; flex-direction: column; gap: 10px; }
-        .bookings-card { background: #fff; border: 1px solid #EAE3D5; border-radius: 12px; padding: 14px; }
+        .bookings-card { background: #fff; border: 1px solid #EAE3D5; border-radius: 16px; padding: 1.15rem 1.2rem; }
         .bookings-card-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
         .bookings-kicker {
-          font-family: monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #78716C;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+          font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #78716C;
         }
-        .bookings-title { font-size: 15px; font-weight: 600; margin: 3px 0 0; }
+        .bookings-title { font-family: Georgia, "Times New Roman", serif; font-size: 16px; font-weight: 500; margin: 3px 0 0; }
         .bookings-sub { font-size: 13px; color: #57534E; margin: 4px 0 0; }
         .bookings-status {
           flex-shrink: 0; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600;
           border: 1px solid #EAE3D5; background: #F5F0E8; color: #57534E;
         }
-        .bookings-status.is-booked { background: #DCFCE7; border-color: #86EFAC; color: #15803D; }
-        .bookings-actions { display: flex; flex-wrap: nowrap; gap: 8px; margin-top: 12px; align-items: center; }
+        .bookings-status.is-booked { background: transparent; border-color: transparent; color: #78716C; padding-left: 0; padding-right: 0; }
+        .bookings-booked-mark { color: #1C1917; margin-right: 0.35em; }
+        .bookings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
         .bookings-menu { position: relative; flex: 0 0 auto; }
+        .bookings-find, .bookings-more, .bookings-ferry, .bookings-btn, .bookings-text-btn, .bookings-add, .bookings-menu-item {
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
         .bookings-find, .bookings-more {
           min-height: 40px; border-radius: 999px; font-size: 14px; font-weight: 600; cursor: pointer;
         }
         .bookings-find {
           border: 0; background: #1C1917; color: #fff; padding: 0 16px;
-          display: inline-flex; align-items: center; text-decoration: none;
+          display: inline-flex; align-items: center; text-decoration: none; min-height: 44px;
+        }
+        .bookings-ferry {
+          display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+          padding: 0 16px; border-radius: 999px; border: 1px solid #1C1917; background: transparent;
+          color: #1C1917; font-size: 14px; font-weight: 600; text-decoration: none;
         }
         .bookings-more {
           width: 40px; border: 1px solid #EAE3D5; background: #fff; color: #1C1917; font-size: 18px; line-height: 1;
@@ -395,18 +405,20 @@ export default function BookingsTab({
         .bookings-file-link { display: inline-block; margin-top: 4px; font-size: 13px; color: #1C1917; font-weight: 600; }
         .bookings-confirm { font-size: 13px; color: #44403C; }
         .bookings-add {
-          margin-top: 12px; background: transparent; border: 1px dashed #D6CFC4; border-radius: 12px;
-          min-height: 44px; width: 100%; font-size: 14px; font-weight: 600; color: #44403C; cursor: pointer;
+          margin-top: 12px; background: transparent; border: 1px solid #1C1917; border-radius: 999px;
+          min-height: 44px; width: 100%; font-size: 14px; font-weight: 600; color: #1C1917; cursor: pointer;
         }
         .bookings-form { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
         .bookings-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #44403C; }
         .bookings-form input {
-          min-height: 44px; border: 1px solid #D6CFC4; border-radius: 8px; padding: 8px 12px; font-size: 14px;
+          min-height: 44px; border: 1px solid #EAE3D5; border-radius: 12px; padding: 10px 12px; font-size: 16px;
+          background: #fff; color: #1C1917;
         }
-        .bookings-prep { margin-top: 1.75rem; background: #fff; border: 1px solid #EAE3D5; border-radius: 12px; overflow: hidden; }
+        .bookings-prep { margin-top: 1.75rem; background: #fff; border: 1px solid #EAE3D5; border-radius: 16px; overflow: hidden; }
         .bookings-prep h2 {
-          margin: 0; padding: 12px 14px 0; font-size: 12px; font-family: monospace; letter-spacing: 0.08em;
-          text-transform: uppercase; color: #78716C; font-weight: 500;
+          margin: 0; padding: 12px 14px 0; font-size: 12px;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+          letter-spacing: 0.06em; text-transform: uppercase; color: #78716C; font-weight: 600;
         }
         .bookings-check {
           display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid #F5F0E8;
@@ -456,13 +468,20 @@ export default function BookingsTab({
                     )}
                   </div>
                   <span className={`bookings-status${item.status === 'booked' ? ' is-booked' : ''}`}>
-                    {item.status === 'booked' ? 'Booked' : 'To book'}
+                    {item.status === 'booked' ? (
+                      <>
+                        <span className="bookings-booked-mark">✓</span>
+                        Booked
+                      </>
+                    ) : (
+                      'To book'
+                    )}
                   </span>
                 </div>
                 <div className="bookings-actions">
                   {item.link === 'ferry' && item.href ? (
                     <a
-                      className="bookings-find"
+                      className="bookings-ferry"
                       href={item.href}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -489,6 +508,19 @@ export default function BookingsTab({
                       )}
                     </div>
                   ) : null}
+                  <button
+                    type="button"
+                    className="bookings-text-btn"
+                    disabled={busy}
+                    onClick={() => {
+                      void saveStatus(item.itemKey, item.status === 'booked' ? 'to_book' : 'booked', {
+                        title: item.kind === 'custom' ? item.title : undefined,
+                        day_label: item.kind === 'custom' ? item.dayLabel || undefined : undefined,
+                      });
+                    }}
+                  >
+                    {item.status === 'booked' ? 'Mark as to book' : 'Mark as booked'}
+                  </button>
                   <div className="bookings-menu">
                     <button
                       type="button"
@@ -504,20 +536,6 @@ export default function BookingsTab({
                     </button>
                     {moreKey === item.itemKey && (
                       <div className="bookings-popover is-more" role="menu">
-                        <button
-                          type="button"
-                          className="bookings-menu-item"
-                          disabled={busy}
-                          onClick={() => {
-                            setMoreKey(null);
-                            void saveStatus(item.itemKey, item.status === 'booked' ? 'to_book' : 'booked', {
-                              title: item.kind === 'custom' ? item.title : undefined,
-                              day_label: item.kind === 'custom' ? item.dayLabel || undefined : undefined,
-                            });
-                          }}
-                        >
-                          {item.status === 'booked' ? 'Mark as to book' : 'Mark as booked'}
-                        </button>
                         <button
                           type="button"
                           className="bookings-menu-item"

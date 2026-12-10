@@ -130,18 +130,18 @@ export default function AddMorePlaces({
   }
 
   return (
-    <div className="mt-3 pt-3 border-t border-gray-200">
+    <div className="mt-3 pt-3 border-t border-line">
       {places === null ? (
         <button
           type="button"
           onClick={loadNearby}
           disabled={loading}
-          className="text-sm font-medium text-purple-700 hover:text-purple-900 disabled:opacity-60"
+          className="wn-btn-text disabled:opacity-60"
         >
           {loading ? 'Finding nearby places…' : `+ Add more places in ${region}`}
         </button>
       ) : places.length === 0 ? (
-        <p className="text-sm text-gray-600">No extra places found for this region.</p>
+        <p className="text-sm text-muted">No extra places found for this region.</p>
       ) : (
         <div className="flex flex-wrap gap-2">
           {places.map((place) => {
@@ -160,11 +160,7 @@ export default function AddMorePlaces({
                 disabled={already || adding === place.name}
                 onClick={() => addPlace(place)}
                 title={place.reason}
-                className={`rounded-full px-3 py-1.5 text-sm border transition-colors ${
-                  already
-                    ? 'border-purple-300 bg-purple-50 text-purple-800'
-                    : 'border-gray-300 bg-white text-gray-900 hover:border-purple-400'
-                } disabled:opacity-60`}
+                className={`wn-chip disabled:opacity-60 ${already ? 'is-selected' : ''}`}
               >
                 {adding === place.name ? 'Adding…' : place.name}
               </button>
@@ -174,7 +170,7 @@ export default function AddMorePlaces({
       )}
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
       {signIn && (
-        <p className="mt-1 text-sm text-gray-700">
+        <p className="mt-1 text-sm text-body">
           <a href="/auth/login?redirectTo=/suggestions" className="underline">
             Sign in
           </a>{' '}

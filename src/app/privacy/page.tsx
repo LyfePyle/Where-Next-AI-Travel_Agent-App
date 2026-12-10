@@ -39,7 +39,7 @@ export default function PrivacyPage() {
       </p>
 
       <LegalSection heading="1. Information we collect">
-        <h3 className="font-semibold text-gray-900">Information you give us</h3>
+        <h3 className="font-serif font-medium font-semibold text-ink">Information you give us</h3>
         <LegalList
           items={[
             'Account details: your email address and password, or your name, email address and profile photo if you sign in with Google. Passwords are hashed by our authentication provider. We never see them in plain text.',
@@ -48,7 +48,7 @@ export default function PrivacyPage() {
             'Messages to us: anything you send when you contact us.',
           ]}
         />
-        <h3 className="font-semibold text-gray-900">Information collected automatically</h3>
+        <h3 className="font-serif font-medium font-semibold text-ink">Information collected automatically</h3>
         <LegalList
           items={[
             'Usage data: pages visited, device and browser type, approximate location from your IP address, and referring site, collected through Vercel Analytics in aggregate form.',
@@ -94,7 +94,7 @@ export default function PrivacyPage() {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-gray-300">
+              <tr className="border-b border-line">
                 <th className="py-2 pr-4 font-semibold" scope="col">Provider</th>
                 <th className="py-2 pr-4 font-semibold" scope="col">Purpose</th>
                 <th className="py-2 font-semibold" scope="col">What it receives</th>
@@ -102,7 +102,7 @@ export default function PrivacyPage() {
             </thead>
             <tbody>
               {PROVIDERS.map(([provider, purpose, receives]) => (
-                <tr key={provider} className="border-b border-gray-200 align-top">
+                <tr key={provider} className="border-b border-line align-top">
                   <th className="py-2 pr-4 font-medium" scope="row">{provider}</th>
                   <td className="py-2 pr-4">{purpose}</td>
                   <td className="py-2">{receives}</td>

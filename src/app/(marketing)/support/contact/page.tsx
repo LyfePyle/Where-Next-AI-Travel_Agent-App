@@ -77,16 +77,16 @@ export default function ContactPage() {
             <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
               <CheckCircle className="w-10 h-10 text-green-600" />
             </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">
+            <h2 className="font-serif font-medium text-2xl text-ink mb-4">
               We've Got Your Message
             </h2>
-            <p className="text-gray-600 mb-6">
+            <p className="text-body mb-6">
               We usually reply within a couple of days. 
               For urgent issues, you can also reach us at {CONTACT_EMAIL}.
             </p>
-            <div className="bg-blue-50 rounded-2xl p-6">
-              <h3 className="font-semibold text-gray-900 mb-2">What happens next?</h3>
-              <div className="text-sm text-gray-600 space-y-2">
+            <div className="bg-cream rounded-2xl p-6">
+              <h3 className="font-serif font-medium font-semibold text-ink mb-2">What happens next?</h3>
+              <div className="text-sm text-body space-y-2">
                 <p>• We'll review your message and gather any necessary information</p>
                 <p>• A support specialist will email you with a personalized response</p>
                 <p>• For technical issues, we may request additional details or screenshots</p>
@@ -112,7 +112,7 @@ export default function ContactPage() {
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Name */}
             <div>
-              <label htmlFor="name" className="block text-sm font-semibold text-gray-700 mb-2">
+              <label htmlFor="name" className="block text-sm font-semibold text-body mb-2">
                 Your Name *
               </label>
               <input
@@ -122,14 +122,14 @@ export default function ContactPage() {
                 required
                 value={formData.name}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="wn-input w-full px-4 py-3 border border-line rounded-xl focus:ring-2 focus:ring-ink focus:border-transparent"
                 placeholder="Enter your full name"
               />
             </div>
 
             {/* Email */}
             <div>
-              <label htmlFor="email" className="block text-sm font-semibold text-gray-700 mb-2">
+              <label htmlFor="email" className="block text-sm font-semibold text-body mb-2">
                 Email Address *
               </label>
               <input
@@ -139,14 +139,14 @@ export default function ContactPage() {
                 required
                 value={formData.email}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="wn-input w-full px-4 py-3 border border-line rounded-xl focus:ring-2 focus:ring-ink focus:border-transparent"
                 placeholder="your.email@example.com"
               />
             </div>
 
             {/* Topic */}
             <div>
-              <label htmlFor="topic" className="block text-sm font-semibold text-gray-700 mb-2">
+              <label htmlFor="topic" className="block text-sm font-semibold text-body mb-2">
                 What can we help you with? *
               </label>
               <select
@@ -155,7 +155,7 @@ export default function ContactPage() {
                 required
                 value={formData.topic}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="wn-input w-full px-4 py-3 border border-line rounded-xl focus:ring-2 focus:ring-ink focus:border-transparent"
               >
                 <option value="">Select a topic</option>
                 {topics.map((topic) => (
@@ -168,7 +168,7 @@ export default function ContactPage() {
 
             {/* Message */}
             <div>
-              <label htmlFor="message" className="block text-sm font-semibold text-gray-700 mb-2">
+              <label htmlFor="message" className="block text-sm font-semibold text-body mb-2">
                 Message *
               </label>
               <textarea
@@ -178,22 +178,22 @@ export default function ContactPage() {
                 rows={6}
                 value={formData.message}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                className="wn-input w-full px-4 py-3 border border-line rounded-xl focus:ring-2 focus:ring-ink focus:border-transparent resize-none"
                 placeholder="Please describe your question or issue in detail..."
               />
             </div>
 
             {/* Attachments (placeholder) */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
+              <label className="block text-sm font-semibold text-body mb-2">
                 Attachments (optional)
               </label>
-              <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-blue-400 transition-colors cursor-pointer">
-                <Paperclip className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-                <p className="text-sm text-gray-600">
+              <div className="border-2 border-dashed border-line rounded-xl p-6 text-center hover:border-line transition-colors cursor-pointer">
+                <Paperclip className="w-8 h-8 text-muted mx-auto mb-2" />
+                <p className="text-sm text-body">
                   Click to upload screenshots or documents
                 </p>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-xs text-muted mt-1">
                   PNG, JPG, PDF up to 10MB
                 </p>
               </div>
@@ -203,7 +203,7 @@ export default function ContactPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="tap-lg w-full flex items-center justify-center px-8 py-4 bg-purple-600 text-white font-bold rounded-2xl hover:bg-purple-700 disabled:bg-blue-400 disabled:cursor-not-allowed transition-colors"
+              className="wn-btn min-h-[44px] tap-lg w-full flex items-center justify-center px-8 py-4 disabled:cursor-not-allowed"
             >
               {isSubmitting ? (
                 <>
@@ -221,12 +221,12 @@ export default function ContactPage() {
 
           {/* Additional Info */}
           <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-blue-50 rounded-2xl p-6">
+            <div className="bg-cream rounded-2xl p-6">
               <div className="flex items-center mb-3">
-                <Clock className="w-6 h-6 text-blue-600 mr-3" />
-                <h3 className="font-semibold text-gray-900">Response Time</h3>
+                <Clock className="w-6 h-6 text-ink mr-3" />
+                <h3 className="font-serif font-medium font-semibold text-ink">Response Time</h3>
               </div>
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-body">
                 We usually reply within a couple of days.
               </p>
             </div>
@@ -234,9 +234,9 @@ export default function ContactPage() {
             <div className="bg-green-50 rounded-2xl p-6">
               <div className="flex items-center mb-3">
                 <Mail className="w-6 h-6 text-green-600 mr-3" />
-                <h3 className="font-semibold text-gray-900">Direct Email</h3>
+                <h3 className="font-serif font-medium font-semibold text-ink">Direct Email</h3>
               </div>
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-body">
                 For urgent matters, email us directly at{' '}
                 <a href={`mailto:${CONTACT_EMAIL}`} className="text-green-700 font-medium hover:underline">
                   {CONTACT_EMAIL}

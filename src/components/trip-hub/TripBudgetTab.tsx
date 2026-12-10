@@ -52,13 +52,13 @@ export default function TripBudgetTab({
   const hasBudget = typeof budgetAmount === 'number' && budgetAmount > 0;
 
   return (
-    <div style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
+    <div>
       <p className="mb-5 text-sm leading-relaxed text-[#78716C]">
         Planning estimates for this trip. Expense logging unlocks on your start date.
       </p>
 
-      <div className="mb-5 rounded-xl border border-[#EAE3D5] bg-white p-5 text-center">
-        <div className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C]">
+      <div className="wn-card mb-5 text-center">
+        <div className="wn-kicker mb-1">
           Estimated budget
         </div>
         <div className="text-4xl font-bold text-[#1C1917]">
@@ -68,11 +68,11 @@ export default function TripBudgetTab({
 
       {hasBudget && (
         <div className="mb-5">
-          <div className="mb-2 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C]">
+          <div className="wn-kicker mb-2 flex items-center gap-2">
             Category breakdown
             <span className="h-px flex-1 bg-[#EAE3D5]" />
           </div>
-          <div className="space-y-3 rounded-xl border border-[#EAE3D5] bg-white p-4">
+          <div className="wn-card space-y-3">
             {EXPENSE_CATEGORIES.map((cat) => {
               const amount = budgeted[cat];
               const pct = budgetAmount > 0 ? (amount / budgetAmount) * 100 : 0;
@@ -80,7 +80,7 @@ export default function TripBudgetTab({
                 <div key={cat}>
                   <div className="mb-1 flex items-center justify-between text-sm">
                     <span className="font-medium">{EXPENSE_CATEGORY_LABELS[cat]}</span>
-                    <span className="font-mono text-xs">
+                    <span className="wn-meta">
                       {formatUsd(amount)} · {Math.round(pct)}%
                     </span>
                   </div>
@@ -97,7 +97,7 @@ export default function TripBudgetTab({
         </div>
       )}
 
-      <div className="mb-5 rounded-xl border border-[#EAE3D5] bg-white p-4 text-sm text-[#57534E]">
+      <div className="wn-card mb-5 text-sm text-[#57534E]">
         These figures are estimates to help you plan. Actual costs vary by season, booking
         timing, and how you travel. Remaining during the trip subtracts logged expenses from
         your saved budget — not the AI estimated total.
@@ -167,8 +167,8 @@ function BudgetCalculator({
   }
 
   return (
-    <form onSubmit={(event) => void save(event)} className="rounded-xl border border-[#EAE3D5] bg-white p-4">
-      <h2 className="m-0 mb-3 text-lg font-medium text-[#1C1917]">Budget calculator</h2>
+    <form onSubmit={(event) => void save(event)} className="wn-card">
+      <h2 className="m-0 mb-3 font-serif text-lg font-medium text-[#1C1917]">Budget calculator</h2>
       <label className="block text-sm text-[#44403C]">
         Total budget (USD)
         <input
@@ -176,7 +176,7 @@ function BudgetCalculator({
           min={0}
           value={total}
           onChange={(event) => setTotal(event.target.value)}
-          className="mt-1 w-full min-h-[44px] rounded-lg border border-[#EAE3D5] px-3 text-base text-[#1C1917]"
+          className="wn-input mt-1"
         />
       </label>
       <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
@@ -196,7 +196,7 @@ function BudgetCalculator({
       <button
         type="submit"
         disabled={saving}
-        className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#1C1917] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-70"
+        className="wn-btn mt-4 disabled:opacity-70"
       >
         {saving ? 'Saving…' : 'Save budget'}
       </button>

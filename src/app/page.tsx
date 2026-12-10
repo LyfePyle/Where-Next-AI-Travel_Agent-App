@@ -258,64 +258,61 @@ export default function NewHomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-cream">
       
       {/* Chat-First Hero */}
-      <section className="relative overflow-x-clip bg-gradient-to-b from-blue-50 via-white to-white py-12 sm:py-16 md:py-24 lg:py-28">
-        <div className="pointer-events-none absolute -top-24 right-0 h-64 w-64 rounded-full bg-purple-200/40 blur-3xl" aria-hidden />
-        <div className="pointer-events-none absolute -bottom-24 left-0 h-64 w-64 rounded-full bg-blue-200/40 blur-3xl max-sm:hidden" aria-hidden />
+      <section className="relative overflow-x-clip bg-cream py-12 sm:py-16 md:py-24 lg:py-28">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative w-full min-w-0">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
             <div className="relative z-10 text-left min-w-0">
-              <p className="inline-flex items-center gap-2 px-4 py-2 bg-white shadow-sm rounded-full text-sm font-semibold text-purple-700 border border-purple-100">
+              <p className="inline-flex items-center gap-2 px-4 py-2 bg-white shadow-sm rounded-full text-sm font-semibold text-ink border border-line">
                 <MessageCircle className="h-4 w-4" />
                 Trip planning you can actually change
               </p>
-              <h2 className="text-3xl md:text-5xl lg:text-6xl font-black text-gray-900 mt-5 mb-4 leading-[1.05]">
+              <h2 className="font-serif font-medium text-3xl md:text-5xl lg:text-6xl text-ink mt-5 mb-4 leading-[1.05]">
                 Plan a multi-stop trip.
-                <span className="block text-blue-600">Then just tell it what to fix.</span>
+                <span className="block text-ink">Then just tell it what to fix.</span>
               </h2>
-              <p className="text-lg md:text-xl text-gray-600 mb-8 max-w-2xl">
+              <p className="text-lg md:text-xl text-body mb-8 max-w-2xl">
                 Where Next helps you discover destinations, chain dates across countries, and build a day-by-day starting point — then refine everything in chat, not by starting over.
               </p>
 
               <form onSubmit={handlePromptSubmit} className="max-w-3xl">
-                <div className="bg-white/95 backdrop-blur border border-gray-200 rounded-2xl p-2.5 shadow-2xl shadow-purple-100/50 space-y-3">
+                <div className="bg-white backdrop-blur border border-line rounded-2xl p-2.5 shadow-2xl space-y-3">
                   <div className="flex flex-col sm:flex-row items-stretch gap-3">
                     <div className="relative flex-1 min-w-0">
-                      <Compass className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-purple-500/70 pointer-events-none" />
                       <input
                         value={prompt}
                         onChange={(event) => setPrompt(event.target.value)}
                         placeholder="e.g. 3 weeks in Indonesia and Thailand — temples, food, not too rushed"
-                        className="w-full pl-11 pr-4 py-3 text-base md:text-lg rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/40 placeholder:text-gray-400"
+                        className="wn-input"
                       />
                     </div>
                     {isGenerating ? (
                       <button
                         type="button"
                         disabled
-                        className="inline-flex items-center justify-center shrink-0 px-6 py-3 min-h-[44px] bg-purple-300 text-white text-base md:text-lg font-semibold rounded-xl cursor-not-allowed shadow-md shadow-purple-200/60"
+                        className="wn-btn min-h-[44px] shrink-0 cursor-not-allowed disabled:opacity-50"
                       >
                         Planning...
                       </button>
                     ) : prompt.trim() ? (
                       <button
                         type="submit"
-                        className="inline-flex items-center justify-center shrink-0 px-6 py-3 min-h-[44px] bg-purple-600 text-white text-base md:text-lg font-semibold rounded-xl hover:bg-purple-700 transition-colors shadow-md shadow-purple-200/60 touch-manipulation cursor-pointer"
+                        className="wn-btn min-h-[44px] inline-flex items-center justify-center shrink-0 px-6 py-3 min-h-[44px] text-base md:text-lg touch-manipulation cursor-pointer"
                       >
                         Plan my trip
                       </button>
                     ) : (
                       <Link
                         href="/plan-trip"
-                        className="inline-flex items-center justify-center shrink-0 px-6 py-3 min-h-[44px] bg-purple-600 text-white text-base md:text-lg font-semibold rounded-xl hover:bg-purple-700 transition-colors shadow-md shadow-purple-200/60 touch-manipulation cursor-pointer no-underline"
+                        className="wn-btn min-h-[44px] inline-flex items-center justify-center shrink-0 px-6 py-3 min-h-[44px] text-base md:text-lg touch-manipulation cursor-pointer no-underline"
                       >
                         Plan my trip
                       </Link>
                     )}
                   </div>
-                  <div className="flex flex-wrap gap-2 text-sm text-purple-700 px-0.5">
+                  <div className="flex flex-wrap gap-2 text-sm text-ink px-0.5">
                     {[
                       'I don\'t know where to go yet — help me narrow it down',
                       '6 countries in Southeast Asia, ~6 weeks, mid budget',
@@ -326,7 +323,7 @@ export default function NewHomePage() {
                         key={chip}
                         type="button"
                         onClick={() => setPrompt(chip)}
-                        className="px-4 py-2.5 min-h-[44px] rounded-full bg-white/95 border border-purple-100 hover:bg-purple-50 active:bg-purple-100 transition-colors shadow-sm touch-manipulation cursor-pointer text-left"
+                        className="wn-chip min-h-[44px] text-left"
                       >
                         {chip}
                       </button>
@@ -334,20 +331,20 @@ export default function NewHomePage() {
                   </div>
                 </div>
                 {!prompt.trim() && !isGenerating && (
-                  <p className="mt-2 text-sm text-gray-500">
+                  <p className="mt-2 text-sm text-muted">
                     Tap a suggestion above or type in the box — then Plan my trip runs AI here, or opens the full planner.
                   </p>
                 )}
                 <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
                   <Link
                     href="/auth/register"
-                    className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors shadow-md shrink-0"
+                    className="wn-btn min-h-[44px] inline-flex items-center justify-center gap-2 text-sm px-5 py-2.5 shrink-0"
                   >
                     Sign up free →
                   </Link>
                   <Link
                     href="/auth/login"
-                    className="text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors py-1"
+                    className="text-sm font-medium text-muted hover:text-ink transition-colors py-1"
                   >
                     Already have an account? Sign in
                   </Link>
@@ -356,11 +353,11 @@ export default function NewHomePage() {
 
               {(aiResponse || aiError) && (
                 <div className="mt-10 max-w-5xl text-left">
-                  <div className="rounded-3xl border border-purple-100 bg-white shadow-lg overflow-hidden">
+                  <div className="rounded-3xl border border-line bg-white shadow-lg overflow-hidden">
                     <div className="flex flex-col lg:flex-row">
                       <div className="flex-1 p-6 lg:p-8">
                         <div className="flex items-center justify-between mb-4">
-                          <div className="text-sm font-semibold text-purple-700">
+                          <div className="text-sm font-semibold text-ink">
                             {aiError ? 'We hit a snag' : 'Your AI Trip Plan'}
                           </div>
                           <div className={`text-xs px-3 py-1 rounded-full ${
@@ -370,14 +367,14 @@ export default function NewHomePage() {
                           </div>
                         </div>
                         <p className={`whitespace-pre-line text-base leading-relaxed ${
-                          aiError ? 'text-red-700' : 'text-gray-700'
+                          aiError ? 'text-red-700' : 'text-body'
                         }`}>
                           {aiError ?? aiResponse}
                         </p>
                       </div>
 
-                      <div className="lg:w-80 bg-gradient-to-b from-purple-50 to-white border-t lg:border-t-0 lg:border-l border-purple-100 p-6">
-                        <div className="text-xs font-semibold text-gray-600 mb-3">Quick Snapshot</div>
+                      <div className="lg:w-80 bg-cream border-t lg:border-t-0 lg:border-l border-line p-6">
+                        <div className="text-xs font-semibold text-body mb-3">Quick Snapshot</div>
                         <div className="grid grid-cols-2 gap-3">
                           {[
                             { label: 'Trip Length', value: planHints.tripLength },
@@ -385,16 +382,16 @@ export default function NewHomePage() {
                             { label: 'Style', value: planHints.style },
                             { label: 'Pace', value: planHints.pace }
                           ].map((item) => (
-                            <div key={item.label} className="rounded-2xl bg-white border border-gray-100 p-3 shadow-sm">
-                              <div className="text-[11px] text-gray-500">{item.label}</div>
-                              <div className="text-sm font-semibold text-gray-900 mt-1">{item.value}</div>
+                            <div key={item.label} className="rounded-2xl bg-white border border-line p-3 shadow-sm">
+                              <div className="text-[11px] text-muted">{item.label}</div>
+                              <div className="text-sm font-semibold text-ink mt-1">{item.value}</div>
                             </div>
                           ))}
                         </div>
                         <button
                           type="button"
                           onClick={handleOpenRouteMap}
-                          className="mt-4 w-full rounded-2xl bg-purple-600 text-white px-4 py-3 text-sm font-semibold text-center hover:bg-purple-700 transition-colors shadow-md"
+                          className="wn-btn min-h-[44px] mt-4 w-full px-4 py-3 text-sm text-center"
                         >
                           Suggested Route Map
                         </button>
@@ -402,21 +399,21 @@ export default function NewHomePage() {
                     </div>
 
                     {!aiError && (
-                      <div className="border-t border-purple-100 bg-white px-6 lg:px-8 py-6">
+                      <div className="border-t border-line bg-white px-6 lg:px-8 py-6">
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                           <div className="lg:col-span-2">
                             <div className="flex items-center justify-between mb-3">
-                              <div className="text-sm font-semibold text-gray-900">Route Overview</div>
-                              <div className="text-xs text-gray-500">Map preview</div>
+                              <div className="text-sm font-semibold text-ink">Route Overview</div>
+                              <div className="text-xs text-muted">Map preview</div>
                             </div>
-                            <div className="relative rounded-3xl bg-gradient-to-br from-blue-50 via-white to-purple-50 border border-blue-100 p-6 min-h-[220px] overflow-hidden">
+                            <div className="relative rounded-3xl bg-cream border border-line p-6 min-h-[220px] overflow-hidden">
                               <div className="absolute inset-0 opacity-10">
-                                <div className="absolute left-8 top-10 h-24 w-24 rounded-full bg-purple-300"></div>
-                                <div className="absolute right-10 top-16 h-32 w-32 rounded-full bg-blue-300"></div>
+                                <div className="absolute left-8 top-10 h-24 w-24 rounded-full bg-ink"></div>
+                                <div className="absolute right-10 top-16 h-32 w-32 rounded-full bg-ink"></div>
                                 <div className="absolute left-1/2 bottom-8 h-20 w-20 rounded-full bg-emerald-300"></div>
                               </div>
                               <div className="relative">
-                                <div className="flex items-center justify-between text-xs text-gray-600 mb-4">
+                                <div className="flex items-center justify-between text-xs text-body mb-4">
                                   <span>Start</span>
                                   <span>Highlights</span>
                                   <span>Finish</span>
@@ -424,24 +421,24 @@ export default function NewHomePage() {
                                 <div className="flex items-center gap-4">
                                   {routeStops.map((stop, index) => (
                                     <div key={`${stop}-${index}`} className="flex-1 min-w-0">
-                                      <div className="h-2 rounded-full bg-gradient-to-r from-purple-500 to-blue-500"></div>
-                                      <div className="mt-2 text-xs text-gray-700 font-medium truncate" title={stop}>
+                                      <div className="h-2 rounded-full bg-ink"></div>
+                                      <div className="mt-2 text-xs text-body font-medium truncate" title={stop}>
                                         {index + 1}. {stop}
                                       </div>
                                     </div>
                                   ))}
                                 </div>
-                                <div className="mt-6 grid grid-cols-2 gap-3 text-xs text-gray-600">
-                                  <div className="rounded-2xl bg-white/80 border border-gray-100 px-3 py-2">
+                                <div className="mt-6 grid grid-cols-2 gap-3 text-xs text-body">
+                                  <div className="rounded-2xl bg-white border border-line px-3 py-2">
                                     ✈️ Flights: 2 hops
                                   </div>
-                                  <div className="rounded-2xl bg-white/80 border border-gray-100 px-3 py-2">
+                                  <div className="rounded-2xl bg-white border border-line px-3 py-2">
                                     🚉 Overland: 9 legs
                                   </div>
-                                  <div className="rounded-2xl bg-white/80 border border-gray-100 px-3 py-2">
+                                  <div className="rounded-2xl bg-white border border-line px-3 py-2">
                                     🧭 Highlights: 6
                                   </div>
-                                  <div className="rounded-2xl bg-white/80 border border-gray-100 px-3 py-2">
+                                  <div className="rounded-2xl bg-white border border-line px-3 py-2">
                                     ⛰️ Adventure score: 8.7
                                   </div>
                                 </div>
@@ -450,21 +447,21 @@ export default function NewHomePage() {
                           </div>
 
                           <div className="space-y-4">
-                            <div className="rounded-3xl border border-gray-100 bg-white p-5 shadow-sm">
-                              <div className="text-sm font-semibold text-gray-900 mb-3">Budget Split</div>
+                            <div className="rounded-3xl border border-line bg-white p-5 shadow-sm">
+                              <div className="text-sm font-semibold text-ink mb-3">Budget Split</div>
                               <div className="space-y-3">
                                 {[
-                                  { label: 'Flights', value: 45, color: 'bg-purple-500' },
-                                  { label: 'Stays', value: 30, color: 'bg-blue-500' },
+                                  { label: 'Flights', value: 45, color: 'bg-ink' },
+                                  { label: 'Stays', value: 30, color: 'bg-ink' },
                                   { label: 'Experiences', value: 15, color: 'bg-emerald-500' },
                                   { label: 'Food', value: 10, color: 'bg-amber-500' }
                                 ].map((item) => (
                                   <div key={item.label}>
-                                    <div className="flex items-center justify-between text-xs text-gray-600 mb-1">
+                                    <div className="flex items-center justify-between text-xs text-body mb-1">
                                       <span>{item.label}</span>
                                       <span>{item.value}%</span>
                                     </div>
-                                    <div className="h-2 rounded-full bg-gray-100">
+                                    <div className="h-2 rounded-full bg-cream">
                                       <div className={`h-2 rounded-full ${item.color}`} style={{ width: `${item.value}%` }} />
                                     </div>
                                   </div>
@@ -472,26 +469,26 @@ export default function NewHomePage() {
                               </div>
                             </div>
 
-                            <div className="rounded-3xl border border-gray-100 bg-white p-5 shadow-sm">
-                              <div className="text-sm font-semibold text-gray-900 mb-3">Travel Energy</div>
+                            <div className="rounded-3xl border border-line bg-white p-5 shadow-sm">
+                              <div className="text-sm font-semibold text-ink mb-3">Travel Energy</div>
                               <div className="flex items-end gap-3 h-28">
                                 {[40, 65, 55, 80, 60].map((height, index) => (
                                   <div key={`energy-${index}`} className="flex-1">
                                     <div
-                                      className="w-full rounded-2xl bg-gradient-to-t from-purple-600 to-purple-300"
+                                      className="w-full rounded-2xl bg-ink"
                                       style={{ height: `${height}%` }}
                                     />
                                   </div>
                                 ))}
                               </div>
-                              <div className="mt-3 text-xs text-gray-500">Daily activity rhythm</div>
+                              <div className="mt-3 text-xs text-muted">Daily activity rhythm</div>
                             </div>
                           </div>
                         </div>
 
-                        <div className="border-t border-purple-100 px-6 lg:px-8 py-5 bg-gradient-to-r from-purple-50/80 to-white">
+                        <div className="border-t border-line px-6 lg:px-8 py-5 bg-cream">
                           <div className="flex flex-col sm:flex-row flex-wrap gap-3 sm:items-center sm:justify-between">
-                            <p className="text-sm text-gray-600">
+                            <p className="text-sm text-body">
                               Like this plan? Save it to your account or start booking.
                             </p>
                             <div className="flex flex-wrap gap-2 items-center">
@@ -499,7 +496,7 @@ export default function NewHomePage() {
                                 type="button"
                                 onClick={handleSaveTrip}
                                 disabled={saving || !aiResponse}
-                                className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white text-sm font-semibold rounded-xl hover:bg-slate-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                className="wn-btn min-h-[44px] flex items-center gap-2 px-5 py-2.5 text-sm disabled:opacity-40 disabled:cursor-not-allowed"
                               >
                                 {saving ? (
                                   <>
@@ -520,13 +517,13 @@ export default function NewHomePage() {
                               </button>
                               <Link
                                 href="/plan-trip"
-                                className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border-2 border-purple-600 text-purple-700 text-sm font-semibold hover:bg-purple-50 transition-colors"
+                                className="wn-btn-outline min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 text-sm"
                               >
                                 Book flights
                               </Link>
                               <Link
                                 href="/dashboard"
-                                className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold text-gray-600 hover:text-gray-900 underline-offset-4 hover:underline"
+                                className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold text-body hover:text-ink underline-offset-4 hover:underline"
                               >
                                 View dashboard
                               </Link>
@@ -536,7 +533,7 @@ export default function NewHomePage() {
                             <p className="text-sm text-red-500 mt-2">
                               {saveError}{' '}
                               {/sign in/i.test(saveError) && (
-                                <Link href="/auth/login?next=/" className="font-semibold text-purple-700 hover:underline">
+                                <Link href="/auth/login?next=/" className="font-semibold text-ink hover:underline">
                                   Sign in
                                 </Link>
                               )}
@@ -553,48 +550,46 @@ export default function NewHomePage() {
             </div>
 
             <div className="relative min-w-0">
-              <div className="pointer-events-none absolute -top-8 left-0 h-24 w-24 rounded-2xl bg-purple-200/60 blur-2xl max-sm:hidden" aria-hidden />
-              <div className="pointer-events-none absolute -bottom-10 right-0 h-32 w-32 rounded-full bg-blue-200/60 blur-3xl max-sm:hidden" aria-hidden />
               <div className="relative space-y-4">
-                <div className="rounded-3xl border border-purple-100 bg-white/90 p-6 shadow-2xl shadow-purple-100/50">
+                <div className="rounded-3xl border border-line bg-white p-6 shadow-2xl">
                   <div className="flex items-center justify-between mb-4">
-                    <div className="text-sm font-semibold text-gray-900">See it change in chat</div>
-                    <span className="text-xs text-purple-700 bg-purple-100 px-2 py-1 rounded-full">How it works</span>
+                    <div className="text-sm font-semibold text-ink">See it change in chat</div>
+                    <span className="text-xs text-ink bg-cream px-2 py-1 rounded-full">How it works</span>
                   </div>
                   <div className="space-y-3 text-sm">
                     <div className="flex justify-end">
-                      <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-slate-900 text-white px-4 py-2.5 text-[13px] leading-snug">
+                      <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-ink px-4 py-2.5 text-[13px] leading-snug text-white">
                         Swap Chiang Mai for Chiang Rai — same number of nights
                       </div>
                     </div>
                     <div className="flex justify-start">
-                      <div className="max-w-[90%] rounded-2xl rounded-tl-sm bg-purple-50 border border-purple-100 text-gray-800 px-4 py-2.5 text-[13px] leading-snug">
+                      <div className="max-w-[90%] rounded-2xl rounded-tl-sm bg-cream border border-line text-ink px-4 py-2.5 text-[13px] leading-snug">
                         Done — Chiang Rai is in. Day 2–4 blocks updated; dates still flow to Siem Reap.
                       </div>
                     </div>
                     <div className="flex justify-end">
-                      <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-slate-900 text-white px-4 py-2.5 text-[13px] leading-snug">
+                      <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-ink px-4 py-2.5 text-[13px] leading-snug text-white">
                         Put Langkawi last
                       </div>
                     </div>
                     <div className="flex justify-start">
-                      <div className="max-w-[90%] rounded-2xl rounded-tl-sm bg-purple-50 border border-purple-100 text-gray-800 px-4 py-2.5 text-[13px] leading-snug">
+                      <div className="max-w-[90%] rounded-2xl rounded-tl-sm bg-cream border border-line text-ink px-4 py-2.5 text-[13px] leading-snug">
                         Moved Langkawi to the final stop. Route and nights recalculated.
                       </div>
                     </div>
                   </div>
-                  <div className="mt-5 flex items-center gap-3 text-xs text-gray-500">
-                    <MessageCircle className="h-4 w-4 text-purple-600" />
+                  <div className="mt-5 flex items-center gap-3 text-xs text-muted">
+                    <MessageCircle className="h-4 w-4 text-ink" />
                     Stops • dates • day blocks — all editable
                   </div>
                 </div>
 
-                <div className="rounded-3xl border border-gray-100 bg-white p-5 shadow-lg">
-                  <div className="text-xs text-gray-500 mb-2">6-stop route</div>
-                  <div className="text-sm font-semibold text-gray-900 leading-relaxed">
+                <div className="rounded-3xl border border-line bg-white p-5 shadow-lg">
+                  <div className="text-xs text-muted mb-2">6-stop route</div>
+                  <div className="text-sm font-semibold text-ink leading-relaxed">
                     Jakarta → Bali → Chiang Rai → Siem Reap → Phuket → Langkawi
                   </div>
-                  <div className="mt-2 text-xs text-gray-500">Dates cascade automatically</div>
+                  <div className="mt-2 text-xs text-muted">Dates cascade automatically</div>
                 </div>
               </div>
             </div>
@@ -605,20 +600,20 @@ export default function NewHomePage() {
       {/* Core Flow Strip removed per request */}
 
       {/* Where To Go Next */}
-      <section className="py-12 md:py-16 lg:py-20 bg-gradient-to-b from-blue-50 to-white">
+      <section className="py-12 md:py-16 lg:py-20 bg-cream">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8 md:mb-12">
             <div className="text-center md:text-left">
-              <h2 className="text-2xl md:text-3xl lg:text-4xl font-bold text-gray-900 mb-3">
+              <h2 className="font-serif font-medium text-2xl md:text-3xl lg:text-4xl text-ink mb-3">
                 Need a starting point?
               </h2>
-              <p className="text-lg text-gray-600 max-w-2xl">
+              <p className="text-lg text-body max-w-2xl">
                 Pick a destination — we&apos;ll pre-fill the planner with highlights, sample days, and vibe tags. Not a finished trip, just a real head start.
               </p>
             </div>
             <Link
               href="/plan-trip"
-              className="inline-flex items-center justify-center px-4 py-2 rounded-full border border-purple-200 text-purple-700 font-semibold hover:bg-purple-50 transition-colors"
+              className="wn-btn-outline min-h-[44px]"
             >
               Start planning
               <ArrowRight className="ml-2 h-4 w-4" />
@@ -634,51 +629,51 @@ export default function NewHomePage() {
       <section id="features" className="py-12 md:py-20 lg:py-24 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12 md:mb-16 lg:mb-20">
-            <h2 className="text-2xl md:text-4xl lg:text-5xl font-black text-gray-900 mb-4 md:mb-6">
+            <h2 className="font-serif font-medium text-2xl md:text-4xl lg:text-5xl text-ink mb-4 md:mb-6">
               Built for real trips, not PDFs
             </h2>
-            <p className="text-lg md:text-xl text-gray-600 max-w-3xl mx-auto">
+            <p className="text-lg md:text-xl text-body max-w-3xl mx-auto">
               Most planners give you a wall of text. Where Next gives you a trip you can work with.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8">
             <div className="text-center group hover:scale-[1.02] transition-all duration-300 flex flex-col">
-              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-purple-100 rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8 group-hover:bg-purple-200 transition-colors">
-                <Compass className="h-10 w-10 lg:h-12 lg:w-12 text-purple-600" />
+              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-cream rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8 group-hover:bg-cream transition-colors">
+                <Compass className="h-10 w-10 lg:h-12 lg:w-12 text-ink" />
               </div>
-              <h3 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-4 lg:mb-6">Discover, then narrow down</h3>
-              <p className="text-base lg:text-lg text-gray-600 leading-relaxed flex-grow">
+              <h3 className="font-serif font-medium text-2xl lg:text-3xl text-ink mb-4 lg:mb-6">Discover, then narrow down</h3>
+              <p className="text-base lg:text-lg text-body leading-relaxed flex-grow">
                 Not sure where to go? Describe your vibe, budget, and timing — the AI suggests options and tradeoffs, instead of jumping straight to &ldquo;here&apos;s Bali.&rdquo;
               </p>
             </div>
 
             <div className="text-center group hover:scale-[1.02] transition-all duration-300 flex flex-col">
-              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-purple-100 rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8 group-hover:bg-purple-200 transition-colors">
-                <Globe className="h-10 w-10 lg:h-12 lg:w-12 text-purple-600" />
+              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-cream rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8 group-hover:bg-cream transition-colors">
+                <Globe className="h-10 w-10 lg:h-12 lg:w-12 text-ink" />
               </div>
-              <h3 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-4 lg:mb-6">Multi-country trips that flow</h3>
-              <p className="text-base lg:text-lg text-gray-600 leading-relaxed flex-grow">
+              <h3 className="font-serif font-medium text-2xl lg:text-3xl text-ink mb-4 lg:mb-6">Multi-country trips that flow</h3>
+              <p className="text-base lg:text-lg text-body leading-relaxed flex-grow">
                 Add stops across borders; nights and dates cascade automatically. No spreadsheet math when you shift one city.
               </p>
             </div>
 
             <div className="text-center group hover:scale-[1.02] transition-all duration-300 flex flex-col">
-              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-purple-100 rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8 group-hover:bg-purple-200 transition-colors">
-                <Calendar className="h-10 w-10 lg:h-12 lg:w-12 text-purple-600" />
+              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-cream rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8 group-hover:bg-cream transition-colors">
+                <Calendar className="h-10 w-10 lg:h-12 lg:w-12 text-ink" />
               </div>
-              <h3 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-4 lg:mb-6">A starting point you can edit</h3>
-              <p className="text-base lg:text-lg text-gray-600 leading-relaxed flex-grow">
+              <h3 className="font-serif font-medium text-2xl lg:text-3xl text-ink mb-4 lg:mb-6">A starting point you can edit</h3>
+              <p className="text-base lg:text-lg text-body leading-relaxed flex-grow">
                 Day-by-day blocks (morning / afternoon / evening) you add, remove, or tweak — not a single blob of AI prose.
               </p>
             </div>
 
             <div className="text-center group hover:scale-[1.02] transition-all duration-300 flex flex-col">
-              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-purple-100 rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8 group-hover:bg-purple-200 transition-colors">
-                <MessageCircle className="h-10 w-10 lg:h-12 lg:w-12 text-purple-600" />
+              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-cream rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8 group-hover:bg-cream transition-colors">
+                <MessageCircle className="h-10 w-10 lg:h-12 lg:w-12 text-ink" />
               </div>
-              <h3 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-4 lg:mb-6">Just tell it what to change</h3>
-              <p className="text-base lg:text-lg text-gray-600 leading-relaxed flex-grow">
+              <h3 className="font-serif font-medium text-2xl lg:text-3xl text-ink mb-4 lg:mb-6">Just tell it what to change</h3>
+              <p className="text-base lg:text-lg text-body leading-relaxed flex-grow">
                 &ldquo;Swap these two cities.&rdquo; &ldquo;Add fishing on day 3.&rdquo; &ldquo;Move Langkawi last.&rdquo; Chat updates the plan — you don&apos;t replan from scratch.
               </p>
             </div>
@@ -687,51 +682,51 @@ export default function NewHomePage() {
       </section>
 
       {/* Founder note + tech credits */}
-      <section className="py-16 bg-gray-50">
+      <section className="py-16 bg-cream">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-6">Why I built this</h2>
-          <p className="text-base md:text-lg text-gray-600 leading-relaxed mb-4">
+          <h2 className="font-serif font-medium text-2xl md:text-3xl text-ink mb-6">Why I built this</h2>
+          <p className="text-base md:text-lg text-body leading-relaxed mb-4">
             I planned my own Indonesia trip with AI — one of the best trips I&apos;ve taken — and spent way too long copying suggestions into spreadsheets, fixing dates by hand, and re-prompting when I changed my mind.
           </p>
-          <p className="text-base md:text-lg text-gray-600 leading-relaxed mb-6">
+          <p className="text-base md:text-lg text-body leading-relaxed mb-6">
             Where Next is the tool I wished I had: honest suggestions, multi-stop dates that stay in sync, and a chat that actually edits your trip instead of generating a new essay.
           </p>
-          <p className="text-sm text-gray-500 mb-10">— Evan, solo founder · pre-launch</p>
-          <p className="text-gray-600 text-sm font-medium mb-4">Built with</p>
+          <p className="text-sm text-muted mb-10">— Evan, solo founder · pre-launch</p>
+          <p className="text-body text-sm font-medium mb-4">Built with</p>
           <div className="flex flex-wrap justify-center items-center gap-10 lg:gap-14">
-            <span className="text-xl font-bold tracking-tight text-gray-800">OpenAI</span>
+            <span className="text-xl font-bold tracking-tight text-ink">OpenAI</span>
             <span className="text-xl font-bold tracking-tight text-[#3ecf8e]">Supabase</span>
           </div>
         </div>
       </section>
 
       {/* Decorative Break */}
-      <div className="h-24 bg-blue-100"></div>
+      <div className="h-24 bg-cream"></div>
 
       {/* Why Choose Where Next Section - Enhanced with Golden Ratio */}
-      <section className="py-20 lg:py-32 bg-slate-50">
+      <section className="py-20 lg:py-32 bg-cream">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Header with Golden Ratio spacing */}
           <div className="text-center mb-16 lg:mb-24">
-            <h2 className="text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-4 lg:mb-6">
+            <h2 className="font-serif font-medium text-4xl lg:text-5xl xl:text-6xl text-ink mb-4 lg:mb-6">
               From plan to trip hub
             </h2>
-            <p className="text-lg lg:text-xl xl:text-2xl text-gray-600 max-w-3xl lg:max-w-4xl mx-auto leading-relaxed">
+            <p className="text-lg lg:text-xl xl:text-2xl text-body max-w-3xl lg:max-w-4xl mx-auto leading-relaxed">
               Save your route, refine it in chat, and book through partners when you&apos;re ready.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 max-w-6xl mx-auto">
             <div className="bg-white rounded-3xl p-8 lg:p-10 xl:p-12 text-center shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-[1.02] flex flex-col min-h-[420px] lg:min-h-[480px]">
-              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-purple-100 rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8">
-                <MessageCircle className="h-10 w-10 lg:h-12 lg:w-12 text-purple-600" />
+              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-cream rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8">
+                <MessageCircle className="h-10 w-10 lg:h-12 lg:w-12 text-ink" />
               </div>
-              <h3 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-4 lg:mb-6">Chat that edits your trip</h3>
-              <p className="text-base lg:text-lg text-gray-600 leading-relaxed mb-6 lg:mb-8 flex-grow">
+              <h3 className="font-serif font-medium text-2xl lg:text-3xl text-ink mb-4 lg:mb-6">Chat that edits your trip</h3>
+              <p className="text-base lg:text-lg text-body leading-relaxed mb-6 lg:mb-8 flex-grow">
                 Reorder stops, change nights, add activities — in plain English, inside your saved trip.
               </p>
               <div className="flex justify-center mt-auto">
-                <Link href="/auth/login?next=/dashboard" className="inline-flex items-center justify-center w-48 h-12 px-6 py-3 bg-stone-900 text-white font-semibold rounded-xl hover:bg-stone-800 transition-all duration-200 shadow-md hover:shadow-lg">
+                <Link href="/auth/login?next=/dashboard" className="wn-btn min-h-[44px] inline-flex items-center justify-center w-48 h-12 px-6 py-3">
                   See Trip Hub
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Link>
@@ -739,15 +734,15 @@ export default function NewHomePage() {
             </div>
 
             <div className="bg-white rounded-3xl p-8 lg:p-10 xl:p-12 text-center shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-[1.02] flex flex-col min-h-[420px] lg:min-h-[480px]">
-              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-purple-100 rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8">
-                <Plane className="h-10 w-10 lg:h-12 lg:w-12 text-purple-600" />
+              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-cream rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8">
+                <Plane className="h-10 w-10 lg:h-12 lg:w-12 text-ink" />
               </div>
-              <h3 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-4 lg:mb-6">Book when you&apos;re ready</h3>
-              <p className="text-base lg:text-lg text-gray-600 leading-relaxed mb-6 lg:mb-8 flex-grow">
+              <h3 className="font-serif font-medium text-2xl lg:text-3xl text-ink mb-4 lg:mb-6">Book when you&apos;re ready</h3>
+              <p className="text-base lg:text-lg text-body leading-relaxed mb-6 lg:mb-8 flex-grow">
                 We link out to trusted booking partners like Booking.com, Expedia, GetYourGuide, and Viator — we don&apos;t sell tickets or rooms ourselves.
               </p>
               <div className="flex justify-center mt-auto">
-                <Link href="/plan-trip" className="inline-flex items-center justify-center w-48 h-12 px-6 py-3 bg-purple-600 text-white font-semibold rounded-xl hover:bg-purple-700 transition-all duration-200 shadow-md hover:shadow-lg">
+                <Link href="/plan-trip" className="wn-btn min-h-[44px] inline-flex items-center justify-center w-48 h-12 px-6 py-3">
                   Plan a trip
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Link>
@@ -755,15 +750,15 @@ export default function NewHomePage() {
             </div>
 
             <div className="bg-white rounded-3xl p-8 lg:p-10 xl:p-12 text-center shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-[1.02] flex flex-col min-h-[420px] lg:min-h-[480px]">
-              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-purple-100 rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8">
-                <DollarSign className="h-10 w-10 lg:h-12 lg:w-12 text-purple-600" />
+              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-cream rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8">
+                <DollarSign className="h-10 w-10 lg:h-12 lg:w-12 text-ink" />
               </div>
-              <h3 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-4 lg:mb-6">Budget that follows the trip</h3>
-              <p className="text-base lg:text-lg text-gray-600 leading-relaxed mb-6 lg:mb-8 flex-grow">
+              <h3 className="font-serif font-medium text-2xl lg:text-3xl text-ink mb-4 lg:mb-6">Budget that follows the trip</h3>
+              <p className="text-base lg:text-lg text-body leading-relaxed mb-6 lg:mb-8 flex-grow">
                 Pre-fill from your saved route and adjust as the plan changes — no separate spreadsheet.
               </p>
               <div className="flex justify-center mt-auto">
-                <Link href="/budget" className="inline-flex items-center justify-center w-48 h-12 px-6 py-3 bg-purple-600 text-white font-semibold rounded-xl hover:bg-purple-700 transition-all duration-200 shadow-md hover:shadow-lg">
+                <Link href="/budget" className="wn-btn min-h-[44px] inline-flex items-center justify-center w-48 h-12 px-6 py-3">
                   Try budget
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Link>
@@ -771,15 +766,15 @@ export default function NewHomePage() {
             </div>
 
             <div className="bg-white rounded-3xl p-8 lg:p-10 xl:p-12 text-center shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-[1.02] flex flex-col min-h-[420px] lg:min-h-[480px]">
-              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-purple-100 rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8">
-                <MapPin className="h-10 w-10 lg:h-12 lg:w-12 text-purple-600" />
+              <div className="w-20 h-20 lg:w-24 lg:h-24 bg-cream rounded-3xl flex items-center justify-center mx-auto mb-6 lg:mb-8">
+                <MapPin className="h-10 w-10 lg:h-12 lg:w-12 text-ink" />
               </div>
-              <h3 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-4 lg:mb-6">On-the-ground utilities</h3>
-              <p className="text-base lg:text-lg text-gray-600 leading-relaxed mb-6 lg:mb-8 flex-grow">
+              <h3 className="font-serif font-medium text-2xl lg:text-3xl text-ink mb-4 lg:mb-6">On-the-ground utilities</h3>
+              <p className="text-base lg:text-lg text-body leading-relaxed mb-6 lg:mb-8 flex-grow">
                 Weather, currency, and walking tours — tied to where you&apos;re actually going.
               </p>
               <div className="flex justify-center mt-auto">
-                <Link href="/tools" className="inline-flex items-center justify-center w-48 h-12 px-6 py-3 bg-purple-600 text-white font-semibold rounded-xl hover:bg-purple-700 transition-all duration-200 shadow-md hover:shadow-lg">
+                <Link href="/tools" className="wn-btn min-h-[44px] inline-flex items-center justify-center w-48 h-12 px-6 py-3">
                   Explore tools
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Link>
@@ -790,17 +785,17 @@ export default function NewHomePage() {
       </section>
 
       {/* Decorative Break */}
-      <div className="h-16 bg-purple-100"></div>
+      <div className="h-16 bg-cream"></div>
 
       {/* Secondary CTAs Section - Enhanced with Golden Ratio */}
-      <section className="py-20 lg:py-32 bg-gray-50">
+      <section className="py-20 lg:py-32 bg-cream">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           {/* Header with Golden Ratio spacing */}
           <div className="mb-16 lg:mb-24">
-            <h2 className="text-4xl lg:text-5xl font-bold text-gray-900 mb-4 lg:mb-6">
+            <h2 className="font-serif font-medium text-4xl lg:text-5xl text-ink mb-4 lg:mb-6">
               Ready to Experience Smarter Travel?
             </h2>
-            <p className="text-lg lg:text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
+            <p className="text-lg lg:text-xl text-body max-w-2xl mx-auto leading-relaxed">
               Try it on a real multi-stop route — free to plan.
             </p>
           </div>
@@ -809,14 +804,14 @@ export default function NewHomePage() {
           <div className="flex flex-col sm:flex-row gap-6 lg:gap-8 justify-center items-center mb-12 lg:mb-16">
             <Link 
               href="/dashboard"
-              className="inline-flex items-center justify-center w-48 h-12 px-6 py-3 bg-purple-600 text-white font-semibold rounded-xl hover:bg-purple-700 transition-all duration-200 shadow-md hover:shadow-lg"
+              className="wn-btn min-h-[44px] inline-flex items-center justify-center w-48 h-12 px-6 py-3"
             >
               View Demo
               <ArrowRight className="ml-2 h-5 w-5" />
             </Link>
             <Link
               href="/plan-trip"
-              className="inline-flex items-center justify-center w-48 h-12 px-6 py-3 bg-purple-600 text-white font-semibold rounded-xl hover:bg-purple-700 transition-all duration-200 shadow-md hover:shadow-lg"
+              className="wn-btn min-h-[44px] inline-flex items-center justify-center w-48 h-12 px-6 py-3"
             >
               Plan a Trip
             </Link>
@@ -824,15 +819,15 @@ export default function NewHomePage() {
 
           {/* Newsletter Signup with Golden Ratio spacing */}
           <div className="bg-white rounded-3xl p-8 lg:p-10 shadow-lg hover:shadow-xl transition-all duration-300 max-w-md mx-auto">
-            <h3 className="text-xl lg:text-2xl font-bold text-gray-900 mb-4 lg:mb-6">Get AI Travel Hacks Weekly</h3>
-            <p className="text-base lg:text-lg text-gray-600 mb-6 lg:mb-8 leading-relaxed">Insider tips, deals, and travel inspiration delivered to your inbox.</p>
+            <h3 className="font-serif font-medium text-xl lg:text-2xl text-ink mb-4 lg:mb-6">Get AI Travel Hacks Weekly</h3>
+            <p className="text-base lg:text-lg text-body mb-6 lg:mb-8 leading-relaxed">Insider tips, deals, and travel inspiration delivered to your inbox.</p>
             <div className="flex flex-col sm:flex-row gap-3 lg:gap-4">
               <input 
                 type="email" 
                 placeholder="Enter your email"
-                className="flex-1 px-4 lg:px-5 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+                className="wn-input flex-1 px-4 lg:px-5 py-3 border border-line rounded-xl focus:ring-2 focus:ring-ink focus:border-transparent transition-all"
               />
-              <button className="w-full sm:w-auto h-12 px-6 lg:px-8 py-3 bg-purple-600 text-white font-semibold rounded-xl hover:bg-purple-700 transition-all duration-200 shadow-md hover:shadow-lg">
+              <button type="button" className="wn-btn min-h-[44px] w-full sm:w-auto">
                 Subscribe
               </button>
             </div>
@@ -849,10 +844,10 @@ export default function NewHomePage() {
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           {/* Header with Golden Ratio spacing */}
           <div className="mb-12 lg:mb-16">
-            <h2 className="text-4xl lg:text-5xl xl:text-6xl font-bold text-gray-900 mb-4 lg:mb-6">
+            <h2 className="font-serif font-medium text-4xl lg:text-5xl xl:text-6xl text-ink mb-4 lg:mb-6">
               Ready to Start Your Journey?
             </h2>
-            <p className="text-lg lg:text-xl xl:text-2xl text-gray-600 mb-8 lg:mb-12 font-medium bg-gray-50 rounded-2xl px-6 lg:px-8 py-3 lg:py-4 inline-block leading-relaxed">
+            <p className="text-lg lg:text-xl xl:text-2xl text-body mb-8 lg:mb-12 font-medium bg-cream rounded-2xl px-6 lg:px-8 py-3 lg:py-4 inline-block leading-relaxed">
               Save your trip, refine it in chat, book when you&apos;re ready.
             </p>
           </div>
@@ -861,13 +856,13 @@ export default function NewHomePage() {
           <div className="flex flex-col sm:flex-row gap-6 lg:gap-8 justify-center items-center">
             <Link 
               href="/auth/login?next=/dashboard"
-              className="inline-flex items-center justify-center w-48 h-12 px-6 py-3 bg-white text-purple-600 font-semibold rounded-xl hover:bg-gray-50 transition-all duration-200 shadow-lg hover:shadow-xl"
+              className="wn-btn-outline min-h-[44px] w-48"
             >
               Open Dashboard
             </Link>
             <Link 
               href="/auth/login?next=/dashboard"
-              className="inline-flex items-center justify-center w-48 h-12 px-6 py-3 bg-purple-500 text-white font-semibold rounded-xl hover:bg-purple-400 transition-all duration-200 shadow-lg hover:shadow-xl border-2 border-white"
+              className="wn-btn min-h-[44px] inline-flex items-center justify-center w-48 h-12 px-6 py-3 border-white"
             >
               Start Planning
               <ArrowRight className="ml-2 h-5 w-5" />
@@ -881,25 +876,25 @@ export default function NewHomePage() {
       <div className="h-16 bg-pink-100"></div>
 
       {/* Footer */}
-      <footer className="bg-gray-900 text-white py-20">
+      <footer className="border-t border-line bg-cream py-16 text-ink">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Brand Section - Full Width Row */}
           <div className="text-center mb-16">
             <div className="flex items-center justify-center mb-8">
-              <Plane className="h-12 w-12 text-purple-400 mr-4" />
+              <Plane className="h-12 w-12 text-ink mr-4" />
               <span className="text-4xl font-bold">Where Next</span>
             </div>
-            <p className="text-gray-300 text-xl leading-relaxed max-w-2xl mx-auto mb-8">
+            <p className="text-muted text-xl leading-relaxed max-w-2xl mx-auto mb-8">
               Discover destinations, build a route, refine it in chat — then book with partners when you&apos;re ready.
             </p>
             <div className="flex justify-center gap-4 lg:gap-6">
-              <a href={`mailto:${CONTACT_EMAIL}`} className="w-12 h-12 bg-gray-800 rounded-full flex items-center justify-center hover:bg-purple-600 transition-all duration-200 cursor-pointer shadow-md hover:shadow-lg text-white" aria-label="Email">
+              <a href={`mailto:${CONTACT_EMAIL}`} className="flex h-12 w-12 items-center justify-center rounded-full border border-line bg-white text-ink" aria-label="Email">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
               </a>
-              <a href="https://x.com/wherenextapp" target="_blank" rel="noopener noreferrer" className="w-12 h-12 bg-gray-800 rounded-full flex items-center justify-center hover:bg-purple-600 transition-all duration-200 cursor-pointer shadow-md hover:shadow-lg text-white" aria-label="X (Twitter)">
+              <a href="https://x.com/wherenextapp" target="_blank" rel="noopener noreferrer" className="flex h-12 w-12 items-center justify-center rounded-full border border-line bg-white text-ink" aria-label="X (Twitter)">
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.704 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>
               </a>
-              <a href="https://www.facebook.com/wherenextapp" target="_blank" rel="noopener noreferrer" className="w-12 h-12 bg-gray-800 rounded-full flex items-center justify-center hover:bg-purple-600 transition-all duration-200 cursor-pointer shadow-md hover:shadow-lg text-white" aria-label="Facebook">
+              <a href="https://www.facebook.com/wherenextapp" target="_blank" rel="noopener noreferrer" className="flex h-12 w-12 items-center justify-center rounded-full border border-line bg-white text-ink" aria-label="Facebook">
                 <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" /></svg>
               </a>
             </div>
@@ -909,51 +904,51 @@ export default function NewHomePage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-12 mb-16">
             {/* Product Links */}
             <div className="text-center">
-              <h3 className="text-2xl font-bold mb-8 text-white">Product</h3>
+              <h3 className="font-serif font-medium text-2xl mb-8 text-white">Product</h3>
               <ul className="space-y-4 list-none p-0 m-0">
-                <li><Link href="/plan-trip" className="text-gray-300 hover:text-white transition-colors text-lg block">Trip Planning</Link></li>
-                <li><Link href="/budget" className="text-gray-300 hover:text-white transition-colors text-lg block">Budget Tracker</Link></li>
+                <li><Link href="/plan-trip" className="text-muted hover:text-ink transition-colors text-lg block">Trip Planning</Link></li>
+                <li><Link href="/budget" className="text-muted hover:text-ink transition-colors text-lg block">Budget Tracker</Link></li>
               </ul>
             </div>
 
             {/* Company Links */}
             <div className="text-center">
-              <h3 className="text-2xl font-bold mb-8 text-white">Company</h3>
+              <h3 className="font-serif font-medium text-2xl mb-8 text-white">Company</h3>
               <ul className="space-y-4 list-none p-0 m-0">
-                <li><Link href="/about" className="text-gray-300 hover:text-white transition-colors text-lg block">About Us</Link></li>
-                <li><Link href="/blog" className="text-gray-300 hover:text-white transition-colors text-lg block">Blog</Link></li>
+                <li><Link href="/about" className="text-muted hover:text-ink transition-colors text-lg block">About Us</Link></li>
+                <li><Link href="/blog" className="text-muted hover:text-ink transition-colors text-lg block">Blog</Link></li>
               </ul>
             </div>
 
             {/* Support Links */}
             <div className="text-center">
-              <h3 className="text-2xl font-bold mb-8 text-white">Support</h3>
+              <h3 className="font-serif font-medium text-2xl mb-8 text-white">Support</h3>
               <ul className="space-y-4 list-none p-0 m-0">
-                <li><Link href="/help" className="text-gray-300 hover:text-white transition-colors text-lg block">Help Center</Link></li>
-                <li><Link href="/contact" className="text-gray-300 hover:text-white transition-colors text-lg block">Contact Us</Link></li>
-                <li><Link href="/privacy" className="text-gray-300 hover:text-white transition-colors text-lg block">Privacy Policy</Link></li>
-                <li><Link href="/terms" className="text-gray-300 hover:text-white transition-colors text-lg block">Terms of Service</Link></li>
+                <li><Link href="/help" className="text-muted hover:text-ink transition-colors text-lg block">Help Center</Link></li>
+                <li><Link href="/contact" className="text-muted hover:text-ink transition-colors text-lg block">Contact Us</Link></li>
+                <li><Link href="/privacy" className="text-muted hover:text-ink transition-colors text-lg block">Privacy Policy</Link></li>
+                <li><Link href="/terms" className="text-muted hover:text-ink transition-colors text-lg block">Terms of Service</Link></li>
               </ul>
             </div>
 
             {/* Resources Links */}
             <div className="text-center">
-              <h3 className="text-2xl font-bold mb-8 text-white">Resources</h3>
+              <h3 className="font-serif font-medium text-2xl mb-8 text-white">Resources</h3>
               <ul className="space-y-4 list-none p-0 m-0">
-                <li><Link href="/tools" className="text-gray-300 hover:text-white transition-colors text-lg block">Travel Tools</Link></li>
-                <li><Link href="/walking-tour" className="text-gray-300 hover:text-white transition-colors text-lg block">Walking Tours</Link></li>
-                <li><Link href="/dashboard" className="text-gray-300 hover:text-white transition-colors text-lg block">My trips</Link></li>
+                <li><Link href="/tools" className="text-muted hover:text-ink transition-colors text-lg block">Travel Tools</Link></li>
+                <li><Link href="/walking-tour" className="text-muted hover:text-ink transition-colors text-lg block">Walking Tours</Link></li>
+                <li><Link href="/dashboard" className="text-muted hover:text-ink transition-colors text-lg block">My trips</Link></li>
               </ul>
             </div>
           </div>
 
           {/* Footer Bottom */}
-          <div className="border-t border-gray-700 pt-8">
+          <div className="border-t border-line pt-8">
             <div className="flex flex-col lg:flex-row justify-between items-center space-y-4 lg:space-y-0">
-              <div className="text-gray-300 text-xl">
+              <div className="text-muted text-xl">
                 &copy; {new Date().getFullYear()} Where Next. All rights reserved.
               </div>
-              <div className="flex items-center space-x-8 text-gray-300">
+              <div className="flex items-center space-x-8 text-muted">
                 <span className="text-xl">Made with ❤️ for travelers</span>
                 <div className="flex items-center space-x-3">
                   <span className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></span>

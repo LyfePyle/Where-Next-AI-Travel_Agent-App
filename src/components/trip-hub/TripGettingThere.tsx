@@ -41,20 +41,18 @@ export default function TripGettingThere({
   return (
     <section style={{ marginBottom: '1.75rem' }} aria-label="Getting there">
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
-        <h2 style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 22, margin: 0, color: '#1C1917' }}>
-          Getting there
-        </h2>
+        <h2 className="wn-h2">Getting there</h2>
         {scope && (
-          <span style={{ fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.04em', color: '#78716C' }}>
+          <span className="wn-meta">
             {SCOPE_LABEL[scope]}
           </span>
         )}
       </div>
 
-      <div style={{ background: '#fff', border: '1px solid #EAE3D5', borderRadius: 12, padding: '12px 14px' }}>
+      <div className="wn-card">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: scope === 'local' || legs.length ? 0 : 0 }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontFamily: 'monospace', fontSize: 10, letterSpacing: '0.08em', color: '#78716C' }}>FROM</div>
+            <div className="wn-kicker">From</div>
             {editingHome ? (
               <div style={{ marginTop: 6, minWidth: 220 }}>
                 <PlaceSuggestInput
@@ -86,15 +84,7 @@ export default function TripGettingThere({
                 setDraft(originLabel);
                 setEditingHome(true);
               }}
-              style={{
-                border: '1px solid #EAE3D5',
-                background: '#fff',
-                borderRadius: 999,
-                padding: '6px 12px',
-                fontSize: 13,
-                color: '#1C1917',
-                cursor: 'pointer',
-              }}
+              className="wn-btn-outline"
             >
               Change
             </button>

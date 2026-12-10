@@ -62,7 +62,7 @@ export function ToastContainer({
   if (toasts.length === 0) return null;
 
   const variantClasses: Record<ToastVariant, string> = {
-    info: 'bg-blue-50 text-blue-900 border-blue-200',
+    info: 'bg-cream text-ink border-line',
     success: 'bg-green-50 text-green-900 border-green-200',
     warning: 'bg-yellow-50 text-yellow-900 border-yellow-200',
     error: 'bg-red-50 text-red-900 border-red-200',
@@ -78,8 +78,9 @@ export function ToastContainer({
           <div className="flex items-start gap-2">
             <span className="flex-1">{toast.message}</span>
             <button
+              type="button"
               onClick={() => onDismiss(toast.id)}
-              className="text-xs text-gray-500 hover:text-gray-700"
+              className="text-xs text-muted hover:text-ink"
               aria-label="Dismiss toast"
             >
               ✕

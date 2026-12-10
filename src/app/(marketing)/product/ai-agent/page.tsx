@@ -23,32 +23,32 @@ const features = [
   {
     title: "Understands You",
     body: "Learns your preferences, pace, and style over time. The more you use it, the better recommendations you get.",
-    icon: <Brain className="w-6 h-6 text-blue-600" />
+    icon: <Brain className="w-6 h-6 text-ink" />
   },
   {
     title: "Context-Aware", 
     body: "Knows your dates, budget, current bookings, and location. Get relevant answers based on your actual trip details.",
-    icon: <MapPin className="w-6 h-6 text-blue-600" />
+    icon: <MapPin className="w-6 h-6 text-ink" />
   },
   {
     title: "On-Trip Help",
     body: "Live reroutes when plans change, alternative suggestions for bad weather, and real-time 'open now' recommendations.",
-    icon: <Zap className="w-6 h-6 text-blue-600" />
+    icon: <Zap className="w-6 h-6 text-ink" />
   },
   {
     title: "Deal Alerts",
     body: "Get notified when prices drop for your routes, better accommodations become available, or new activities are added.",
-    icon: <Bell className="w-6 h-6 text-blue-600" />
+    icon: <Bell className="w-6 h-6 text-ink" />
   },
   {
     title: "Private by Design",
     body: "Your data stays secure with row-level security. The AI helps you without compromising your privacy.",
-    icon: <Shield className="w-6 h-6 text-blue-600" />
+    icon: <Shield className="w-6 h-6 text-ink" />
   },
   {
     title: "24/7 Available",
     body: "Whether you're planning at midnight or need help in a different timezone, your AI agent is always ready.",
-    icon: <Clock className="w-6 h-6 text-blue-600" />
+    icon: <Clock className="w-6 h-6 text-ink" />
   }
 ];
 
@@ -87,16 +87,16 @@ export default function AIAgentPage() {
 
       {/* Chat Example */}
       <Section title="See the AI in Action">
-        <div className="bg-gradient-to-r from-blue-50 to-purple-50 rounded-3xl p-8 md:p-12">
+        <div className="bg-cream rounded-3xl p-8 md:p-12">
           <div className="max-w-2xl mx-auto">
-            <h3 className="text-2xl md:text-3xl font-bold text-gray-900 mb-8 text-center">
+            <h3 className="font-serif font-medium text-2xl md:text-3xl text-ink mb-8 text-center">
               Real Conversation Examples
             </h3>
             
             <div className="space-y-6">
               {/* User Message */}
               <div className="flex justify-end">
-                <div className="bg-purple-600 text-white rounded-2xl rounded-br-md px-6 py-4 max-w-sm">
+                <div className="max-w-sm rounded-2xl rounded-br-md bg-ink px-6 py-4 text-white">
                   <p>"It's raining in Paris today. What can I do indoors near the Louvre?"</p>
                 </div>
               </div>
@@ -110,13 +110,13 @@ export default function AIAgentPage() {
                     <li>• Les Halles shopping center</li>
                     <li>• Sainte-Chapelle (stunning stained glass)</li>
                   </ul>
-                  <p className="text-sm text-gray-600 mt-3">All are open now and have covered walkways.</p>
+                  <p className="text-sm text-body mt-3">All are open now and have covered walkways.</p>
                 </div>
               </div>
               
               {/* User Message */}
               <div className="flex justify-end">
-                <div className="bg-purple-600 text-white rounded-2xl rounded-br-md px-6 py-4 max-w-sm">
+                <div className="max-w-sm rounded-2xl rounded-br-md bg-ink px-6 py-4 text-white">
                   <p>"What about food? Something warm and budget-friendly?"</p>
                 </div>
               </div>
@@ -130,7 +130,7 @@ export default function AIAgentPage() {
                     <li>• Breizh Café (€12, crêpes)</li>
                     <li>• Du Pain et des Idées (€6, pastries)</li>
                   </ul>
-                  <p className="text-sm text-gray-600 mt-3">Want me to add any of these to your itinerary?</p>
+                  <p className="text-sm text-body mt-3">Want me to add any of these to your itinerary?</p>
                 </div>
               </div>
             </div>
@@ -145,22 +145,22 @@ export default function AIAgentPage() {
             <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <Lock className="w-8 h-8 text-green-600" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 mb-2">Encrypted Data</h3>
-            <p className="text-gray-600">All conversations and trip data are encrypted and stored securely.</p>
+            <h3 className="font-serif font-medium text-lg text-ink mb-2">Encrypted Data</h3>
+            <p className="text-body">All conversations and trip data are encrypted and stored securely.</p>
           </div>
           <div className="text-center">
-            <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Shield className="w-8 h-8 text-blue-600" />
+            <div className="w-16 h-16 bg-cream rounded-full flex items-center justify-center mx-auto mb-4">
+              <Shield className="w-8 h-8 text-ink" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 mb-2">Row-Level Security</h3>
-            <p className="text-gray-600">Your data is isolated and only accessible by you and your authorized devices.</p>
+            <h3 className="font-serif font-medium text-lg text-ink mb-2">Row-Level Security</h3>
+            <p className="text-body">Your data is isolated and only accessible by you and your authorized devices.</p>
           </div>
           <div className="text-center">
-            <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <MessageCircle className="w-8 h-8 text-purple-600" />
+            <div className="w-16 h-16 bg-cream rounded-full flex items-center justify-center mx-auto mb-4">
+              <MessageCircle className="w-8 h-8 text-ink" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 mb-2">Optional Features</h3>
-            <p className="text-gray-600">Turn off AI suggestions anytime while keeping all other app features.</p>
+            <h3 className="font-serif font-medium text-lg text-ink mb-2">Optional Features</h3>
+            <p className="text-body">Turn off AI suggestions anytime while keeping all other app features.</p>
           </div>
         </div>
       </Section>
@@ -174,16 +174,16 @@ export default function AIAgentPage() {
 
       {/* CTA Section */}
       <Section>
-        <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-3xl p-8 md:p-12 text-center text-white">
-          <h2 className="text-2xl md:text-3xl font-bold mb-4">
+        <div className="bg-white border border-line rounded-3xl p-8 md:p-12 text-center text-white">
+          <h2 className="font-serif font-medium text-2xl md:text-3xl mb-4">
             Ready for Your Personal Travel Assistant?
           </h2>
-          <p className="text-lg text-blue-100 mb-8 max-w-2xl mx-auto">
+          <p className="text-lg text-ink mb-8 max-w-2xl mx-auto">
             Start chatting with your AI agent and discover how much easier travel planning can be.
           </p>
           <a
             href="/auth/signup"
-            className="tap-lg inline-flex items-center px-8 py-4 bg-white text-blue-600 font-bold rounded-2xl hover:bg-gray-100 transition-colors"
+            className="wn-btn min-h-[44px] tap-lg inline-flex items-center px-8 py-4 bg-white"
           >
             Start Your Free Trial
           </a>

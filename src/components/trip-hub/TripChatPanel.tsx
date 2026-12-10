@@ -71,7 +71,7 @@ function ChatPanelBody({
   return (
     <>
       <div className="px-4 py-3.5 border-b border-[#EAE3D5] bg-[#FAFAF9] shrink-0">
-        <div className="font-mono text-[10px] uppercase tracking-widest text-[#78716C] mb-1">
+        <div className="wn-kicker mb-1">
           Trip assistant
         </div>
         <div className="text-sm font-medium text-[#1C1917]">
@@ -116,14 +116,14 @@ function ChatPanelBody({
                   type="button"
                   onClick={() => handleUndo(msg.id)}
                   disabled={undoing}
-                  className="mt-1.5 font-mono text-[10px] uppercase tracking-wide px-2.5 py-1 rounded-md border border-[#EAE3D5] bg-white text-[#78716C] min-h-[44px] min-w-[44px] touch-manipulation disabled:cursor-not-allowed"
+                  className="wn-btn-outline mt-1.5 min-h-[44px] min-w-[44px] touch-manipulation disabled:cursor-not-allowed"
                 >
                   {undoing ? 'Undoing…' : 'Undo'}
                 </button>
               )}
               {msg.metadata?.undo_available &&
                 isUndoExpired(msg.metadata?.undo_expires_at) && (
-                  <div className="mt-1 text-[10px] text-[#A8A29E] font-mono">Undo expired</div>
+                  <div className="wn-meta mt-1">Undo expired</div>
                 )}
             </div>
           );
@@ -155,7 +155,7 @@ function ChatPanelBody({
           type="button"
           onClick={handleSend}
           disabled={sending || !input.trim()}
-          className="w-full py-2.5 min-h-[44px] rounded-[10px] border-0 font-mono text-[11px] uppercase tracking-wide touch-manipulation disabled:cursor-not-allowed disabled:bg-[#D6D3D1] bg-[#1C1917] text-white enabled:hover:bg-[#44403C]"
+          className="wn-btn w-full touch-manipulation disabled:cursor-not-allowed disabled:bg-[#D6D3D1]"
         >
           {sending ? 'Sending…' : 'Send'}
         </button>
@@ -381,11 +381,11 @@ export default function TripChatPanel({
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="lg:hidden fixed bottom-6 right-4 z-30 flex items-center gap-2 min-h-[44px] px-4 py-3 rounded-full bg-[#1C1917] text-white text-sm font-semibold shadow-lg touch-manipulation"
+        className="wn-chat-fab fixed bottom-6 right-4 z-30 flex items-center gap-2 min-h-[44px] rounded-full bg-[#1C1917] px-4 py-3 text-sm font-semibold text-white shadow-lg touch-manipulation lg:hidden"
         aria-label="Open trip assistant chat"
       >
         <MessageCircle className="h-5 w-5" />
-        Chat
+        <span className="wn-chat-fab-label">Chat</span>
       </button>
 
       {mobileOpen && (
@@ -422,7 +422,7 @@ export default function TripChatPanel({
 
       {chatSlot
         ? createPortal(
-            <aside className="flex w-full max-h-[calc(100vh-22rem)] flex-col bg-white border border-[#EAE3D5] rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.06)] overflow-hidden">
+            <aside className="wn-card flex w-full max-h-[calc(100vh-22rem)] flex-col overflow-hidden" style={{ padding: 0 }}>
               <ChatPanelBody {...bodyProps} />
             </aside>,
             chatSlot

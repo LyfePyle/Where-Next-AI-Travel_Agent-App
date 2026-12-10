@@ -54,15 +54,15 @@ export default function Footer() {
   };
 
   return (
-    <footer className="bg-gray-900 text-white py-12">
+    <footer className="border-t border-line bg-cream py-12 text-ink">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Logo and Description */}
-        <div className="mb-8 pb-8 border-b border-gray-800">
-          <Link href="/" className="flex items-center space-x-2 text-white font-bold text-xl mb-4">
-            <Plane className="h-8 w-8 text-blue-400" />
+        <div className="mb-8 border-b border-line pb-8">
+          <Link href="/" className="mb-4 flex items-center space-x-2 text-xl font-semibold text-ink">
+            <Plane className="h-8 w-8 text-ink" />
             <span>Where Next</span>
           </Link>
-          <p className="text-gray-400 max-w-md">
+          <p className="max-w-md text-body">
             Your AI travel companion for smarter trips, better budgets, and unforgettable experiences.
           </p>
         </div>
@@ -71,13 +71,13 @@ export default function Footer() {
         <div className="hidden md:grid md:grid-cols-4 gap-8 mb-8">
           {footerSections.map((section) => (
             <div key={section.title}>
-              <h3 className="font-semibold text-lg mb-4">{section.title}</h3>
+              <h3 className="mb-4 font-serif text-lg font-medium">{section.title}</h3>
               <ul className="space-y-2">
                 {section.links.map((link) => (
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="text-gray-400 hover:text-white transition-colors"
+                      className="text-body hover:text-ink"
                     >
                       {link.label}
                     </Link>
@@ -91,14 +91,15 @@ export default function Footer() {
         {/* Mobile Accordion */}
         <div className="md:hidden mb-8">
           {footerSections.map((section) => (
-            <div key={section.title} className="border-b border-gray-800">
+            <div key={section.title} className="border-b border-line">
               <button
+                type="button"
                 onClick={() => toggleSection(section.title)}
-                className="w-full py-4 flex items-center justify-between text-left tap-lg"
+                className="flex w-full items-center justify-between py-4 text-left"
                 aria-expanded={openSections.has(section.title)}
                 aria-label={`Toggle ${section.title} section`}
               >
-                <h3 className="font-semibold text-lg">{section.title}</h3>
+                <h3 className="font-serif text-lg font-medium">{section.title}</h3>
                 {openSections.has(section.title) ? (
                   <ChevronUp className="w-5 h-5" />
                 ) : (
@@ -112,7 +113,7 @@ export default function Footer() {
                     <li key={link.label}>
                       <Link
                         href={link.href}
-                        className="text-gray-400 hover:text-white transition-colors block py-1"
+                        className="block py-1 text-body hover:text-ink"
                       >
                         {link.label}
                       </Link>
@@ -125,29 +126,29 @@ export default function Footer() {
         </div>
 
         {/* Social Row */}
-        <div className="flex flex-col sm:flex-row justify-between items-center pt-8 border-t border-gray-800">
-          <p className="text-gray-400 text-sm mb-4 sm:mb-0">
+        <div className="flex flex-col items-center justify-between border-t border-line pt-8 sm:flex-row">
+          <p className="mb-4 text-sm text-muted sm:mb-0">
             © 2024 Where Next. All rights reserved.
           </p>
           
           <div className="flex items-center space-x-4">
             <a
               href={`mailto:${CONTACT_EMAIL}`}
-              className="text-gray-400 hover:text-white transition-colors tap-lg"
+              className="text-ink"
               aria-label="Email us"
             >
               <Mail className="w-5 h-5" />
             </a>
             <a
               href="https://twitter.com/wherenext"
-              className="text-gray-400 hover:text-white transition-colors tap-lg"
+              className="text-ink"
               aria-label="Follow us on Twitter"
             >
               <Twitter className="w-5 h-5" />
             </a>
             <a
               href="https://facebook.com/wherenext"
-              className="text-gray-400 hover:text-white transition-colors tap-lg"
+              className="text-ink"
               aria-label="Follow us on Facebook"
             >
               <Facebook className="w-5 h-5" />

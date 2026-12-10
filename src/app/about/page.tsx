@@ -5,20 +5,20 @@ export const metadata = {
 
 export default function AboutPage() {
   return (
-    <main className="mx-auto max-w-2xl p-8">
-      <h1 className="text-3xl font-bold mb-2">About Where Next</h1>
-      <p className="text-sm text-gray-500 mb-6">We're building an AI-first travel planner.</p>
-      <div className="prose prose-sm">
-        <p className="mb-4">
+    <main className="mx-auto min-h-screen max-w-2xl bg-cream px-6 py-12">
+      <h1 className="wn-h1">About Where Next</h1>
+      <p className="mt-3 text-sm text-muted">We&apos;re building an AI-first travel planner.</p>
+      <div className="mt-6 space-y-4 text-body">
+        <p>
           Where Next is an AI-powered travel planner for building itineraries, tracking budgets,
           and linking out to trusted booking partners. We help you plan — partners handle the booking.
         </p>
-        <p className="mb-6">
+        <p>
           Built solo and pre-launch in 2024, focused on honest affiliate-first travel planning
           without overpromising features that aren&apos;t live yet.
         </p>
       </div>
-      <a href="/plan-trip" className="inline-block rounded-md border px-4 py-2">Plan a trip</a>
+      <a href="/plan-trip" className="wn-btn mt-8 min-h-[44px]">Plan a trip</a>
     </main>
   );
 }

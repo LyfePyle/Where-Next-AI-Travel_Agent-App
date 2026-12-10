@@ -24,27 +24,28 @@ export default function FAQ({ items }: FAQProps) {
       {items.map((item, index) => (
         <div
           key={index}
-          className="bg-white rounded-2xl border border-gray-200 overflow-hidden"
+          className="overflow-hidden rounded-2xl border border-line bg-white"
         >
           <button
+            type="button"
             onClick={() => toggleItem(index)}
-            className="w-full px-6 py-4 text-left flex items-center justify-between hover:bg-gray-50 transition-colors tap-lg"
+            className="flex w-full items-center justify-between px-6 py-4 text-left hover:bg-cream"
             aria-expanded={openIndex === index}
             aria-label={`Toggle FAQ: ${item.q}`}
           >
-            <h3 className="text-lg font-semibold text-gray-900 pr-4">
+            <h3 className="pr-4 font-serif text-lg font-medium text-ink">
               {item.q}
             </h3>
             {openIndex === index ? (
-              <ChevronUp className="w-5 h-5 text-gray-500 flex-shrink-0" />
+              <ChevronUp className="h-5 w-5 shrink-0 text-muted" />
             ) : (
-              <ChevronDown className="w-5 h-5 text-gray-500 flex-shrink-0" />
+              <ChevronDown className="h-5 w-5 shrink-0 text-muted" />
             )}
           </button>
-          
+
           {openIndex === index && (
             <div className="px-6 pb-4">
-              <p className="text-gray-600 leading-relaxed">
+              <p className="leading-relaxed text-body">
                 {item.a}
               </p>
             </div>

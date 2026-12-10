@@ -515,9 +515,8 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
 
   return (
     <div
-      className="min-h-screen overflow-x-clip pb-28 lg:pb-0"
+      className="trip-hub-page min-h-screen overflow-x-clip"
       style={{
-        fontFamily: "Georgia, 'Times New Roman', serif",
         background: '#F5F0E8',
         color: '#1C1917',
       }}
@@ -526,7 +525,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
         <div className="max-w-[1440px] mx-auto">
           <Link
             href="/dashboard"
-            className="inline-block text-sm text-[#57534E] no-underline mb-2"
+            className="wn-btn-text mb-2 no-underline"
           >
             ← My trips
           </Link>
@@ -541,7 +540,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
             />
           ) : (
             <h1
-              className="m-0 font-normal leading-tight whitespace-nowrap overflow-hidden text-ellipsis"
+              className="m-0 overflow-hidden text-ellipsis whitespace-nowrap font-serif font-normal leading-tight"
               style={{ fontSize: 'clamp(1.35rem, 2.2vw, 1.9rem)' }}
               title={displayTitle}
             >
@@ -555,7 +554,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
               <button
                 type="button"
                 onClick={openDetails}
-                className="min-h-[36px] px-3 rounded-full border border-[#1C1917] bg-[#1C1917] text-white text-sm font-semibold cursor-pointer"
+                className="wn-btn"
               >
                 Edit
               </button>
@@ -590,7 +589,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                   type="button"
                   onClick={cancelEdit}
                   disabled={isSaving}
-                  className="min-h-[40px] px-3 rounded-full border border-[#EAE3D5] bg-white text-sm font-semibold cursor-pointer disabled:cursor-not-allowed"
+                  className="wn-btn-outline disabled:cursor-not-allowed"
                 >
                   Cancel
                 </button>
@@ -598,7 +597,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                   type="button"
                   onClick={handleSave}
                   disabled={isSaving}
-                  className="min-h-[40px] px-3 rounded-full border-0 bg-[#1C1917] text-white text-sm font-semibold cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+                  className="wn-btn disabled:opacity-70 disabled:cursor-not-allowed"
                 >
                   {isSaving ? 'Saving…' : 'Save changes'}
                 </button>
@@ -617,7 +616,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
       </header>
 
       <div className="sticky top-14 z-30 bg-[#F5F0E8]/95 backdrop-blur-md border-b border-[#EAE3D5]">
-        <div className="max-w-[1440px] mx-auto flex flex-nowrap gap-1 px-3 py-2 overflow-x-auto">
+        <div className="max-w-[1440px] mx-auto flex flex-nowrap gap-1 overflow-x-auto px-4 py-2 sm:px-6">
           {TABS.map((tab) => {
             const isTabActive = activeTab === tab.id;
             return (
@@ -626,11 +625,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 aria-current={isTabActive ? 'page' : undefined}
-                className={`shrink-0 min-h-[44px] px-4 py-2.5 text-sm border-0 rounded-[10px] whitespace-nowrap transition-colors touch-manipulation ${
-                  isTabActive
-                    ? 'bg-[#1C1917] text-white font-bold'
-                    : 'bg-transparent text-[#78716C] font-medium hover:bg-[#EAE3D5]'
-                }`}
+                className="wn-hub-tab touch-manipulation"
               >
                 {tab.label}
               </button>
@@ -823,18 +818,11 @@ function TripDetailsFields({
     fontSize: 14,
     width: '100%',
   };
-  const label: CSSProperties = {
-    fontFamily: 'monospace',
-    fontSize: 10,
-    textTransform: 'uppercase',
-    letterSpacing: '0.08em',
-    color: '#78716C',
-    marginBottom: 4,
-  };
+  const labelClass = 'wn-kicker mb-1';
   return (
     <>
       <label style={{ minWidth: 240, flex: 1 }}>
-        <div style={label}>Dates</div>
+        <div className={labelClass}>Dates</div>
         <DateRangePicker
           tone="light"
           startDate={start}
@@ -852,7 +840,7 @@ function TripDetailsFields({
         />
       </label>
       <label style={{ width: 80 }}>
-        <div style={label}>Nights</div>
+        <div className={labelClass}>Nights</div>
         <input
           type="number"
           min={1}
@@ -864,7 +852,7 @@ function TripDetailsFields({
         />
       </label>
       <label style={{ width: 80 }}>
-        <div style={label}>Adults</div>
+        <div className={labelClass}>Adults</div>
         <input
           type="number"
           min={1}
@@ -876,7 +864,7 @@ function TripDetailsFields({
         />
       </label>
       <label style={{ width: 80 }}>
-        <div style={label}>Children</div>
+        <div className={labelClass}>Children</div>
         <input
           type="number"
           min={0}
@@ -888,7 +876,7 @@ function TripDetailsFields({
         />
       </label>
       <label style={{ width: 120 }}>
-        <div style={label}>Budget</div>
+        <div className={labelClass}>Budget</div>
         <input
           type="number"
           min={0}

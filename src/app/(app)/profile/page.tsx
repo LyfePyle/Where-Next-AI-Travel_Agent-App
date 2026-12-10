@@ -185,9 +185,9 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
+          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-ink mb-4"></div>
           <h2 className="text-xl font-semibold mb-2">Loading your profile...</h2>
         </div>
       </div>
@@ -195,20 +195,20 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Profile & Settings</h1>
-            <p className="text-gray-600">Manage your account and travel preferences</p>
+            <h1 className="font-serif text-3xl text-ink mb-2">Profile & Settings</h1>
+            <p className="text-muted">Manage your account and travel preferences</p>
           </div>
           <div className="flex space-x-3">
             {editing ? (
               <>
                 <button
                   onClick={() => setEditing(false)}
-                  className="inline-flex items-center px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                  className="wn-btn-outline"
                 >
                   <X className="w-4 h-4 mr-2" />
                   Cancel
@@ -216,7 +216,7 @@ export default function ProfilePage() {
                 <button
                   onClick={savePreferences}
                   disabled={saving}
-                  className="inline-flex items-center px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:opacity-50"
+                  className="wn-btn disabled:opacity-50"
                 >
                   <Save className="w-4 h-4 mr-2" />
                   {saving ? 'Saving...' : 'Save Changes'}
@@ -225,7 +225,7 @@ export default function ProfilePage() {
             ) : (
               <button
                 onClick={() => setEditing(true)}
-                className="inline-flex items-center px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
+                className="wn-btn"
               >
                 <Edit className="w-4 h-4 mr-2" />
                 Edit Profile
@@ -237,26 +237,26 @@ export default function ProfilePage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* User Info */}
           <div className="lg:col-span-1">
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+            <div className="wn-card">
               <div className="text-center">
-                <div className="w-24 h-24 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <User className="w-12 h-12 text-blue-600" />
+                <div className="w-24 h-24 bg-cream rounded-full flex items-center justify-center mx-auto mb-4">
+                  <User className="w-12 h-12 text-ink" />
                 </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-1">
+                <h3 className="text-xl font-bold text-ink mb-1">
                   {user?.user_metadata?.name || 'Traveler'}
                 </h3>
-                <p className="text-gray-600 mb-4">{user?.email}</p>
+                <p className="text-muted mb-4">{user?.email}</p>
                 
                 <div className="space-y-2 text-sm">
-                  <div className="flex items-center justify-center text-gray-600">
+                  <div className="flex items-center justify-center text-muted">
                     <Mail className="w-4 h-4 mr-2" />
                     {user?.email_confirmed_at ? 'Email Verified' : 'Email Pending'}
                   </div>
-                  <div className="flex items-center justify-center text-gray-600">
+                  <div className="flex items-center justify-center text-muted">
                     <MapPin className="w-4 h-4 mr-2" />
                     {preferences?.home_location || 'Location not set'}
                   </div>
-                  <div className="flex items-center justify-center text-gray-600">
+                  <div className="flex items-center justify-center text-muted">
                     <DollarSign className="w-4 h-4 mr-2" />
                     {preferences?.preferred_currency || 'USD'}
                   </div>
@@ -264,7 +264,8 @@ export default function ProfilePage() {
 
                 <button
                   onClick={handleSignOut}
-                  className="w-full mt-6 inline-flex items-center justify-center px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                  className="w-full mt-6 inline-flex items-center justify-center rounded-full px-4 py-2.5 text-sm font-semibold text-white"
+                  style={{ background: '#B91C1C' }}
                 >
                   <LogOut className="w-4 h-4 mr-2" />
                   Sign Out
@@ -276,34 +277,34 @@ export default function ProfilePage() {
           {/* Settings */}
           <div className="lg:col-span-2 space-y-6">
             {/* Travel Preferences */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+            <div className="wn-card">
+              <h3 className="font-serif text-lg text-ink mb-4 flex items-center">
                 <Settings className="w-5 h-5 mr-2" />
                 Travel Preferences
               </h3>
               
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-subtle mb-2">
                     Budget Style
                   </label>
                   {editing ? (
                     <select
                       value={preferences?.budget_style || 'comfortable'}
                       onChange={(e) => updatePreference('budget_style', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      className="wn-input"
                     >
                       <option value="budget">Budget Traveler</option>
                       <option value="comfortable">Comfortable</option>
                       <option value="luxury">Luxury</option>
                     </select>
                   ) : (
-                    <p className="text-gray-900 capitalize">{preferences?.budget_style || 'Comfortable'}</p>
+                    <p className="text-ink capitalize">{preferences?.budget_style || 'Comfortable'}</p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-subtle mb-2">
                     Home Location
                   </label>
                   {editing ? (
@@ -327,19 +328,19 @@ export default function ProfilePage() {
                       }}
                     />
                   ) : (
-                    <p className="text-gray-900">{preferences?.home_location || 'Not set'}</p>
+                    <p className="text-ink">{preferences?.home_location || 'Not set'}</p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-subtle mb-2">
                     Preferred Currency
                   </label>
                   {editing ? (
                     <select
                       value={preferences?.preferred_currency || 'USD'}
                       onChange={(e) => updatePreference('preferred_currency', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      className="wn-input"
                     >
                       <option value="USD">USD - US Dollar</option>
                       <option value="EUR">EUR - Euro</option>
@@ -348,15 +349,15 @@ export default function ProfilePage() {
                       <option value="AUD">AUD - Australian Dollar</option>
                     </select>
                   ) : (
-                    <p className="text-gray-900">{preferences?.preferred_currency || 'USD'}</p>
+                    <p className="text-ink">{preferences?.preferred_currency || 'USD'}</p>
                   )}
                 </div>
               </div>
             </div>
 
             {/* Notifications */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+            <div className="wn-card">
+              <h3 className="font-serif text-lg text-ink mb-4 flex items-center">
                 <Bell className="w-5 h-5 mr-2" />
                 Notifications
               </h3>
@@ -364,8 +365,8 @@ export default function ProfilePage() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="font-medium text-gray-900">Email Notifications</p>
-                    <p className="text-sm text-gray-600">Get updates about your trips and bookings</p>
+                    <p className="font-medium text-ink">Email Notifications</p>
+                    <p className="text-sm text-muted">Get updates about your trips and bookings</p>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
@@ -378,14 +379,14 @@ export default function ProfilePage() {
                       disabled={!editing}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                    <div className="w-11 h-6 bg-[#EAE3D5] peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[#EAE3D5] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#EAE3D5] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1C1917]"></div>
                   </label>
                 </div>
 
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="font-medium text-gray-900">Push Notifications</p>
-                    <p className="text-sm text-gray-600">Real-time alerts on your device</p>
+                    <p className="font-medium text-ink">Push Notifications</p>
+                    <p className="text-sm text-muted">Real-time alerts on your device</p>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
@@ -398,15 +399,15 @@ export default function ProfilePage() {
                       disabled={!editing}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                    <div className="w-11 h-6 bg-[#EAE3D5] peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[#EAE3D5] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#EAE3D5] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1C1917]"></div>
                   </label>
                 </div>
               </div>
             </div>
 
             {/* Privacy */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+            <div className="wn-card">
+              <h3 className="font-serif text-lg text-ink mb-4 flex items-center">
                 <Shield className="w-5 h-5 mr-2" />
                 Privacy Settings
               </h3>
@@ -414,8 +415,8 @@ export default function ProfilePage() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="font-medium text-gray-900">Analytics & Performance</p>
-                    <p className="text-sm text-gray-600">Help us improve the app with anonymous usage data</p>
+                    <p className="font-medium text-ink">Analytics & Performance</p>
+                    <p className="text-sm text-muted">Help us improve the app with anonymous usage data</p>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
@@ -428,14 +429,14 @@ export default function ProfilePage() {
                       disabled={!editing}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                    <div className="w-11 h-6 bg-[#EAE3D5] peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[#EAE3D5] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#EAE3D5] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1C1917]"></div>
                   </label>
                 </div>
 
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="font-medium text-gray-900">Marketing Communications</p>
-                    <p className="text-sm text-gray-600">Receive travel deals and promotional content</p>
+                    <p className="font-medium text-ink">Marketing Communications</p>
+                    <p className="text-sm text-muted">Receive travel deals and promotional content</p>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
@@ -448,31 +449,31 @@ export default function ProfilePage() {
                       disabled={!editing}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                    <div className="w-11 h-6 bg-[#EAE3D5] peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[#EAE3D5] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#EAE3D5] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1C1917]"></div>
                   </label>
                 </div>
               </div>
             </div>
 
             {/* Account Actions */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Account Actions</h3>
+            <div className="wn-card">
+              <h3 className="font-serif text-lg text-ink mb-4">Account Actions</h3>
               
               <div className="space-y-3">
-                <button className="w-full flex items-center justify-between p-3 text-left bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                <button className="w-full flex items-center justify-between p-3 text-left bg-cream rounded-xl hover:bg-[#EAE3D5] transition-colors">
                   <div className="flex items-center">
-                    <Download className="w-5 h-5 text-gray-600 mr-3" />
-                    <span className="font-medium text-gray-900">Export My Data</span>
+                    <Download className="w-5 h-5 text-muted mr-3" />
+                    <span className="font-medium text-ink">Export My Data</span>
                   </div>
-                  <span className="text-gray-400">→</span>
+                  <span className="text-muted">→</span>
                 </button>
 
-                <button className="w-full flex items-center justify-between p-3 text-left bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                <button className="w-full flex items-center justify-between p-3 text-left bg-cream rounded-xl hover:bg-[#EAE3D5] transition-colors">
                   <div className="flex items-center">
-                    <CreditCard className="w-5 h-5 text-gray-600 mr-3" />
-                    <span className="font-medium text-gray-900">Billing & Subscriptions</span>
+                    <CreditCard className="w-5 h-5 text-muted mr-3" />
+                    <span className="font-medium text-ink">Billing & Subscriptions</span>
                   </div>
-                  <span className="text-gray-400">→</span>
+                  <span className="text-muted">→</span>
                 </button>
               </div>
             </div>

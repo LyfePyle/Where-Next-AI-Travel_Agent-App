@@ -22,22 +22,22 @@ const features = [
   {
     title: "Tell Us Your Style",
     body: "Budget traveler, foodie, outdoors enthusiast, or family trip? We customize recommendations based on your preferences and travel style.",
-    icon: <Users className="w-6 h-6 text-blue-600" />
+    icon: <Users className="w-6 h-6 text-ink" />
   },
   {
     title: "Instant Itineraries", 
     body: "Get day-by-day plans in seconds. Our AI considers weather, opening hours, holidays, and local events to create the perfect schedule.",
-    icon: <Clock className="w-6 h-6 text-blue-600" />
+    icon: <Clock className="w-6 h-6 text-ink" />
   },
   {
     title: "Live Inputs",
     body: "Weather forecasts, real-time hours, local holidays, and events are all factored into your itinerary automatically.",
-    icon: <Zap className="w-6 h-6 text-blue-600" />
+    icon: <Zap className="w-6 h-6 text-ink" />
   },
   {
     title: "One-Click Edits",
     body: "Swap days, add stops, re-order activities, or adjust timing with simple drag-and-drop editing.",
-    icon: <Smartphone className="w-6 h-6 text-blue-600" />
+    icon: <Smartphone className="w-6 h-6 text-ink" />
   }
 ];
 
@@ -72,14 +72,14 @@ export default function TripPlanningPage() {
           {styles.map((style, index) => (
             <div
               key={index}
-              className="bg-white card-spacing rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 border-2 border-transparent hover:border-blue-200 cursor-pointer group"
+              className="bg-white card-spacing rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 border-2 border-transparent hover:border-line cursor-pointer group"
             >
               {style.badge && (
-                <span className="inline-block bg-blue-100 text-blue-800 text-xs font-semibold px-2 py-1 rounded-full mb-3">
+                <span className="inline-block bg-cream text-ink text-xs font-semibold px-2 py-1 rounded-full mb-3">
                   {style.badge}
                 </span>
               )}
-              <h3 className="text-lg font-bold text-gray-900 group-hover:text-blue-600 transition-colors">
+              <h3 className="font-serif font-medium text-lg text-ink group-hover:text-ink transition-colors">
                 {style.title}
               </h3>
             </div>
@@ -90,40 +90,40 @@ export default function TripPlanningPage() {
       <Section title="Export & Share" subtitle="Take your itinerary anywhere">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="text-center">
-            <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Share2 className="w-8 h-8 text-blue-600" />
+            <div className="w-16 h-16 bg-cream rounded-full flex items-center justify-center mx-auto mb-4">
+              <Share2 className="w-8 h-8 text-ink" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 mb-2">PDF Export</h3>
-            <p className="text-gray-600">Download a beautifully formatted PDF with maps, photos, and all the details you need.</p>
+            <h3 className="font-serif font-medium text-lg text-ink mb-2">PDF Export</h3>
+            <p className="text-body">Download a beautifully formatted PDF with maps, photos, and all the details you need.</p>
           </div>
           <div className="text-center">
             <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <Users className="w-8 h-8 text-green-600" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 mb-2">Invite Friends</h3>
-            <p className="text-gray-600">Share your itinerary with travel companions and collaborate on planning together.</p>
+            <h3 className="font-serif font-medium text-lg text-ink mb-2">Invite Friends</h3>
+            <p className="text-body">Share your itinerary with travel companions and collaborate on planning together.</p>
           </div>
           <div className="text-center">
-            <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Smartphone className="w-8 h-8 text-purple-600" />
+            <div className="w-16 h-16 bg-cream rounded-full flex items-center justify-center mx-auto mb-4">
+              <Smartphone className="w-8 h-8 text-ink" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 mb-2">Mobile Ready</h3>
-            <p className="text-gray-600">Access your plans offline with our mobile app. No internet? No problem.</p>
+            <h3 className="font-serif font-medium text-lg text-ink mb-2">Mobile Ready</h3>
+            <p className="text-body">Access your plans offline with our mobile app. No internet? No problem.</p>
           </div>
         </div>
       </Section>
 
       {/* Social Proof */}
       <Section>
-        <div className="bg-blue-50 rounded-3xl p-8 md:p-12 text-center">
-          <blockquote className="text-xl md:text-2xl font-medium text-gray-900 mb-6">
+        <div className="bg-cream rounded-3xl p-8 md:p-12 text-center">
+          <blockquote className="text-xl md:text-2xl font-medium text-ink mb-6">
             "I had a week in Tokyo planned in 60 seconds. The AI picked spots I never would have found on my own."
           </blockquote>
-          <cite className="text-blue-600 font-semibold">— Maya S., Digital Nomad</cite>
+          <cite className="text-ink font-semibold">— Maya S., Digital Nomad</cite>
           <div className="mt-8">
             <a
               href="/demo"
-              className="tap-lg inline-flex items-center px-8 py-4 bg-purple-600 text-white font-bold rounded-2xl hover:bg-purple-700 transition-colors"
+              className="wn-btn min-h-[44px] tap-lg inline-flex items-center px-8 py-4"
             >
               Try Demo Mode
             </a>

@@ -55,26 +55,26 @@ export default function TourDaySuggestionCard({
 
   if (loading) {
     return (
-      <div className="mt-2 mb-1 rounded-lg border border-[#EAE3D5] bg-[#FAFAF9] p-3">
+      <div className="wn-card mt-2 mb-1" style={{ padding: '12px 14px' }}>
         <p className="text-xs font-medium text-[#78716C]">Looking for a walking tour…</p>
       </div>
     );
   }
 
   return (
-    <div className="mt-2 mb-1 rounded-lg border border-indigo-100 bg-indigo-50 p-3">
-      <p className="mb-1 text-xs font-medium text-indigo-900">Walking tour idea</p>
-      <p className="text-sm font-medium text-indigo-950">{title}</p>
+    <div className="wn-card mt-2 mb-1" style={{ padding: '12px 14px' }}>
+      <p className="mb-1 text-xs font-medium text-[#78716C]">Walking tour idea</p>
+      <p className="text-sm font-medium text-[#1C1917]">{title}</p>
       {(theme || stopCount > 0) && (
-        <p className="mt-0.5 text-xs text-indigo-800">
+        <p className="mt-0.5 text-xs text-[#57534E]">
           {[theme, stopCount ? `${Math.min(stopCount, 6)}-stop walk` : null]
             .filter(Boolean)
             .join(' · ')}
         </p>
       )}
-      {summary && <p className="mt-1 text-sm text-indigo-800">{summary}</p>}
+      {summary && <p className="mt-1 text-sm text-[#57534E]">{summary}</p>}
       {extraStopNames.length > 0 && (
-        <p className="mt-1 text-xs text-indigo-700">
+        <p className="mt-1 text-xs text-[#78716C]">
           Optional extras: {extraStopNames.join(', ')}
         </p>
       )}
@@ -82,7 +82,7 @@ export default function TourDaySuggestionCard({
 
       {confirmOpen ? (
         <div className="mt-2">
-          <p className="mb-2 text-sm text-indigo-950">
+          <p className="mb-2 text-sm text-[#1C1917]">
             {hasExistingBlocks
               ? 'Replace this day’s current plan with this walking tour? Existing blocks will be overwritten. Travel notes stay.'
               : 'Use this walking tour as this day’s plan?'}
@@ -91,14 +91,14 @@ export default function TourDaySuggestionCard({
             <button
               type="button"
               onClick={onConfirmUse}
-              className="min-h-[44px] rounded-lg bg-indigo-700 px-3 text-[13px] font-medium text-white touch-manipulation"
+              className="wn-btn min-h-[44px] touch-manipulation"
             >
               Replace this day
             </button>
             <button
               type="button"
               onClick={onCancelConfirm}
-              className="min-h-[44px] rounded-lg border border-indigo-200 bg-white px-3 text-[13px] font-medium text-indigo-900 touch-manipulation"
+              className="wn-btn-outline min-h-[44px] touch-manipulation"
             >
               Cancel
             </button>
@@ -109,14 +109,14 @@ export default function TourDaySuggestionCard({
           <button
             type="button"
             onClick={onUse}
-            className="min-h-[44px] rounded-lg bg-indigo-700 px-3 text-[13px] font-medium text-white touch-manipulation"
+            className="wn-btn min-h-[44px] touch-manipulation"
           >
             Use this day
           </button>
           <button
             type="button"
             onClick={onDismiss}
-            className="min-h-[44px] rounded-lg border border-indigo-200 bg-white px-3 text-[13px] font-medium text-indigo-900 touch-manipulation"
+            className="wn-btn-outline min-h-[44px] touch-manipulation"
           >
             Not now
           </button>
@@ -124,7 +124,7 @@ export default function TourDaySuggestionCard({
             type="button"
             onClick={onSeeOthers}
             disabled={swapping}
-            className="min-h-[44px] rounded-lg border border-indigo-200 bg-white px-3 text-[13px] font-medium text-indigo-900 touch-manipulation disabled:opacity-50"
+            className="wn-btn-outline min-h-[44px] touch-manipulation disabled:opacity-50"
           >
             {swapping ? 'Loading tours…' : 'See other tours'}
           </button>
@@ -133,7 +133,7 @@ export default function TourDaySuggestionCard({
 
       {alternatives && alternatives.length > 0 && (
         <div className="mt-2 space-y-1">
-          <p className="text-xs font-medium text-indigo-900">Pick a different tour — still needs Accept</p>
+          <p className="text-xs font-medium text-[#57534E]">Pick a different tour — still needs Accept</p>
           {alternatives.map((opt) => (
             <button
               key={opt.title}
@@ -142,15 +142,15 @@ export default function TourDaySuggestionCard({
                 setPickedTitle(opt.title);
                 onPickAlternative(opt);
               }}
-              className={`block w-full rounded-md border px-2 py-2 text-left text-sm touch-manipulation ${
-                pickedTitle === opt.title
-                  ? 'border-indigo-400 bg-white'
-                  : 'border-indigo-100 bg-white/70'
-              }`}
+              className="block w-full rounded-xl border bg-white px-3 py-2 text-left text-sm touch-manipulation"
+              style={{
+                borderColor: pickedTitle === opt.title ? '#1C1917' : '#EAE3D5',
+                boxShadow: pickedTitle === opt.title ? '0 0 0 1px #1C1917' : undefined,
+              }}
             >
-              <span className="font-medium text-indigo-950">{opt.title}</span>
+              <span className="font-medium text-[#1C1917]">{opt.title}</span>
               {opt.summary && (
-                <span className="mt-0.5 block text-xs text-indigo-800">{opt.summary}</span>
+                <span className="mt-0.5 block text-xs text-[#57534E]">{opt.summary}</span>
               )}
             </button>
           ))}

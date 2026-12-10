@@ -627,19 +627,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
     return (
       <div style={{ textAlign: 'center', padding: '2rem 1rem' }}>
         <p style={{ fontSize: 14, color: '#B91C1C', marginBottom: 12 }}>{error}</p>
-        <button
-          type="button"
-          onClick={() => void triggerGenerate()}
-          style={{
-            padding: '10px 20px',
-            background: '#1C1917',
-            color: '#fff',
-            border: 'none',
-            borderRadius: 8,
-            fontSize: 13,
-            cursor: 'pointer',
-          }}
-        >
+        <button type="button" onClick={() => void triggerGenerate()} className="wn-btn">
           Try generating
         </button>
       </div>
@@ -668,19 +656,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
       {stayLocal === 'in-town' && stops[0] && (
         <Link
           href={`/tour?city=${encodeURIComponent(stops[0].city?.trim() || stops[0].destination.split(',')[0]?.trim() || stops[0].destination)}&country=${encodeURIComponent(stops[0].country?.trim() || '')}&trip_id=${encodeURIComponent(tripId)}`}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            marginBottom: 16,
-            padding: '10px 14px',
-            borderRadius: 10,
-            background: '#1C1917',
-            color: '#fff',
-            fontSize: 14,
-            fontWeight: 600,
-            textDecoration: 'none',
-          }}
+          className="wn-btn mb-4"
         >
           Walking tour in {stops[0].city?.trim() || stops[0].destination.split(',')[0]?.trim()}
         </Link>
@@ -834,19 +810,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
           <p style={{ fontSize: 14, color: '#78716C', marginBottom: 12 }}>
             No itinerary yet — generate a light starting-point plan for each stop.
           </p>
-          <button
-            type="button"
-            onClick={() => void triggerGenerate()}
-            style={{
-              padding: '12px 24px',
-              background: '#D97706',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 8,
-              fontSize: 13,
-              cursor: 'pointer',
-            }}
-          >
+          <button type="button" onClick={() => void triggerGenerate()} className="wn-btn">
             Generate itinerary
           </button>
         </div>
@@ -866,12 +830,8 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
             style={{ marginBottom: 28 }}
           >
             <div
+              className="wn-kicker"
               style={{
-                fontFamily: 'monospace',
-                fontSize: 10,
-                textTransform: 'uppercase',
-                letterSpacing: '0.1em',
-                color: '#78716C',
                 marginBottom: 10,
                 display: 'flex',
                 alignItems: 'center',
@@ -894,67 +854,40 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
               <div
                 key={day.id}
                 data-itinerary-day={day.id}
-                style={{
-                  marginBottom: 16,
-                  border: selected ? '1.5px solid #D97706' : '1px solid #EAE3D5',
-                  borderRadius: 12,
-                  overflow: 'hidden',
-                  background: '#fff',
-                  scrollMarginTop: 96,
-                }}
+                style={{ marginBottom: 20, scrollMarginTop: 96 }}
               >
                 <div
-                  role="button"
-                  tabIndex={0}
-                  aria-pressed={selected}
-                  onClick={() => selectDay(day.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      selectDay(day.id);
-                    }
-                  }}
                   style={{
-                    padding: '10px 14px',
-                    background: selected ? '#FFFBEB' : '#FAFAF9',
-                    borderBottom: selected ? '1px solid #FDE68A' : '1px solid #EAE3D5',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    cursor: 'pointer',
+                    gap: 8,
+                    marginBottom: 10,
                   }}
                 >
-                  <div>
-                    <span style={{ fontWeight: 600, fontSize: 14 }}>
-                      Day {dayNumber.get(day.id) ?? day.day_index}
-                    </span>
-                    {stops.length > 1 && (
-                      <span style={{ fontSize: 12, color: '#78716C', marginLeft: 8 }}>
-                        {stopLabel(stop)}
-                      </span>
-                    )}
-                    {day.date && (
-                      <span style={{ fontSize: 12, color: '#78716C', marginLeft: 8 }}>
-                        {fmtDate(day.date)}
-                      </span>
-                    )}
-                  </div>
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      addBlock(day);
-                    }}
+                    aria-pressed={selected}
+                    onClick={() => selectDay(day.id)}
+                    className={selected ? 'wn-chip is-selected' : 'wn-chip'}
+                  >
+                    Day {dayNumber.get(day.id) ?? day.day_index}
+                    {stops.length > 1 ? ` · ${stopLabel(stop)}` : ''}
+                    {day.date ? ` · ${fmtDate(day.date)}` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => addBlock(day)}
                     disabled={savingDayId === day.id || day.blocks.length >= 6}
                     title="Add block"
                     aria-label="Add block"
-                    className="min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center rounded-md border border-[#EAE3D5] bg-white text-lg leading-none touch-manipulation disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="wn-btn-outline min-h-[44px] min-w-[44px] shrink-0 touch-manipulation disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     +
                   </button>
                 </div>
 
-                <div style={{ padding: '10px 14px' }}>
+                <div>
                   {day.blocks.length === 0 && (
                     <p style={{ fontSize: 13, color: '#A8A29E', margin: '4px 0 8px' }}>
                       No blocks yet — tap + to add one.
@@ -976,34 +909,25 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
                           selectBlock(day, block.id);
                         }
                       }}
+                      className="wn-card"
                       style={{
                         display: 'flex',
                         gap: 10,
-                        padding: '10px 8px',
-                        margin: '0 -8px',
-                        borderRadius: 8,
-                        borderBottom: '1px solid #F5F0E8',
-                        background: isHighlighted ? '#FFFBEB' : 'transparent',
-                        boxShadow: isHighlighted ? 'inset 3px 0 0 #D97706' : 'none',
+                        marginBottom: 8,
+                        padding: '12px 14px',
                         cursor: 'pointer',
+                        borderColor: isHighlighted ? '#1C1917' : undefined,
+                        boxShadow: isHighlighted ? '0 0 0 1px #1C1917' : undefined,
                       }}
                     >
                       <div style={{ fontSize: 18, lineHeight: 1.2, paddingTop: 2 }}>
                         {TIME_ICON[block.time_of_day] ?? '📍'}
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontSize: 10,
-                            fontFamily: 'monospace',
-                            textTransform: 'uppercase',
-                            color: '#A8A29E',
-                            marginBottom: 2,
-                          }}
-                        >
+                        <div className="wn-kicker" style={{ marginBottom: 2 }}>
                           {block.time_of_day}
                         </div>
-                        <div style={{ fontWeight: 500, fontSize: 14, marginBottom: 4 }}>
+                        <div className="font-serif" style={{ fontWeight: 500, fontSize: 16, marginBottom: 4 }}>
                           {block.title || 'Untitled'}
                         </div>
                         {block.description && (
@@ -1074,7 +998,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
                   <button
                     type="button"
                     onClick={() => openDayInChat(day)}
-                    className="mt-2 w-full min-h-[44px] rounded-lg border border-[#EAE3D5] bg-white text-[13px] font-medium text-[#92400E] touch-manipulation hover:bg-[#FFFBEB]"
+                    className="wn-day-chat touch-manipulation"
                   >
                     Change this day in chat
                   </button>

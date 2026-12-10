@@ -50,14 +50,10 @@ export default function TripRouteMap({ tripId, stops, embedded = false }: TripRo
       }}
     >
       <div
+        className="wn-kicker"
         style={{
           padding: '10px 14px',
           borderBottom: '1px solid #EAE3D5',
-          fontFamily: 'monospace',
-          fontSize: 10,
-          textTransform: 'uppercase',
-          letterSpacing: '0.1em',
-          color: '#78716C',
         }}
       >
         Trip route

@@ -10,14 +10,14 @@ export default function Section({ title, subtitle, children, id }: SectionProps)
     <section id={id} className="py-12 md:py-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {(title || subtitle) && (
-          <div className="text-center mb-12">
+          <div className="mb-12 text-center">
             {title && (
-              <h2 className="text-2xl md:text-4xl font-bold text-gray-900 mb-4">
+              <h2 className="mb-4 font-serif text-2xl font-medium tracking-tight text-ink md:text-4xl">
                 {title}
               </h2>
             )}
             {subtitle && (
-              <p className="text-lg md:text-xl text-gray-600 max-w-3xl mx-auto">
+              <p className="mx-auto max-w-3xl text-lg text-body md:text-xl">
                 {subtitle}
               </p>
             )}

@@ -134,14 +134,14 @@ function ChatBody({
             onKeyDown={handleKeyDown}
             placeholder="Ask about this place…"
             rows={2}
-            className="flex-1 resize-none rounded-xl border border-[#EAE3D5] px-3 py-2.5 text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:outline-none focus:ring-2 focus:ring-[#D97706]/30"
+            className="min-h-[44px] flex-1 resize-none rounded-xl border border-[#EAE3D5] px-3 py-2.5 text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink"
             disabled={sending}
           />
           <button
             type="button"
             onClick={handleSend}
             disabled={sending || !input.trim()}
-            className="shrink-0 min-h-[44px] px-4 rounded-xl bg-[#D97706] text-white text-sm font-semibold disabled:opacity-50"
+            className="wn-btn min-h-[44px] shrink-0 disabled:opacity-50"
           >
             Send
           </button>
@@ -174,7 +174,7 @@ export default function WalkingTourChatPanel(props: WalkingTourChatPanelProps) {
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="lg:hidden fixed bottom-6 left-6 z-30 flex items-center gap-2 min-h-[44px] px-4 py-3 rounded-full bg-[#D97706] text-white text-sm font-semibold shadow-lg touch-manipulation"
+        className="wn-btn fixed bottom-6 left-6 z-30 min-h-[44px] gap-2 shadow-lg lg:hidden"
         aria-label="Open place guide chat"
       >
         <MessageCircle className="h-5 w-5" />
@@ -206,7 +206,7 @@ export default function WalkingTourChatPanel(props: WalkingTourChatPanelProps) {
         </div>
       )}
 
-      <aside className="hidden lg:flex w-full max-w-[360px] shrink-0 sticky top-20 self-start max-h-[calc(100vh-5.5rem)] flex-col bg-white border border-[#EAE3D5] rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.06)] overflow-hidden">
+      <aside className="wn-tour-chat hidden w-full max-w-[360px] shrink-0 sticky top-20 self-start max-h-[calc(100vh-5.5rem)] flex-col bg-white border border-[#EAE3D5] rounded-2xl shadow-[0_2px_12px_rgba(0,0,0,0.06)] overflow-hidden">
         {body}
       </aside>
     </>

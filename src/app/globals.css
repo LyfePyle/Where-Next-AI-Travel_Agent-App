@@ -15,15 +15,28 @@ html, body {
 }
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #F5F0E8;
+  --foreground: #1C1917;
+  --wn-cream: #F5F0E8;
+  --wn-ink: #1C1917;
+  --wn-card: #FFFFFF;
+  --wn-line: #EAE3D5;
+  --wn-muted: #78716C;
+  --wn-body: #57534E;
+  --wn-subtle: #44403C;
+  --wn-danger: #B91C1C;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  --color-cream: #F5F0E8;
+  --color-ink: #1C1917;
+  --color-card: #FFFFFF;
+  --color-line: #EAE3D5;
+  --color-muted: #78716C;
+  --color-body: #57534E;
+  --color-subtle: #44403C;
+  --color-danger: #B91C1C;
+  --font-serif: Georgia, "Times New Roman", serif;
 }
 
 body {
@@ -557,6 +570,7 @@ body {
   .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lg\:flex-row { flex-direction: row; }
   .lg\:px-8 { padding-left: 2rem; padding-right: 2rem; }
 }
 
@@ -587,8 +601,8 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 }
 
 input[type="text"]:focus, input[type="email"]:focus, input[type="password"]:focus, input[type="number"]:focus, input[type="date"]:focus, input[type="time"]:focus, select:focus, textarea:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 1px #3b82f6;
+  border-color: #1C1917;
+  box-shadow: 0 0 0 1px #1C1917;
 }
 
 input[type="checkbox"], input[type="radio"] {
@@ -994,3 +1008,316 @@ nav a {
 
 /* Focus ring accents used by the account avatar */
 .ring-white { --tw-ring-color: #ffffff; }
+
+/* ---------------------------------------------------------------------------
+   Where Next dashboard look. Unlayered so these win over the hand-written
+   utility sheet and the generic button/input rules above.
+--------------------------------------------------------------------------- */
+.text-ink { color: var(--wn-ink); }
+.text-muted { color: var(--wn-muted); }
+.text-body { color: var(--wn-body); }
+.text-subtle { color: var(--wn-subtle); }
+.text-danger { color: var(--wn-danger); }
+.bg-cream { background-color: var(--wn-cream); }
+.bg-ink { background-color: var(--wn-ink); }
+.bg-card { background-color: var(--wn-card); }
+.border-line { border-color: var(--wn-line); }
+.border-ink { border-color: var(--wn-ink); }
+.border-t-ink { border-top-color: var(--wn-ink); }
+.font-serif { font-family: Georgia, "Times New Roman", serif; }
+
+.wn-btn,
+a.wn-btn,
+.wn-btn-outline,
+a.wn-btn-outline,
+button.wn-btn-outline,
+.wn-btn-text,
+button.wn-btn-text,
+.wn-chip {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.wn-btn,
+a.wn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--wn-ink);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wn-btn-outline,
+a.wn-btn-outline,
+button.wn-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--wn-ink);
+  border: 1px solid var(--wn-ink);
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button.wn-social {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  gap: 0.5rem;
+  background: #fff;
+  color: var(--wn-ink);
+  border: 1px solid var(--wn-line);
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+button.wn-social:hover {
+  background: var(--wn-cream);
+}
+
+button.wn-social:focus-visible {
+  box-shadow: 0 0 0 1px #1C1917;
+}
+
+button.wn-social:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.wn-btn-text,
+button.wn-btn-text {
+  background: transparent;
+  border: none;
+  color: var(--wn-muted);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 4px;
+  cursor: pointer;
+}
+
+.wn-card {
+  background: var(--wn-card);
+  border: 1px solid var(--wn-line);
+  border-radius: 16px;
+  padding: 1.15rem 1.2rem;
+}
+
+.wn-h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0;
+  color: var(--wn-ink);
+}
+
+@media (min-width: 768px) {
+  .wn-h1 { font-size: 40px; }
+}
+
+.wn-h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.25;
+  margin: 0;
+  color: var(--wn-ink);
+}
+
+input.wn-input,
+textarea.wn-input,
+select.wn-input {
+  width: 100%;
+  background: #fff;
+  border: 1px solid var(--wn-line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--wn-ink);
+  font-family: inherit;
+  box-shadow: none;
+}
+
+input.wn-input:focus,
+textarea.wn-input:focus,
+select.wn-input:focus {
+  border-color: var(--wn-ink);
+  box-shadow: 0 0 0 1px var(--wn-ink);
+  outline: none;
+}
+
+.wn-kicker,
+.wn-meta {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--wn-muted);
+}
+
+.wn-kicker {
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.wn-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: var(--wn-ink);
+  border: 1px solid var(--wn-line);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wn-chip.is-selected,
+.wn-chip[aria-pressed="true"] {
+  background: var(--wn-ink);
+  color: #fff;
+  border-color: var(--wn-ink);
+}
+
+button.wn-stop-selected {
+  background: var(--wn-cream);
+  border-left: 2px solid var(--wn-ink);
+}
+
+@media (min-width: 1024px) {
+  .wn-tour-row {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 1.5rem;
+  }
+
+  .wn-tour-chat {
+    display: flex;
+    width: 360px;
+    max-width: 360px;
+    flex-shrink: 0;
+  }
+
+  button.wn-btn.lg\:hidden {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  button.wn-chat-fab {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+  }
+
+  button.wn-chat-fab .wn-chat-fab-label {
+    display: none;
+  }
+}
+
+.trip-hub-page {
+  padding-bottom: 6rem;
+}
+
+button.wn-hub-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--wn-muted);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.wn-hub-tab:hover {
+  background: var(--wn-cream);
+  color: var(--wn-ink);
+}
+
+button.wn-hub-tab[aria-current="page"],
+button.wn-hub-tab[aria-current="page"]:hover {
+  background: var(--wn-ink);
+  color: #fff;
+}
+
+button.wn-feedback-fab {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--wn-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--wn-ink);
+  box-shadow: 0 4px 14px rgba(28, 25, 23, 0.12);
+  cursor: pointer;
+}
+
+button.wn-feedback-fab:hover {
+  background: var(--wn-cream);
+}
+
+button.wn-feedback-fab svg {
+  width: 16px;
+  height: 16px;
+}
+
+button.wn-day-chat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  margin-top: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--wn-ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--wn-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}

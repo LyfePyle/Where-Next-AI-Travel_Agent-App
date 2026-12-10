@@ -14,7 +14,7 @@ function DestinationCard({ dest }: { dest: CuratedDestination }) {
   return (
     <Link
       href={planTripHref(dest)}
-      className="group block h-full rounded-2xl overflow-hidden bg-white border border-gray-100 shadow-2xl shadow-purple-100/40 transition-all duration-300 hover:border-purple-200 hover:shadow-purple-200/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2 touch-manipulation"
+      className="group block h-full rounded-2xl overflow-hidden bg-white border border-line shadow-2xl transition-all duration-300 hover:border-line focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 touch-manipulation"
       aria-label={`Plan a trip to ${dest.destination}`}
     >
       <div className="relative h-44 sm:h-52 md:h-56 overflow-hidden">
@@ -29,7 +29,7 @@ function DestinationCard({ dest }: { dest: CuratedDestination }) {
           <p className="text-xs font-semibold uppercase tracking-wide text-white/80 mb-1">
             Curated pick
           </p>
-          <h3 className="text-xl md:text-2xl font-bold text-white leading-tight">
+          <h3 className="font-serif font-medium text-xl md:text-2xl text-white leading-tight">
             {dest.destination}
           </h3>
           <p className="text-sm text-white/85 mt-0.5">{dest.country}</p>
@@ -41,7 +41,7 @@ function DestinationCard({ dest }: { dest: CuratedDestination }) {
           {dest.highlights.slice(0, 3).map((highlight) => (
             <span
               key={highlight}
-              className="bg-gradient-to-r from-purple-100 to-blue-100 text-purple-800 px-3 py-1.5 rounded-full text-xs font-medium shadow-sm"
+              className="bg-cream border border-line text-ink px-3 py-1.5 rounded-full text-xs font-medium shadow-sm"
             >
               ✨ {highlight}
             </span>
@@ -58,7 +58,7 @@ function DestinationCard({ dest }: { dest: CuratedDestination }) {
                 key={`${dest.id}-teaser-${index}`}
                 className="text-sm text-stone-700 flex items-start gap-2"
               >
-                <span className="text-purple-500 shrink-0">▸</span>
+                <span className="text-ink shrink-0">▸</span>
                 <span className="line-clamp-1">{line}</span>
               </li>
             ))}
@@ -70,13 +70,13 @@ function DestinationCard({ dest }: { dest: CuratedDestination }) {
             {dest.vibes.map((vibe) => (
               <span
                 key={vibe}
-                className="text-xs font-medium text-purple-700 bg-purple-50 border border-purple-100 px-2.5 py-1 rounded-full"
+                className="text-xs font-medium text-ink bg-cream border border-line px-2.5 py-1 rounded-full"
               >
                 {VIBE_LABELS[vibe] ?? vibe}
               </span>
             ))}
           </div>
-          <span className="inline-flex items-center text-sm font-semibold text-purple-700 group-hover:text-purple-800 shrink-0">
+          <span className="inline-flex items-center text-sm font-semibold text-ink group-hover:text-ink shrink-0">
             Plan this trip
             <ArrowRight className="ml-1.5 h-4 w-4 transition-transform group-hover:translate-x-0.5" />
           </span>
@@ -146,10 +146,10 @@ export default function TravelImageCarousel() {
           e.stopPropagation();
           goToPrevious();
         }}
-        className="absolute left-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white backdrop-blur-sm p-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full shadow-lg transition-all duration-200 hover:scale-105 z-10 touch-manipulation"
+        className="absolute left-3 top-1/2 -translate-y-1/2 bg-white hover:bg-white backdrop-blur-sm p-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full shadow-lg transition-all duration-200 hover:scale-105 z-10 touch-manipulation"
         aria-label="Previous destination"
       >
-        <ChevronLeft className="h-6 w-6 text-gray-900" />
+        <ChevronLeft className="h-6 w-6 text-ink" />
       </button>
 
       <button
@@ -159,10 +159,10 @@ export default function TravelImageCarousel() {
           e.stopPropagation();
           goToNext();
         }}
-        className="absolute right-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white backdrop-blur-sm p-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full shadow-lg transition-all duration-200 hover:scale-105 z-10 touch-manipulation"
+        className="absolute right-3 top-1/2 -translate-y-1/2 bg-white hover:bg-white backdrop-blur-sm p-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full shadow-lg transition-all duration-200 hover:scale-105 z-10 touch-manipulation"
         aria-label="Next destination"
       >
-        <ChevronRight className="h-6 w-6 text-gray-900" />
+        <ChevronRight className="h-6 w-6 text-ink" />
       </button>
 
       <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 flex space-x-2 z-10">
@@ -177,8 +177,8 @@ export default function TravelImageCarousel() {
             }}
             className={`transition-all duration-300 rounded-full touch-manipulation ${
               index === currentIndex
-                ? 'w-8 h-3 bg-purple-600'
-                : 'w-3 h-3 bg-purple-300 hover:bg-purple-400'
+                ? 'w-8 h-3 bg-ink'
+                : 'w-3 h-3 bg-ink hover:bg-ink'
             }`}
             aria-label={`Show ${dest.destination}`}
             aria-current={index === currentIndex ? 'true' : undefined}
@@ -187,9 +187,9 @@ export default function TravelImageCarousel() {
       </div>
 
       {isAutoPlaying && (
-        <div className="absolute bottom-0 left-0 right-0 h-1 bg-purple-100 rounded-b-2xl overflow-hidden z-[1] pointer-events-none">
+        <div className="absolute bottom-0 left-0 right-0 h-1 bg-cream rounded-b-2xl overflow-hidden z-[1] pointer-events-none">
           <div
-            className="h-full bg-purple-500 transition-all duration-[7000ms] ease-linear"
+            className="h-full bg-ink transition-all duration-[7000ms] ease-linear"
             style={{
               width: `${((currentIndex + 1) / CURATED_DESTINATIONS.length) * 100}%`,
             }}

@@ -33,11 +33,12 @@ export default function BlogPage() {
       <Section>
         <div className="max-w-2xl mx-auto">
           <div className="relative">
-            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-muted" />
             <input
               type="text"
               placeholder="Search articles..."
-              className="w-full pl-12 pr-4 py-4 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-transparent text-lg"
+              className="wn-input text-lg"
+              style={{ paddingLeft: '3rem' }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   console.log('Search query:', e.currentTarget.value);
@@ -51,19 +52,19 @@ export default function BlogPage() {
 
       {/* Featured Post */}
       <Section title="Featured Article">
-        <div className="bg-gradient-to-r from-blue-50 to-purple-50 rounded-3xl p-8 md:p-12">
+        <div className="bg-cream rounded-3xl p-8 md:p-12">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
             <div>
-              <span className="inline-block bg-blue-100 text-blue-800 text-sm font-semibold px-3 py-1 rounded-full mb-4">
+              <span className="inline-block bg-cream text-ink text-sm font-semibold px-3 py-1 rounded-full mb-4">
                 {featuredPost.tag}
               </span>
-              <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-4">
+              <h2 className="font-serif font-medium text-2xl md:text-3xl text-ink mb-4">
                 {featuredPost.title}
               </h2>
-              <p className="text-lg text-gray-600 mb-6 leading-relaxed">
+              <p className="text-lg text-body mb-6 leading-relaxed">
                 {featuredPost.excerpt}
               </p>
-              <div className="flex items-center text-sm text-gray-500 mb-6">
+              <div className="flex items-center text-sm text-muted mb-6">
                 <User className="w-4 h-4 mr-2" />
                 <span className="mr-4">{featuredPost.author}</span>
                 <Calendar className="w-4 h-4 mr-2" />
@@ -75,13 +76,13 @@ export default function BlogPage() {
               </div>
               <a
                 href={`/blog/${featuredPost.slug}`}
-                className="tap-lg inline-flex items-center px-6 py-3 bg-purple-600 text-white font-bold rounded-xl hover:bg-purple-700 transition-colors"
+                className="wn-btn min-h-[44px] tap-lg inline-flex items-center px-6 py-3"
               >
                 Read Full Article
                 <ArrowRight className="w-4 h-4 ml-2" />
               </a>
             </div>
-            <div className="bg-gradient-to-r from-blue-400 to-purple-500 rounded-2xl h-64 flex items-center justify-center">
+            <div className="bg-gradient-to-r from-cream to-ink rounded-2xl h-64 flex items-center justify-center">
               <span className="text-white text-lg font-bold">Featured Article Image</span>
             </div>
           </div>
@@ -94,7 +95,7 @@ export default function BlogPage() {
           {categories.map((category) => (
             <button
               key={category}
-              className="px-4 py-2 bg-white border border-gray-300 rounded-full hover:bg-blue-50 hover:border-blue-300 transition-colors text-sm font-medium"
+              className="px-4 py-2 bg-white border border-line rounded-full hover:bg-cream hover:border-line transition-colors text-sm font-medium"
               onClick={() => {
                 console.log('Filter by category:', category);
                 // TODO: Implement category filtering
@@ -115,23 +116,23 @@ export default function BlogPage() {
               key={post.slug}
               className="bg-white card-spacing rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 group"
             >
-              <div className="bg-gradient-to-r from-gray-200 to-gray-300 rounded-xl h-48 mb-4 flex items-center justify-center">
-                <span className="text-gray-600 font-medium">Article Image</span>
+              <div className="mb-4 flex h-48 items-center justify-center rounded-xl bg-cream">
+                <span className="text-body font-medium">Article Image</span>
               </div>
               
-              <span className="inline-block bg-blue-100 text-blue-800 text-xs font-semibold px-2 py-1 rounded-full mb-3">
+              <span className="inline-block bg-cream text-ink text-xs font-semibold px-2 py-1 rounded-full mb-3">
                 {post.tag}
               </span>
               
-              <h3 className="text-xl font-bold text-gray-900 mb-3 group-hover:text-blue-600 transition-colors">
+              <h3 className="font-serif font-medium text-xl text-ink mb-3 group-hover:text-ink transition-colors">
                 {post.title}
               </h3>
               
-              <p className="text-gray-600 leading-relaxed mb-4 text-sm">
+              <p className="text-body leading-relaxed mb-4 text-sm">
                 {post.excerpt}
               </p>
               
-              <div className="flex items-center justify-between text-xs text-gray-500 mb-4">
+              <div className="flex items-center justify-between text-xs text-muted mb-4">
                 <div className="flex items-center">
                   <User className="w-3 h-3 mr-1" />
                   <span>{post.author}</span>
@@ -147,7 +148,7 @@ export default function BlogPage() {
               
               <a
                 href={`/blog/${post.slug}`}
-                className="inline-flex items-center text-blue-600 font-semibold hover:text-blue-700 transition-colors text-sm"
+                className="inline-flex items-center text-ink font-semibold hover:text-ink transition-colors text-sm"
               >
                 Read More
                 <ArrowRight className="w-4 h-4 ml-1" />
@@ -159,11 +160,11 @@ export default function BlogPage() {
 
       {/* Newsletter Signup */}
       <Section id="newsletter">
-        <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-3xl p-8 md:p-12 text-center text-white">
-          <h2 className="text-2xl md:text-3xl font-bold mb-4">
+        <div className="bg-white border border-line rounded-3xl p-8 md:p-12 text-center text-white">
+          <h2 className="font-serif font-medium text-2xl md:text-3xl mb-4">
             Stay Updated
           </h2>
-          <p className="text-lg text-blue-100 mb-8 max-w-2xl mx-auto">
+          <p className="text-lg text-ink mb-8 max-w-2xl mx-auto">
             Get the latest travel tips, product updates, and destination guides delivered to your inbox weekly.
           </p>
           <form 
@@ -182,17 +183,17 @@ export default function BlogPage() {
               name="email"
               placeholder="Enter your email"
               required
-              className="flex-1 px-4 py-3 rounded-xl text-gray-900 focus:ring-2 focus:ring-white focus:outline-none"
+              className="wn-input flex-1 px-4 py-3 rounded-xl text-ink focus:ring-2 focus:ring-white focus:outline-none"
             />
             <button
               type="submit"
-              className="tap-lg px-6 py-3 bg-white text-blue-600 font-bold rounded-xl hover:bg-gray-100 transition-colors"
+              className="wn-btn min-h-[44px] tap-lg px-6 py-3 bg-white"
             >
               <Mail className="w-5 h-5 inline mr-2" />
               Subscribe
             </button>
           </form>
-          <p className="text-sm text-blue-200 mt-4">
+          <p className="text-sm text-ink mt-4">
             No spam, unsubscribe anytime. Read our privacy policy.
           </p>
         </div>

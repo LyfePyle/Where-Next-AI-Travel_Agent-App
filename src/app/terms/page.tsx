@@ -88,7 +88,7 @@ export default function TermsPage() {
         <p>
           You own the trips, notes and messages you put into Where Next. You give us permission to store, process
           and display them only to run and improve the service for you, including sending them to our AI provider.
-          Our <a href="/privacy" className="text-blue-700 underline">Privacy Policy</a> explains how we handle your
+          Our <a href="/privacy" className="text-ink underline">Privacy Policy</a> explains how we handle your
           personal information.
         </p>
       </LegalSection>

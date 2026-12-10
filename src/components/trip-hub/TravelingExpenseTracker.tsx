@@ -220,11 +220,12 @@ export default function TravelingExpenseTracker({
   return (
     <div className="space-y-6" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
       <div
-        className="rounded-xl border p-5 text-center"
-        style={{
-          background: overBudget ? '#FEF2F2' : '#fff',
-          borderColor: overBudget ? '#FECACA' : '#EAE3D5',
-        }}
+        className="wn-card text-center"
+        style={
+          overBudget
+            ? { background: '#FEF2F2', borderColor: '#FECACA' }
+            : undefined
+        }
       >
         <div
           className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#78716C]"
@@ -246,7 +247,7 @@ export default function TravelingExpenseTracker({
 
       <div>
         <SectionLabel>Spent vs budgeted</SectionLabel>
-        <div className="space-y-3 rounded-xl border border-[#EAE3D5] bg-white p-4">
+        <div className="wn-card space-y-3">
           {EXPENSE_CATEGORIES.map((cat) => {
             const budgeted = payload?.budgetedByCategory[cat] ?? 0;
             const catSpent = payload?.spentByCategory[cat] ?? 0;
@@ -280,7 +281,7 @@ export default function TravelingExpenseTracker({
         <SectionLabel>Log an expense</SectionLabel>
         <form
           onSubmit={handleAdd}
-          className="space-y-3 rounded-xl border border-[#EAE3D5] bg-white p-4"
+          className="wn-card space-y-3"
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block text-sm">
@@ -294,7 +295,7 @@ export default function TravelingExpenseTracker({
                 required
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full rounded-lg border border-[#D6CFC4] bg-[#F5F0E8] px-3 py-2 text-[#1C1917]"
+                className="wn-input"
                 placeholder="0.00"
               />
             </label>
@@ -307,7 +308,7 @@ export default function TravelingExpenseTracker({
                 onChange={(e) =>
                   setCategory(isExpenseCategory(e.target.value) ? e.target.value : 'other')
                 }
-                className="w-full rounded-lg border border-[#D6CFC4] bg-[#F5F0E8] px-3 py-2 text-[#1C1917]"
+                className="wn-input"
               >
                 {EXPENSE_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -324,7 +325,7 @@ export default function TravelingExpenseTracker({
                 type="date"
                 value={spentOn}
                 onChange={(e) => setSpentOn(e.target.value)}
-                className="w-full rounded-lg border border-[#D6CFC4] bg-[#F5F0E8] px-3 py-2 text-[#1C1917]"
+                className="wn-input"
               />
             </label>
             <label className="block text-sm">
@@ -335,7 +336,7 @@ export default function TravelingExpenseTracker({
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full rounded-lg border border-[#D6CFC4] bg-[#F5F0E8] px-3 py-2 text-[#1C1917]"
+                className="wn-input"
                 placeholder="Lunch, museum tickets…"
               />
             </label>
@@ -346,7 +347,7 @@ export default function TravelingExpenseTracker({
           <button
             type="submit"
             disabled={saving}
-            className="w-full rounded-lg bg-[#1C1917] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+            className="wn-btn disabled:opacity-60"
           >
             {saving ? 'Saving…' : 'Add expense'}
           </button>
@@ -355,7 +356,7 @@ export default function TravelingExpenseTracker({
 
       <div>
         <SectionLabel>Expenses</SectionLabel>
-        <div className="overflow-hidden rounded-xl border border-[#EAE3D5] bg-white">
+        <div className="wn-card overflow-hidden" style={{ padding: 0 }}>
           {!payload?.expenses.length ? (
             <p className="p-4 text-sm text-[#78716C]">No expenses yet — log your first one above.</p>
           ) : (
@@ -371,7 +372,7 @@ export default function TravelingExpenseTracker({
                           step="0.01"
                           value={editAmount}
                           onChange={(e) => setEditAmount(e.target.value)}
-                          className="rounded-lg border border-[#D6CFC4] px-3 py-2 text-sm"
+                          className="wn-input text-sm"
                           aria-label="Edit amount"
                         />
                         <select
@@ -381,7 +382,7 @@ export default function TravelingExpenseTracker({
                               isExpenseCategory(e.target.value) ? e.target.value : 'other'
                             )
                           }
-                          className="rounded-lg border border-[#D6CFC4] px-3 py-2 text-sm"
+                          className="wn-input text-sm"
                           aria-label="Edit category"
                         >
                           {EXPENSE_CATEGORIES.map((cat) => (
@@ -394,14 +395,14 @@ export default function TravelingExpenseTracker({
                           type="date"
                           value={editSpentOn}
                           onChange={(e) => setEditSpentOn(e.target.value)}
-                          className="rounded-lg border border-[#D6CFC4] px-3 py-2 text-sm"
+                          className="wn-input text-sm"
                           aria-label="Edit date"
                         />
                         <input
                           type="text"
                           value={editNote}
                           onChange={(e) => setEditNote(e.target.value)}
-                          className="rounded-lg border border-[#D6CFC4] px-3 py-2 text-sm"
+                          className="wn-input text-sm"
                           placeholder="Note"
                           aria-label="Edit note"
                         />
@@ -411,14 +412,14 @@ export default function TravelingExpenseTracker({
                           type="button"
                           disabled={saving}
                           onClick={() => saveEdit(expense.id)}
-                          className="rounded-lg bg-[#1C1917] px-3 py-1.5 text-xs text-white"
+                          className="wn-btn"
                         >
                           Save
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="rounded-lg border border-[#D6CFC4] px-3 py-1.5 text-xs"
+                          className="wn-btn-outline"
                         >
                           Cancel
                         </button>
@@ -442,7 +443,7 @@ export default function TravelingExpenseTracker({
                         <button
                           type="button"
                           onClick={() => startEdit(expense)}
-                          className="rounded-md border border-[#D6CFC4] px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-[#44403C]"
+                          className="wn-btn-outline"
                         >
                           Edit
                         </button>

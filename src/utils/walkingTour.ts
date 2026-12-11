@@ -94,7 +94,7 @@ export const callOpenAIForTour = async (params: TourGenerationParams): Promise<G
     // For now, return mock data
     // In production, this would be:
     // const response = await openai.chat.completions.create({
-    //   model: "gpt-4",
+    //   model: OPENAI_MODEL,
     //   messages: [{ role: "user", content: prompt }],
     //   temperature: 0.7
     // });

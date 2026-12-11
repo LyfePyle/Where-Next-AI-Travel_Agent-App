@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { OPENAI_MODEL_MINI } from '@/lib/openai-model';
 import OpenAI from 'openai';
 import Amadeus from 'amadeus';
 
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
     console.log('Testing OpenAI...');
     const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
     const completion = await openai.chat.completions.create({
-      model: "gpt-3.5-turbo",
+      model: OPENAI_MODEL_MINI,
       messages: [{ role: "user", content: "Say 'OpenAI is working!' and nothing else." }],
       max_tokens: 20
     });

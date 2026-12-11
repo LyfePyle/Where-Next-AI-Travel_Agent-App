@@ -1,4 +1,5 @@
 import OpenAI from 'openai';
+import { OPENAI_MODEL } from '@/lib/openai-model';
 
 export type TourStop = {
   name: string;
@@ -71,7 +72,7 @@ Return a JSON object with:
 Output only valid JSON, no markdown or extra text.`;
 
   const completion = await openai.chat.completions.create({
-    model: 'gpt-4o',
+    model: OPENAI_MODEL,
     messages: [
       {
         role: 'system',
@@ -131,7 +132,7 @@ Each stop must have: name, description (2 sentences max for card context), local
 Use realistic coordinates for ${city}. Output only valid JSON.`;
 
   const completion = await openai.chat.completions.create({
-    model: 'gpt-4o',
+    model: OPENAI_MODEL,
     messages: [
       {
         role: 'system',

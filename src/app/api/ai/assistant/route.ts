@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { OPENAI_MODEL } from '@/lib/openai-model';
 import { z } from 'zod';
 import OpenAI from 'openai';
 import { createServerSupabaseClient } from '@/lib/supabase';
@@ -96,7 +97,7 @@ Always be helpful, accurate, and considerate of the traveler's needs and prefere
 
     // Generate response
     const completion = await openai.chat.completions.create({
-      model: "gpt-4",
+      model: OPENAI_MODEL,
       messages,
       temperature: 0.7,
       max_tokens: 1000,
@@ -134,9 +135,9 @@ Always be helpful, accurate, and considerate of the traveler's needs and prefere
       }, { status: 400 });
     }
 
-    return NextResponse.json({ 
-      ok: false, 
-      error: error.message || 'Failed to get AI response' 
+    return NextResponse.json({
+      ok: false,
+      error: 'Something went wrong planning that trip. Please try again.',
     }, { status: 500 });
   }
 }
@@ -165,7 +166,7 @@ export async function PUT(req: NextRequest) {
     const question = quickQuestions[validatedData.questionType];
     
     const completion = await openai.chat.completions.create({
-      model: "gpt-4",
+      model: OPENAI_MODEL,
       messages: [
         {
           role: "system",
@@ -203,9 +204,9 @@ export async function PUT(req: NextRequest) {
       }, { status: 400 });
     }
 
-    return NextResponse.json({ 
-      ok: false, 
-      error: error.message || 'Failed to get quick answer' 
+    return NextResponse.json({
+      ok: false,
+      error: 'Something went wrong planning that trip. Please try again.',
     }, { status: 500 });
   }
 } 

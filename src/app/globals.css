@@ -634,7 +634,7 @@ input[type="range"]::-webkit-slider-thumb {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #3b82f6;
+  background: #1C1917;
   cursor: pointer;
   border: 2px solid white;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
@@ -654,7 +654,7 @@ input[type="range"]::-moz-range-thumb {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #3b82f6;
+  background: #1C1917;
   cursor: pointer;
   border: 2px solid white;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
@@ -1302,6 +1302,12 @@ button.wn-feedback-fab:hover {
 button.wn-feedback-fab svg {
   width: 16px;
   height: 16px;
+}
+
+@media (max-width: 639px) {
+  button.wn-feedback-fab {
+    display: none;
+  }
 }
 
 button.wn-day-chat {

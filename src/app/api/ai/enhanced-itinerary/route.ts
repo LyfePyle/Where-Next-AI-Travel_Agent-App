@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { OPENAI_MODEL } from '@/lib/openai-model';
 import OpenAI from 'openai';
 
 interface EnhancedItineraryRequest {
@@ -168,7 +169,7 @@ Make sure to:
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-4",
+      model: OPENAI_MODEL,
       messages: [
         {
           role: "system",

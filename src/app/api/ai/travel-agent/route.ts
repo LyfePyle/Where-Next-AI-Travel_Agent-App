@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { OPENAI_MODEL_MINI } from '@/lib/openai-model';
 import OpenAI from 'openai';
 
 const openai = new OpenAI({
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
     Be concise, helpful, and enthusiastic about travel!`;
 
     const completion = await openai.chat.completions.create({
-      model: "gpt-3.5-turbo",
+      model: OPENAI_MODEL_MINI,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: message }

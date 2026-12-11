@@ -782,7 +782,7 @@ export default function PlanTripPage() {
                   style={{
                     fontSize: 22,
                     fontWeight: 700,
-                    fontFamily: 'monospace',
+                    fontFamily: SANS,
                     color: 'var(--wn-ink)',
                   }}
                 >
@@ -796,8 +796,8 @@ export default function PlanTripPage() {
                 step={250}
                 value={budget}
                 onChange={(e) => setBudget(Number(e.target.value))}
-                className="w-full cursor-pointer accent-stone-900 min-h-[44px]"
-                style={{ height: 6 }}
+                className="w-full cursor-pointer min-h-[44px]"
+                style={{ height: 6, opacity: 1 }}
               />
               <div
                 style={{
@@ -806,7 +806,7 @@ export default function PlanTripPage() {
                   marginTop: 6,
                   fontSize: 11,
                   color: 'var(--wn-muted)',
-                  fontFamily: 'monospace',
+                  fontFamily: SANS,
                 }}
               >
                 <span>$500</span>
@@ -818,7 +818,7 @@ export default function PlanTripPage() {
                     marginTop: 8,
                     fontSize: 12,
                     color: 'var(--wn-muted)',
-                    fontFamily: 'monospace',
+                    fontFamily: SANS,
                   }}
                 >
                   ≈ ${Math.round(budget / (adults + kids)).toLocaleString()} per person
@@ -846,7 +846,6 @@ export default function PlanTripPage() {
                     disabled={disabled}
                     className={selected ? 'wn-chip is-selected' : 'wn-chip'}
                     style={{
-                      fontFamily: 'inherit',
                       cursor: disabled ? 'not-allowed' : 'pointer',
                       opacity: disabled ? 0.6 : 1,
                       color: !selected && disabled ? 'var(--wn-muted)' : undefined,
@@ -863,7 +862,7 @@ export default function PlanTripPage() {
                   marginTop: 8,
                   fontSize: 12,
                   color: 'var(--wn-muted)',
-                  fontFamily: 'monospace',
+                  fontFamily: SANS,
                 }}
               >
                 Maximum {MAX_VIBES} selected
@@ -1020,13 +1019,16 @@ export default function PlanTripPage() {
               fontFamily: 'monospace',
             }}
           >
-            Takes 10–15 seconds • Powered by GPT-4
+            Takes 10–15 seconds • Powered by AI
           </p>
         </form>
       </div>
     </div>
   );
 }
+
+const SANS =
+  '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
@@ -1086,7 +1088,7 @@ function FormSection({
           >
             {step}
           </span>
-          <h2 style={{ fontSize: 15, fontWeight: 600, color: 'var(--wn-ink)', margin: 0 }}>
+          <h2 style={{ fontSize: 15, fontWeight: 600, color: 'var(--wn-ink)', margin: 0, fontFamily: SANS }}>
             {title}
             {optional && (
               <span
@@ -1104,7 +1106,7 @@ function FormSection({
           </h2>
         </div>
         {subtitle && (
-          <p style={{ fontSize: 12, color: 'var(--wn-muted)', margin: '0 0 0 34px', lineHeight: 1.5 }}>
+          <p style={{ fontSize: 12, color: 'var(--wn-muted)', margin: '0 0 0 34px', lineHeight: 1.5, fontFamily: SANS }}>
             {subtitle}
           </p>
         )}

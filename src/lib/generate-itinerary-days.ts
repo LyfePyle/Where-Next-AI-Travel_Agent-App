@@ -3,6 +3,7 @@
  */
 
 import OpenAI from 'openai';
+import { OPENAI_MODEL } from '@/lib/openai-model';
 import { parseItineraryBlock } from '@/lib/itinerary-blocks';
 import {
   applyTravelNotesToDays,
@@ -314,7 +315,7 @@ async function callOpenAI(
   if (!openai) return [];
 
   const completion = await openai.chat.completions.create({
-    model: 'gpt-4o',
+    model: OPENAI_MODEL,
     temperature: 0.6,
     max_tokens: 3500,
     messages: [

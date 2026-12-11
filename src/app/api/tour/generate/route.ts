@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { OPENAI_MODEL } from '@/lib/openai-model';
 import { z } from 'zod';
 import OpenAI from 'openai';
 import { createClient } from '@supabase/supabase-js';
@@ -103,7 +104,7 @@ Return a JSON object with:
 Output only valid JSON, no markdown or extra text.`;
 
     const completion = await openai.chat.completions.create({
-      model: 'gpt-4o',
+      model: OPENAI_MODEL,
       messages: [
         {
           role: 'system',

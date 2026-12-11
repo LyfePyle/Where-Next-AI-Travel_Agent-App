@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { OPENAI_MODEL } from '@/lib/openai-model';
 import OpenAI from 'openai';
 
 interface WalkingTourRequest {
@@ -141,7 +142,7 @@ Make it engaging, practical, and tailored to their interests and fitness level.`
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-4",
+      model: OPENAI_MODEL,
       messages: [
         {
           role: "system",

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { OPENAI_MODEL } from '@/lib/openai-model';
 import { z } from 'zod';
 import OpenAI from 'openai';
 import { createServerSupabaseClient } from '@/lib/supabase';
@@ -114,7 +115,7 @@ Make sure the tour is realistic, includes popular and hidden gems, and follows a
 
     // Generate tour with OpenAI
     const completion = await openai.chat.completions.create({
-      model: "gpt-4",
+      model: OPENAI_MODEL,
       messages: [
         {
           role: "system",

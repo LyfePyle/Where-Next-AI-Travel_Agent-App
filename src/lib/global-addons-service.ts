@@ -1,4 +1,5 @@
 import { createServerClient } from '@supabase/ssr';
+import { OPENAI_MODEL } from '@/lib/openai-model';
 import { cookies } from 'next/headers';
 import OpenAI from 'openai';
 
@@ -106,7 +107,7 @@ export class GlobalAddOnService {
 Be accurate and realistic with the cost_of_living_index. Examples: Bangkok=0.3, Austin=1.0, Paris=1.4, Tokyo=1.2`;
 
       const response = await openai.chat.completions.create({
-        model: "gpt-4",
+        model: OPENAI_MODEL,
         messages: [{ role: "user", content: prompt }],
         temperature: 0.3,
       });
@@ -222,7 +223,7 @@ Return a JSON array with this exact structure:
 Make prices realistic for the local cost of living. Be specific and authentic to ${cityName}.`;
 
       const response = await openai.chat.completions.create({
-        model: "gpt-4",
+        model: OPENAI_MODEL,
         messages: [{ role: "user", content: prompt }],
         temperature: 0.7,
       });

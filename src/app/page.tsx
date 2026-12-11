@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CONTACT_EMAIL } from '@/lib/contact';
+import SafeMarkdown from '@/components/SafeMarkdown';
 import { 
   Plane, 
   DollarSign, 
@@ -173,12 +174,12 @@ export default function NewHomePage() {
       const payload = await response.json();
 
       if (!response.ok || !payload?.ok) {
-        throw new Error(payload?.error || 'Failed to generate response');
+        throw new Error('plan-failed');
       }
 
       setAiResponse(payload.data?.response || 'No response received.');
-    } catch (error: any) {
-      setAiError(error?.message || 'Something went wrong. Please try again.');
+    } catch {
+      setAiError('Something went wrong planning that trip. Please try again.');
     } finally {
       setIsGenerating(false);
     }
@@ -366,11 +367,13 @@ export default function NewHomePage() {
                             {aiError ? 'Error' : 'AI Generated'}
                           </div>
                         </div>
-                        <p className={`whitespace-pre-line text-base leading-relaxed ${
-                          aiError ? 'text-red-700' : 'text-body'
-                        }`}>
-                          {aiError ?? aiResponse}
-                        </p>
+                        {aiError ? (
+                          <p className="whitespace-pre-line text-base leading-relaxed text-red-700">
+                            {aiError}
+                          </p>
+                        ) : (
+                          <SafeMarkdown text={aiResponse ?? ''} />
+                        )}
                       </div>
 
                       <div className="lg:w-80 bg-cream border-t lg:border-t-0 lg:border-l border-line p-6">

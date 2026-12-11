@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { OPENAI_MODEL } from '@/lib/openai-model';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import OpenAI from 'openai';
@@ -347,7 +348,7 @@ export async function POST(
   ];
 
   const completion = await openai.chat.completions.create({
-    model: 'gpt-4o',
+    model: OPENAI_MODEL,
     messages: chatMessages,
     tools: TRIP_CHAT_TOOLS,
     tool_choice: 'auto',

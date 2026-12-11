@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { OPENAI_MODEL } from '@/lib/openai-model';
 import { z } from 'zod';
 import OpenAI from 'openai';
 import { createApiSupabaseClient } from '@/lib/supabase';
@@ -106,7 +107,7 @@ Focus on realistic destinations, accurate cost estimates, and practical itinerar
 
     // Generate trip plan with OpenAI
     const completion = await openai.chat.completions.create({
-      model: "gpt-4",
+      model: OPENAI_MODEL,
       messages: [
         {
           role: "system",

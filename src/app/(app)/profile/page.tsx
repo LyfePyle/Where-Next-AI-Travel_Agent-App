@@ -6,6 +6,7 @@ import PlaceSuggestInput from '@/components/PlaceSuggestInput';
 import type { HomePlace } from '@/lib/trip-context';
 import type { PlaceSuggestion } from '@/lib/place-suggest';
 import { useRouter } from 'next/navigation';
+import AnalyticsOptIn from '@/components/AnalyticsOptIn';
 import { 
   User, 
   Mail, 
@@ -18,7 +19,6 @@ import {
   Save,
   X,
   Settings,
-  CreditCard,
   Download
 } from 'lucide-react';
 
@@ -31,10 +31,6 @@ interface UserPreferences {
     email: boolean;
     push: boolean;
   };
-  privacy_settings: {
-    analytics: boolean;
-    marketing: boolean;
-  };
 }
 
 export default function ProfilePage() {
@@ -44,6 +40,10 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [homePlace, setHomePlace] = useState<HomePlace | null>(null);
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleteText, setDeleteText] = useState('');
+  const [accountMessage, setAccountMessage] = useState('');
+  const [accountBusy, setAccountBusy] = useState(false);
   const router = useRouter();
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -72,7 +72,6 @@ export default function ProfilePage() {
           home_location: '',
           preferred_currency: 'USD',
           notification_settings: { email: true, push: false },
-          privacy_settings: { analytics: true, marketing: false }
         };
 
         const homeJson = homeRes.ok ? await homeRes.json().catch(() => null) : null;
@@ -80,8 +79,9 @@ export default function ProfilePage() {
         if (home?.city) setHomePlace(home);
 
         if (prefsData) {
+          const { privacy_settings: _unused, ...rest } = prefsData;
           setPreferences({
-            ...prefsData,
+            ...rest,
             home_location: home?.city || prefsData.home_location || '',
           });
         } else {
@@ -172,6 +172,54 @@ export default function ProfilePage() {
     if (confirm('Are you sure you want to sign out?')) {
       await supabase.auth.signOut();
       router.push('/');
+    }
+  };
+
+  const downloadData = async () => {
+    setAccountBusy(true);
+    setAccountMessage('');
+    try {
+      const res = await fetch('/api/account/export');
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setAccountMessage(body.error || 'Could not download your data.');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'where-next-data.json';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setAccountMessage('Could not download your data.');
+    } finally {
+      setAccountBusy(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    if (deleteText !== 'DELETE') return;
+    setAccountBusy(true);
+    setAccountMessage('');
+    try {
+      const res = await fetch('/api/account/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm: 'DELETE' }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAccountMessage(body.error || 'Could not delete the account.');
+        return;
+      }
+      await supabase.auth.signOut();
+      router.push('/');
+    } catch {
+      setAccountMessage('Could not delete the account.');
+    } finally {
+      setAccountBusy(false);
     }
   };
 
@@ -412,69 +460,63 @@ export default function ProfilePage() {
                 Privacy Settings
               </h3>
               
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium text-ink">Analytics & Performance</p>
-                    <p className="text-sm text-muted">Help us improve the app with anonymous usage data</p>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={preferences?.privacy_settings?.analytics || false}
-                      onChange={(e) => updatePreference('privacy_settings', {
-                        ...preferences?.privacy_settings,
-                        analytics: e.target.checked
-                      })}
-                      disabled={!editing}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-[#EAE3D5] peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[#EAE3D5] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#EAE3D5] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1C1917]"></div>
-                  </label>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium text-ink">Marketing Communications</p>
-                    <p className="text-sm text-muted">Receive travel deals and promotional content</p>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={preferences?.privacy_settings?.marketing || false}
-                      onChange={(e) => updatePreference('privacy_settings', {
-                        ...preferences?.privacy_settings,
-                        marketing: e.target.checked
-                      })}
-                      disabled={!editing}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-[#EAE3D5] peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[#EAE3D5] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#EAE3D5] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1C1917]"></div>
-                  </label>
-                </div>
-              </div>
+              <AnalyticsOptIn id="profile-analytics-opt-in" />
             </div>
 
             {/* Account Actions */}
-            <div className="wn-card">
+            <div id="account-actions" className="wn-card">
               <h3 className="font-serif text-lg text-ink mb-4">Account Actions</h3>
               
               <div className="space-y-3">
-                <button className="w-full flex items-center justify-between p-3 text-left bg-cream rounded-xl hover:bg-[#EAE3D5] transition-colors">
+                <button
+                  type="button"
+                  onClick={() => void downloadData()}
+                  disabled={accountBusy}
+                  className="w-full flex items-center justify-between p-3 text-left bg-cream rounded-xl hover:bg-[#EAE3D5] transition-colors disabled:opacity-50"
+                >
                   <div className="flex items-center">
                     <Download className="w-5 h-5 text-muted mr-3" />
-                    <span className="font-medium text-ink">Export My Data</span>
+                    <span className="font-medium text-ink">Download my data</span>
                   </div>
                   <span className="text-muted">→</span>
                 </button>
 
-                <button className="w-full flex items-center justify-between p-3 text-left bg-cream rounded-xl hover:bg-[#EAE3D5] transition-colors">
+                <button
+                  type="button"
+                  onClick={() => setShowDelete((open) => !open)}
+                  className="w-full flex items-center justify-between p-3 text-left bg-cream rounded-xl hover:bg-[#EAE3D5] transition-colors"
+                >
                   <div className="flex items-center">
-                    <CreditCard className="w-5 h-5 text-muted mr-3" />
-                    <span className="font-medium text-ink">Billing & Subscriptions</span>
+                    <X className="w-5 h-5 text-muted mr-3" />
+                    <span className="font-medium text-ink">Delete my account</span>
                   </div>
                   <span className="text-muted">→</span>
                 </button>
+
+                {showDelete && (
+                  <div className="space-y-3 rounded-xl border border-line p-3">
+                    <p className="text-sm text-muted">
+                      This removes your trips, files, and sign-in. Type DELETE to confirm.
+                    </p>
+                    <input
+                      type="text"
+                      value={deleteText}
+                      onChange={(event) => setDeleteText(event.target.value)}
+                      aria-label="Type DELETE to confirm"
+                      className="wn-input w-full"
+                      autoComplete="off"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void deleteAccount()}
+                      disabled={accountBusy || deleteText !== 'DELETE'}
+                      className="wn-btn w-full disabled:opacity-50"
+                    >
+                      Delete my account
+                    </button>
+                  </div>
+                )}
+                {accountMessage && <p className="text-sm text-red-700">{accountMessage}</p>}
               </div>
             </div>
           </div>

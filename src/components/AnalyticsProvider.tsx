@@ -8,6 +8,7 @@ interface AnalyticsProviderProps {
   children: React.ReactNode;
 }
 
+// Leave this unmounted. Optional scripts load only after opt-in consent, and session replay stays off.
 export default function AnalyticsProvider({ children }: AnalyticsProviderProps) {
   const pathname = usePathname();
 

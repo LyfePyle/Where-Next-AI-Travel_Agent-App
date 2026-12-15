@@ -15,6 +15,7 @@
  *   NEXT_PUBLIC_CJ_PID                             <- CJ site id (Expedia Canada)
  */
 
+import { analyticsOptInGranted } from '@/lib/analytics-consent';
 import { cjDeepLink, cjPublisherId } from '@/lib/cj';
 import { airaloLink, klookLink } from '@/lib/travelpayouts';
 
@@ -588,7 +589,7 @@ export function trackAffiliateClick(params: LinkParams & { userId?: string }): v
       const w = window as Window & {
         mixpanel?: { track: (e: string, p: object) => void };
       };
-      w.mixpanel?.track('affiliate_click', {
+      if (analyticsOptInGranted()) w.mixpanel?.track('affiliate_click', {
         provider: params.provider,
         product_type: params.productType,
         destination: params.destination,

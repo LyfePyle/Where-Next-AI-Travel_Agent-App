@@ -5,6 +5,7 @@ import { aiDateLine } from '@/lib/date-range';
 import { suggestionCache, generateCacheKey, cacheMetrics } from '@/lib/cache';
 import { typicalWeatherForMonth } from '@/lib/typical-weather';
 import { getCurrencyForLocale, getExchangeRate } from '@/lib/exchange';
+import { clientIpKey } from '@/lib/client-ip';
 import { rateLimit } from '@/lib/rate-limit';
 import { hasCompareIntent } from '@/lib/compare-intent';
 import { fetchCompareSummary } from '@/lib/compare-summary';
@@ -164,22 +165,9 @@ async function maybeEnqueueCompare(
   }
 }
 
-function getClientIp(req: Request) {
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0]?.trim() || 'unknown';
-  return (
-    req.headers.get('x-real-ip') ||
-    req.headers.get('cf-connecting-ip') ||
-    req.headers.get('fastly-client-ip') ||
-    req.headers.get('true-client-ip') ||
-    'unknown'
-  );
-}
-
 export async function POST(req: Request) {
-  const ip = getClientIp(req);
   const limit = rateLimit({
-    key: `ai-suggestions:${ip}`,
+    key: `ai-suggestions:${clientIpKey(req)}`,
     limit: 10,
     windowMs: 60 * 1000,
   });

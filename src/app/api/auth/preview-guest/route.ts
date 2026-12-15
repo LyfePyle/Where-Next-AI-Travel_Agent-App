@@ -1,3 +1,4 @@
+import { clientIpKey } from "@/lib/client-ip";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
@@ -11,8 +12,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Simple throttle per-IP (cookie-based)
-  const ip = req.headers.get("x-forwarded-for") ?? "0.0.0.0";
-  const key = `pg_${ip.slice(0, 32)}`;
+  const key = `pg_${clientIpKey(req)}`;
   const c = await cookies();
   if (c.get(key)) return NextResponse.json({ error: "Slow down" }, { status: 429 });
   c.set({ name: key, value: "1", httpOnly: true, maxAge: 5, sameSite: "lax", path: "/" });

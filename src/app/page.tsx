@@ -21,6 +21,7 @@ import {
   CreditCard
 } from 'lucide-react';
 import TravelImageCarousel from '@/components/marketing/TravelImageCarousel';
+import PrivacyChoices from '@/components/PrivacyChoices';
 import {
   buildPlanTripHrefFromHints,
   guessHomeTripHints,
@@ -930,6 +931,7 @@ export default function NewHomePage() {
                 <li><Link href="/help" className="text-muted hover:text-ink transition-colors text-lg block">Help Center</Link></li>
                 <li><Link href="/contact" className="text-muted hover:text-ink transition-colors text-lg block">Contact Us</Link></li>
                 <li><Link href="/privacy" className="text-muted hover:text-ink transition-colors text-lg block">Privacy Policy</Link></li>
+                <li><PrivacyChoices className="text-muted hover:text-ink transition-colors text-lg" /></li>
                 <li><Link href="/terms" className="text-muted hover:text-ink transition-colors text-lg block">Terms of Service</Link></li>
               </ul>
             </div>

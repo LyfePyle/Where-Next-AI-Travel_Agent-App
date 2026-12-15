@@ -1,5 +1,7 @@
 // Analytics tracking system for user events and conversions
 
+import { analyticsOptInGranted } from '@/lib/analytics-consent';
+
 export interface AnalyticsEvent {
   name: string;
   properties?: Record<string, any>;
@@ -49,10 +51,17 @@ const ANALYTICS_ENABLED = process.env.NEXT_PUBLIC_ANALYTICS_ENABLED !== 'false';
 const MIXPANEL_TOKEN = process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
 const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 
-// Initialize analytics services
+/** Session replay stays off. Do not load Hotjar, Clarity, PostHog, LogRocket, FullStory, or Sentry Replay. */
+export const SESSION_REPLAY_ENABLED = false;
+
+export function optionalAnalyticsAllowed(): boolean {
+  if (SESSION_REPLAY_ENABLED) return false;
+  return analyticsOptInGranted();
+}
+
+// Initialize analytics services. AnalyticsProvider stays unmounted.
 export function initializeAnalytics(): void {
-  if (!ANALYTICS_ENABLED) {
-    console.log('📊 Analytics disabled in environment');
+  if (!ANALYTICS_ENABLED || !optionalAnalyticsAllowed()) {
     return;
   }
 
@@ -127,13 +136,12 @@ export function trackEvent(eventName: string, properties: Record<string, any> = 
   };
 
   try {
-    // Send to Mixpanel
-    if (typeof window !== 'undefined' && (window as any).mixpanel) {
+    // Send to Mixpanel or Google Analytics only after an opt-in, and never when GPC is on.
+    if (optionalAnalyticsAllowed() && typeof window !== 'undefined' && (window as any).mixpanel) {
       (window as any).mixpanel.track(eventName, eventData.properties);
     }
 
-    // Send to Google Analytics
-    if (typeof window !== 'undefined' && (window as any).gtag) {
+    if (optionalAnalyticsAllowed() && typeof window !== 'undefined' && (window as any).gtag) {
       (window as any).gtag('event', eventName, {
         custom_parameter: JSON.stringify(eventData.properties)
       });

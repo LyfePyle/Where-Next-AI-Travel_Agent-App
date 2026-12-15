@@ -8,7 +8,6 @@ import {
   User, 
   Tag,
   ArrowRight,
-  Mail,
   Search
 } from 'lucide-react';
 
@@ -25,7 +24,7 @@ export default function BlogPage() {
       <Hero
         title="Travel, tools, and the road ahead."
         subtitle="Stories and updates from the team and community."
-        cta={{ label: "Subscribe to Updates", href: "#newsletter" }}
+        cta={{ label: "Read the latest", href: "#stories" }}
         secondaryCta={{ label: "Browse Categories", href: "#categories" }}
       />
 
@@ -51,7 +50,7 @@ export default function BlogPage() {
       </Section>
 
       {/* Featured Post */}
-      <Section title="Featured Article">
+      <Section id="stories" title="Featured Article">
         <div className="bg-cream rounded-3xl p-8 md:p-12">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
             <div>
@@ -158,46 +157,6 @@ export default function BlogPage() {
         </div>
       </Section>
 
-      {/* Newsletter Signup */}
-      <Section id="newsletter">
-        <div className="bg-white border border-line rounded-3xl p-8 md:p-12 text-center text-white">
-          <h2 className="font-serif font-medium text-2xl md:text-3xl mb-4">
-            Stay Updated
-          </h2>
-          <p className="text-lg text-ink mb-8 max-w-2xl mx-auto">
-            Get the latest travel tips, product updates, and destination guides delivered to your inbox weekly.
-          </p>
-          <form 
-            className="max-w-md mx-auto flex flex-col sm:flex-row gap-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const formData = new FormData(e.currentTarget);
-              const email = formData.get('email');
-              console.log('Newsletter signup:', email);
-              // TODO: Implement newsletter signup
-              alert('Thanks for subscribing! (Demo mode)');
-            }}
-          >
-            <input
-              type="email"
-              name="email"
-              placeholder="Enter your email"
-              required
-              className="wn-input flex-1 px-4 py-3 rounded-xl text-ink focus:ring-2 focus:ring-white focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="wn-btn min-h-[44px] tap-lg px-6 py-3 bg-white"
-            >
-              <Mail className="w-5 h-5 inline mr-2" />
-              Subscribe
-            </button>
-          </form>
-          <p className="text-sm text-ink mt-4">
-            No spam, unsubscribe anytime. Read our privacy policy.
-          </p>
-        </div>
-      </Section>
     </>
   );
 }

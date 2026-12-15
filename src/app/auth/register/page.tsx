@@ -17,6 +17,7 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   
@@ -43,6 +44,10 @@ export default function RegisterPage() {
       setError('Name is required');
       return false;
     }
+    if (!ageConfirmed) {
+      setError("Confirm you're 18 or older to create an account.");
+      return false;
+    }
     return true;
   };
 
@@ -57,7 +62,12 @@ export default function RegisterPage() {
     }
 
     try {
-      await handleSignUp(formData.email, formData.password, formData.name);
+      await handleSignUp(formData.email, formData.password, formData.name, true);
+      await fetch('/api/account/age', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmed: true }),
+      });
       setSuccess(true);
       setTimeout(() => {
         router.push('/dashboard');
@@ -216,6 +226,22 @@ export default function RegisterPage() {
             )}
 
             {/* Submit Button */}
+            <div className="space-y-2">
+              <p className="text-sm text-muted">Where Next is for adults 18 and older.</p>
+              <label htmlFor="age-confirm" className="flex items-start gap-3 text-base text-ink">
+                <input
+                  id="age-confirm"
+                  name="ageConfirmed"
+                  type="checkbox"
+                  checked={ageConfirmed}
+                  onChange={(event) => setAgeConfirmed(event.target.checked)}
+                  className="mt-1 h-5 w-5"
+                  required
+                />
+                <span>I confirm I&apos;m 18 or older</span>
+              </label>
+            </div>
+
             <button
               type="submit"
               disabled={isLoading}

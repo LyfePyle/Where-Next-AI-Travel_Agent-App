@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronUp, Mail, Twitter, Facebook, Plane } from 'lucide-react';
 import { CONTACT_EMAIL } from '@/lib/contact';
+import PrivacyChoices from '@/components/PrivacyChoices';
 
 const footerSections = [
   {
@@ -83,6 +84,11 @@ export default function Footer() {
                     </Link>
                   </li>
                 ))}
+                {section.title === 'Support' && (
+                  <li>
+                    <PrivacyChoices className="text-body hover:text-ink" />
+                  </li>
+                )}
               </ul>
             </div>
           ))}
@@ -119,6 +125,11 @@ export default function Footer() {
                       </Link>
                     </li>
                   ))}
+                  {section.title === 'Support' && (
+                    <li>
+                      <PrivacyChoices className="block py-1 text-body hover:text-ink" />
+                    </li>
+                  )}
                 </ul>
               )}
             </div>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { z } from 'zod';
+import { clientIpKey } from '@/lib/client-ip';
 import { rateLimit } from '@/lib/rate-limit';
 
 const ItineraryRequestSchema = z.object({
@@ -58,22 +59,9 @@ function buildItineraryPreferences(parsed: z.infer<typeof ItineraryRequestSchema
   };
 }
 
-function getClientIp(request: NextRequest) {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0]?.trim() || 'unknown';
-  return (
-    request.headers.get('x-real-ip') ||
-    request.headers.get('cf-connecting-ip') ||
-    request.headers.get('fastly-client-ip') ||
-    request.headers.get('true-client-ip') ||
-    'unknown'
-  );
-}
-
 export async function POST(request: NextRequest) {
-  const ip = getClientIp(request);
   const limit = rateLimit({
-    key: `ai-itinerary:${ip}`,
+    key: `ai-itinerary:${clientIpKey(request)}`,
     limit: 5,
     windowMs: 60 * 1000,
   });

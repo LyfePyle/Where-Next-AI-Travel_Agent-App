@@ -8,7 +8,6 @@ import {
   stopSetFingerprint,
   fingerprintFromStopsJson,
   suggestionPlaceFields,
-  tripKnownNights,
 } from '@/lib/trip-stops';
 import { buildMultiStopSuggestionsBlobAsync, isStoredSuggestionsEmpty } from '@/lib/trip-preview';
 import { confirmUnpinnedStops } from '@/lib/confirm-stops-at-save';
@@ -318,19 +317,6 @@ export async function POST(request: NextRequest) {
         { error: `Failed to save trip: ${error.message || 'Database error'}` },
         { status: 500 }
       );
-    }
-
-    if (stopsForDb?.length && tripKnownNights(stopsForDb) != null) {
-      void import('@/lib/trip-itinerary').then(({ extractTripItineraryContext, generateItineraryForTrip }) => {
-        const ctx = extractTripItineraryContext({
-          ...newTrip,
-          vibe: body.vibe,
-          preferences,
-        });
-        generateItineraryForTrip(supabase, newTrip.id, stopsForDb, ctx).catch((err) => {
-          console.error('Background itinerary generation failed:', err);
-        });
-      });
     }
 
     const transformedTrip = {

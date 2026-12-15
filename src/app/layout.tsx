@@ -8,6 +8,7 @@ import GlobalNav from "@/components/GlobalNav";
 import FeedbackButton from "@/components/FeedbackButton";
 import AuthHashErrorRedirect from "@/components/auth/AuthHashErrorRedirect";
 import PendingTripSaveResume from "@/components/auth/PendingTripSaveResume";
+import AgeGate from "@/components/auth/AgeGate";
 import { Analytics } from "@vercel/analytics/react";
 
 const geistSans = Geist({
@@ -68,6 +69,7 @@ export default function RootLayout({
             <TripCartProvider>
               <AuthHashErrorRedirect />
               <PendingTripSaveResume />
+              <AgeGate />
               {children}
               <FeedbackButton />
             </TripCartProvider>

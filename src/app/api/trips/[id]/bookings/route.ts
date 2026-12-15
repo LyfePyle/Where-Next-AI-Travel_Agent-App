@@ -6,6 +6,7 @@ import {
   isAllowedItemKey,
   type BookingStatus,
 } from '@/lib/booking-items';
+import { stripImageLocation } from '@/lib/strip-image-location';
 
 const BUCKET = 'trip-documents';
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -265,9 +266,25 @@ export async function POST(
   }
 
   const path = bookingFilePath(user.id, id, itemKey, file.name || 'confirmation.pdf');
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const original = new Uint8Array(await file.arrayBuffer());
+  let bytes = original;
+  let contentType = type;
+  if (type.startsWith('image/')) {
+    try {
+      const stripped = stripImageLocation(original, type);
+      const copy = new Uint8Array(stripped.bytes.byteLength);
+      copy.set(stripped.bytes);
+      bytes = copy;
+      contentType = stripped.contentType;
+    } catch {
+      return NextResponse.json(
+        { error: 'Could not remove location data from this photo.' },
+        { status: 400 }
+      );
+    }
+  }
   const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, bytes, {
-    contentType: type,
+    contentType,
     upsert: true,
   });
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { clientIpKey } from '@/lib/client-ip';
 import { rateLimit } from '@/lib/rate-limit';
 import {
   mergePlaceSuggestions,
@@ -18,12 +19,6 @@ const suggestCache = new Map<string, { at: number; suggestions: PlaceSuggestion[
 
 export function clearPlaceSuggestCache(): void {
   suggestCache.clear();
-}
-
-function clientIp(req: NextRequest): string {
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0]?.trim() || 'unknown';
-  return req.headers.get('x-real-ip') || 'unknown';
 }
 
 function finiteCoord(value: string | null, max: number): number | null {
@@ -81,7 +76,7 @@ async function searchPhoton(query: string): Promise<PhotonFeature[]> {
 
 export async function GET(req: NextRequest) {
   const limit = rateLimit({
-    key: `places-suggest:${clientIp(req)}`,
+    key: `places-suggest:${clientIpKey(req)}`,
     limit: 20,
     windowMs: 60 * 1000,
   });

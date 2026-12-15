@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
-import { shouldPassAuthCallbackThrough } from '@/lib/auth-return';
+import { safeNextPath, shouldPassAuthCallbackThrough } from '@/lib/auth-return';
+import { needsAgeConfirmation, resolveAgeConfirmation } from '@/lib/age-confirmation';
 
 // Routes that require authentication
 const PROTECTED_ROUTES = [
@@ -28,6 +29,20 @@ const AUTH_ROUTES = [
   '/auth/register',
   '/auth/reset-password'
 ];
+
+function applyGpc(response: NextResponse, request: NextRequest) {
+  if (request.headers.get('sec-gpc') === '1') {
+    response.cookies.set('wn-gpc', '1', {
+      path: '/',
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 60 * 60 * 24 * 180,
+    });
+  } else if (request.cookies.get('wn-gpc')) {
+    response.cookies.set('wn-gpc', '', { path: '/', maxAge: 0 });
+  }
+  return response;
+}
 
 function redirectWithSessionCookies(url: URL, sessionResponse: NextResponse) {
   const redirectResponse = NextResponse.redirect(url);
@@ -93,6 +108,15 @@ export async function middleware(request: NextRequest) {
     const { data: { user }, error } = await supabase.auth.getUser();
     const isAuthenticated = !!user && !error;
 
+    if (isAuthenticated && user && needsAgeConfirmation(pathname)) {
+      const age = await resolveAgeConfirmation(supabase, user);
+      if (age.status === 'needs') {
+        const url = new URL('/auth/confirm-age', request.url);
+        url.searchParams.set('next', safeNextPath(pathname === '/' ? '/dashboard' : pathname));
+        return applyGpc(redirectWithSessionCookies(url, sessionResponse), request);
+      }
+    }
+
     // Handle protected routes
     if (PROTECTED_ROUTES.some(route => pathname.startsWith(route))) {
       // Allow dashboard access in demo/development mode even without auth
@@ -100,7 +124,7 @@ export async function middleware(request: NextRequest) {
         // Redirect to login with return URL
         const loginUrl = new URL('/auth/login', request.url);
         loginUrl.searchParams.set('redirectTo', pathname);
-        return redirectWithSessionCookies(loginUrl, sessionResponse);
+        return applyGpc(redirectWithSessionCookies(loginUrl, sessionResponse), request);
       }
     }
 
@@ -129,19 +153,19 @@ export async function middleware(request: NextRequest) {
           request.nextUrl.searchParams.get('next');
         const destination =
           redirectTo && redirectTo.startsWith('/') ? redirectTo : '/dashboard';
-        return redirectWithSessionCookies(new URL(destination, request.url), sessionResponse);
+        return applyGpc(redirectWithSessionCookies(new URL(destination, request.url), sessionResponse), request);
       }
     }
 
     // Handle root redirect
     if (pathname === '/') {
       if (isAuthenticated) {
-        return redirectWithSessionCookies(new URL('/dashboard', request.url), sessionResponse);
+        return applyGpc(redirectWithSessionCookies(new URL('/dashboard', request.url), sessionResponse), request);
       }
       // Let the homepage handle the unauthenticated state
     }
 
-    return sessionResponse;
+    return applyGpc(sessionResponse, request);
 
   } catch (error) {
     console.error('Middleware error:', error);

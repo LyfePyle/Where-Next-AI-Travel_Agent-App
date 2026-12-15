@@ -1,7 +1,8 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
-import { authSuccessUrl, signInErrorUrl } from '@/lib/auth-return'
+import { authSuccessUrl, safeNextPath, signInErrorUrl } from '@/lib/auth-return'
+import { resolveAgeConfirmation } from '@/lib/age-confirmation'
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url)
@@ -44,6 +45,17 @@ export async function GET(request: NextRequest) {
 
       const { error } = await supabase.auth.exchangeCodeForSession(code)
       if (!error) {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+        if (user) {
+          const age = await resolveAgeConfirmation(supabase, user)
+          if (age.status === 'needs') {
+            const confirmUrl = new URL('/auth/confirm-age', origin)
+            confirmUrl.searchParams.set('next', safeNextPath(next))
+            return NextResponse.redirect(confirmUrl)
+          }
+        }
         return NextResponse.redirect(authSuccessUrl(origin, next))
       }
     } catch {

@@ -155,6 +155,11 @@ Output only valid JSON, no markdown or extra text.`;
       });
       if (error) {
         console.error('Tour save error:', error);
+      } else {
+        return NextResponse.json({
+          ok: true,
+          data: { id: tourId, title, stops },
+        });
       }
     }
 

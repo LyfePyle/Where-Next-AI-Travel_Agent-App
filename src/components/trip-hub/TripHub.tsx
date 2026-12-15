@@ -24,6 +24,7 @@ import TripBudgetTab from '@/components/trip-hub/TripBudgetTab';
 import TripRouteMap from '@/components/trip-hub/TripRouteMap';
 import TripWhatsNext, { TripMonthWeather } from '@/components/trip-hub/TripWhatsNext';
 import TripGettingThere from '@/components/trip-hub/TripGettingThere';
+import TripThingsList from '@/components/trip-hub/TripThingsList';
 import { legWithMode, resolveTripContext, type HomePlace, type TravelMode, type TripContext } from '@/lib/trip-context';
 import { useTripEditState } from '@/components/trip-hub/useTripEditState';
 import type { ChatMessageRow } from '@/app/api/trips/[id]/chat/route';
@@ -695,6 +696,10 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                   }
                 }}
               />
+            )}
+
+            {!isEditing && stops.length > 0 && (
+              <TripThingsList tripId={trip.id} stops={stops} />
             )}
 
             {weatherCity && (

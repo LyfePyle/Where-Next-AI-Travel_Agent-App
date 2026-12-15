@@ -36,10 +36,10 @@ export default function TermsPage() {
       <LegalSection heading="2. Your account">
         <LegalList
           items={[
-            'You must be at least 16 to use Where Next.',
+            'You must be 18 or older to use Where Next.',
             'Give accurate information and keep your password safe. You\'re responsible for activity on your account.',
             'Tell us at the contact email below if you think someone else has accessed your account.',
-            'You can delete your account at any time by contacting us.',
+            'You can delete your account yourself from Profile at any time.',
           ]}
         />
         <p>
@@ -62,11 +62,11 @@ export default function TermsPage() {
 
       <LegalSection heading="4. Bookings and affiliate links">
         <p>
-          Where Next links to third-party travel sites such as Expedia, Booking.com, Viator, GetYourGuide,
-          Skyscanner, RentalCars.com and World Nomads. We may earn a commission when you book through these links,
-          at no extra cost to you. Any booking you make is a contract between you and that provider, under its
-          terms, prices and cancellation rules. We aren&apos;t responsible for their products, services,
-          availability or customer support.
+          Where Next links to Expedia (including Expedia Canada through Commission Junction), Viator, and, through
+          Travelpayouts, Klook, Airalo and Aviasales. Hotel links can also open Booking.com. We may earn a
+          commission when you book through these links, at no extra cost to you. Any booking you make is a contract
+          between you and that provider, under its terms, prices and cancellation rules. We aren&apos;t responsible
+          for their products, services, availability or customer support.
         </p>
       </LegalSection>
 
@@ -88,7 +88,9 @@ export default function TermsPage() {
         <p>
           You own the trips, notes and messages you put into Where Next. You give us permission to store, process
           and display them only to run and improve the service for you, including sending them to our AI provider.
-          Our <a href="/privacy" className="text-ink underline">Privacy Policy</a> explains how we handle your
+          If you upload files (like booking confirmations), you must have the right to upload them. They stay
+          private to your account and are used only to show them back to you. Our{' '}
+          <a href="/privacy" className="text-ink underline">Privacy Policy</a> explains how we handle your
           personal information.
         </p>
       </LegalSection>
@@ -138,7 +140,7 @@ export default function TermsPage() {
 
       <LegalSection heading="12. Ending your use">
         <p>
-          You can stop using Where Next and delete your account at any time. We can suspend or end your access if
+          You can stop using Where Next and delete your account yourself from Profile at any time. We can suspend or end your access if
           you break these terms or if we shut down the service. Sections 3, 4 and 9 to 13 continue to apply after
           your account ends.
         </p>

@@ -19,13 +19,12 @@ const PROVIDERS: Array<[string, string, string]> = [
   ['Supabase', 'Database and sign-in', 'Account details and trip content'],
   ['Vercel', 'Hosting and analytics', 'Usage and technical data'],
   ['OpenAI', 'AI trip suggestions and chat', 'Trip details and chat messages'],
-  ['OpenWeather, OpenStreetMap (Nominatim)', 'Finding places on the map', 'Destination names'],
   ['Mapbox', 'Walking-tour maps', 'Map locations'],
+  ['OpenStreetMap (Nominatim)', 'Finding places on the map', 'Destination names'],
+  ['OpenWeather', 'Weather for your stops', 'Destination names'],
   ['Unsplash', 'Place photos', 'Place names, and the image request when a photo loads in your browser'],
   ['Wikipedia', 'Place photos', 'Place names'],
   ['Google', 'Optional sign-in', 'Sign-in request'],
-  ['Duffel', 'Flight search', 'Origin, destination, dates, and number of travellers'],
-  ['Amadeus', 'Flight search', 'Origin, destination, dates, and number of travellers'],
 ];
 
 export default function PrivacyPage() {
@@ -48,6 +47,10 @@ export default function PrivacyPage() {
             'Messages to us: anything you send when you contact us.',
           ]}
         />
+        <p>
+          If you upload a booking confirmation, we store the file privately for you. We remove location (GPS) and
+          camera data from photos before storing them.
+        </p>
         <h3 className="font-serif font-medium font-semibold text-ink">Information collected automatically</h3>
         <LegalList
           items={[
@@ -73,6 +76,11 @@ export default function PrivacyPage() {
           ]}
         />
         <p>We do not send marketing email unless you opt in.</p>
+        <p>
+          Legal bases (EU/UK): running your account and trips (contract); keeping the service secure, preventing
+          abuse and fixing bugs (legitimate interests); optional analytics and marketing email (consent); legal
+          requirements (legal obligation).
+        </p>
       </LegalSection>
 
       <LegalSection heading="3. Google sign-in">
@@ -113,8 +121,8 @@ export default function PrivacyPage() {
         </div>
         <p>
           OpenAI processes your trip details under its API terms, which do not allow it to use API data to train
-          its models by default. Duffel and Amadeus receive the flight-search details in the table above. They do
-          not receive your Google profile.
+          its models by default. We do not sell your personal information or share it for cross-context behavioural
+          advertising.
         </p>
         <p>
           We may also disclose information if required by law, to protect the rights or safety of users or others,
@@ -124,19 +132,27 @@ export default function PrivacyPage() {
 
       <LegalSection heading="5. Affiliate links">
         <p>
-          Where Next may earn a commission when you book through partner links. Expedia is our current affiliate
-          partner. Links can also take you to other travel sites, such as Booking.com, Viator, GetYourGuide,
-          Skyscanner, RentalCars.com and World Nomads. When you click a partner link, that site may use cookies to
-          record that you came from Where Next. We don&apos;t receive your payment details or booking information.
-          Anything you book is governed by that site&apos;s own terms and privacy policy.
+          Where Next may earn a commission when you book through partner links. The partners we link to are Expedia
+          (including Expedia Canada through Commission Junction), Viator, and, through Travelpayouts, Klook, Airalo
+          and Aviasales. Hotel links can also open Booking.com. We log that a booking link was clicked (partner,
+          page and trip) so we can see what&apos;s useful; we don&apos;t receive your payment or booking details.
+          When you click a partner link, that site may use cookies to record that you came from Where Next. Anything
+          you book is governed by that site&apos;s own terms and privacy policy.
         </p>
       </LegalSection>
 
       <LegalSection heading="6. Cookies">
         <p>
-          We use essential cookies to keep you signed in and secure your session. Vercel Analytics measures traffic
-          without advertising cookies. Affiliate partners may set their own cookies after you click their links. If
-          we add other analytics or advertising cookies, we will ask for your consent first.
+          Essential sign-in cookies are the only cookies we set by default. Vercel Analytics is cookieless. Optional
+          analytics (Google Analytics and Mixpanel) load only if you turn them on in Privacy choices. Session
+          recording is never used.
+        </p>
+      </LegalSection>
+
+      <LegalSection heading="6a. Browser opt-out signals">
+        <p>
+          We honour Global Privacy Control. If your browser sends it, optional analytics stay off and Privacy
+          choices shows &quot;Opt-out preference signal honored.&quot;
         </p>
       </LegalSection>
 
@@ -152,7 +168,9 @@ export default function PrivacyPage() {
         <p>
           We keep your account and trips for as long as your account is open. If you delete your account, we delete
           your personal information within 30 days, except where we must keep it for legal reasons. Server logs and
-          backups held by our providers are deleted on their normal cycles.
+          backups held by our providers are deleted on their normal cycles. To limit abuse we use a one-way hash of
+          your IP address for short-term rate limits; we don&apos;t store your raw IP in our database. Our hosting
+          and database providers keep IP addresses in their own security logs.
         </p>
       </LegalSection>
 
@@ -160,11 +178,17 @@ export default function PrivacyPage() {
         <p>Under Canadian privacy law (PIPEDA and BC&apos;s Personal Information Protection Act), you can:</p>
         <LegalList
           items={[
+            'Download your data, or delete your account, yourself from Profile. You can also email us to do either.',
             'Ask for a copy of the personal information we hold about you.',
             'Ask us to correct it.',
             'Withdraw consent and ask us to delete your account and data.',
           ]}
         />
+        <p>
+          Depending on where you live (for example the EU/UK, Quebec or California), you may also have the right to
+          object, restrict processing, or port your data, and to complain to your local regulator. We won&apos;t
+          treat you differently for using these rights.
+        </p>
         <p>
           Email <ContactEmail />. We&apos;ll respond within 30 days. If you&apos;re not satisfied with our answer,
           you can complain to the Office of the Privacy Commissioner of Canada or the Office of the Information and
@@ -182,8 +206,8 @@ export default function PrivacyPage() {
 
       <LegalSection heading="11. Children">
         <p>
-          Where Next is not intended for anyone under 16, and we do not knowingly collect information from them. If
-          you believe a child has created an account, contact us and we&apos;ll delete it.
+          Where Next is for adults 18 and over. We ask you to confirm your age when you sign up. If we learn someone
+          under 18 has an account, we delete it.
         </p>
       </LegalSection>
 
@@ -196,6 +220,9 @@ export default function PrivacyPage() {
       </LegalSection>
 
       <LegalSection heading="13. Contact">
+        <p>
+          Privacy officer: {OPERATOR_NAME}, <ContactEmail />.
+        </p>
         <p>
           Questions about this policy or your information: <ContactEmail />, or {OPERATOR_NAME}, North Vancouver, BC,
           Canada.

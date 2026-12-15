@@ -5,7 +5,7 @@ import { CONTACT_EMAIL } from '@/lib/contact';
 
 export const OPERATOR_NAME = 'Evan Nielsen';
 export { CONTACT_EMAIL };
-export const EFFECTIVE_DATE = 'November 22, 2026';
+export const EFFECTIVE_DATE = 'December 15, 2026';
 
 export function LegalPage({
   title,

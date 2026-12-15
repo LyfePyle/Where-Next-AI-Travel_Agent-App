@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, Suspense } from 'react';
 import { useSearchParams, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Calendar, Clock, MapPin, Users, DollarSign, Star, Plus, Edit3, Trash2, Navigation, Camera, Utensils, ShoppingBag, ExternalLink } from 'lucide-react';
@@ -67,7 +67,7 @@ function ItineraryBuilderContent() {
   const tripId = params.id as string;
   
   const [itinerary, setItinerary] = useState<TripItinerary | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [isGeneratingActivity, setIsGeneratingActivity] = useState(false);
   const [activeDay, setActiveDay] = useState(1);
   const [isEditing, setIsEditing] = useState(false);
@@ -85,10 +85,6 @@ function ItineraryBuilderContent() {
   const budget = parseInt(searchParams.get('budgetAmount') || '3000');
   const budgetStyle = searchParams.get('budgetStyle') || 'comfortable';
   const vibes = searchParams.get('vibes')?.split(',') || [];
-
-  useEffect(() => {
-    generateItinerary();
-  }, [tripId]);
 
   const generateItinerary = async () => {
     setIsLoading(true);
@@ -587,14 +583,15 @@ function ItineraryBuilderContent() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="text-4xl mb-4">📅</div>
-          <h2 className="text-xl font-semibold mb-2">Itinerary Not Found</h2>
-          <p className="text-gray-600 mb-4">Sorry, we couldn't generate your itinerary.</p>
-          <Link 
-            href="/my-trips"
+          <h2 className="text-xl font-semibold mb-2">No itinerary yet</h2>
+          <p className="text-gray-600 mb-4">Finish the plan writes a starting itinerary for this trip.</p>
+          <button
+            type="button"
+            onClick={() => void generateItinerary()}
             className="bg-purple-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-purple-700 transition-colors"
           >
-            Back to My Trips
-          </Link>
+            Finish the plan
+          </button>
         </div>
       </div>
     );

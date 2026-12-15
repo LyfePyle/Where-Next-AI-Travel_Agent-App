@@ -55,6 +55,7 @@ function TripDetailContent() {
   const [activeTab, setActiveTab] = useState<'overview' | 'itinerary' | 'flights' | 'hotels'>('overview');
   const [showFlightPicker, setShowFlightPicker] = useState(false);
   const [dataSource, setDataSource] = useState<'ai' | 'mock'>('mock');
+  const [canGenerateDetail, setCanGenerateDetail] = useState(false);
 
   // Get preferences from URL params
   const from = searchParams.get('from') || 'Vancouver';
@@ -81,7 +82,7 @@ function TripDetailContent() {
     }
   }, [tripDetail]);
 
-  const loadTripDetail = async () => {
+  const loadTripDetail = async (allowGenerate = false) => {
     setIsLoading(true);
     
     try {
@@ -92,9 +93,17 @@ function TripDetailContent() {
         const trip = await tripResponse.json();
         // Use the saved trip data
         setTripDetail(trip.suggestion);
+        setCanGenerateDetail(false);
         setIsLoading(false);
         return;
       }
+
+      if (!allowGenerate) {
+        setCanGenerateDetail(true);
+        setIsLoading(false);
+        return;
+      }
+      setCanGenerateDetail(false);
       
       // Get destination from URL params
       const destination = searchParams.get('destination');
@@ -208,14 +217,28 @@ function TripDetailContent() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="text-4xl mb-4">😕</div>
-          <h2 className="text-xl font-semibold mb-2">Trip Not Found</h2>
-          <p className="text-gray-600 mb-4">Sorry, we couldn't find the trip you're looking for.</p>
+          <h2 className="text-xl font-semibold mb-2">{canGenerateDetail ? 'No plan yet' : 'Trip Not Found'}</h2>
+          <p className="text-gray-600 mb-4">
+            {canGenerateDetail
+              ? 'Finish the plan writes a starting overview for this trip.'
+              : "Sorry, we couldn't find the trip you're looking for."}
+          </p>
+          {canGenerateDetail ? (
+            <button
+              type="button"
+              onClick={() => void loadTripDetail(true)}
+              className="bg-purple-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-purple-700 transition-colors"
+            >
+              Finish the plan
+            </button>
+          ) : (
           <Link 
             href="/suggestions"
             className="bg-purple-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-purple-700 transition-colors"
           >
             Back to Suggestions
           </Link>
+          )}
         </div>
       </div>
     );

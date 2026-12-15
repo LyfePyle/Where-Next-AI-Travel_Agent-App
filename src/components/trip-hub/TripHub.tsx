@@ -699,7 +699,11 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
             )}
 
             {!isEditing && stops.length > 0 && (
-              <TripThingsList tripId={trip.id} stops={stops} />
+              <TripThingsList
+                tripId={trip.id}
+                stops={stops}
+                onFinishPlan={() => setActiveTab('itinerary')}
+              />
             )}
 
             {weatherCity && (

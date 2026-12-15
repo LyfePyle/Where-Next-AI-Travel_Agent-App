@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 
@@ -86,7 +86,7 @@ function TripItineraryContent() {
   const [itinerary, setItinerary] = useState<DayItinerary[]>([]);
   const [flights, setFlights] = useState<FlightOption[]>([]);
   const [hotels, setHotels] = useState<HotelOption[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'itinerary' | 'flights' | 'hotels' | 'budget'>('itinerary');
   const [isGenerating, setIsGenerating] = useState(false);
 
@@ -98,12 +98,6 @@ function TripItineraryContent() {
   const budget = searchParams.get('budget') || '2500';
   const travelers = searchParams.get('travelers') || '2';
   const departureCity = searchParams.get('departureCity') || 'Vancouver';
-
-  useEffect(() => {
-    if (tripId && destination && startDate && endDate) {
-      generateTripDetails();
-    }
-  }, [tripId, destination, startDate, endDate]);
 
   const generateTripDetails = async () => {
     setIsLoading(true);
@@ -761,11 +755,15 @@ function TripItineraryContent() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <h2 className="text-xl font-semibold mb-2">Trip Not Found</h2>
-          <p className="text-gray-600 mb-4">Unable to load trip details</p>
-          <Link href="/trips/plan" className="bg-purple-600 text-white px-6 py-3 rounded-lg hover:bg-purple-700">
-            Plan New Trip
-          </Link>
+          <h2 className="text-xl font-semibold mb-2">No itinerary yet</h2>
+          <p className="text-gray-600 mb-4">Finish the plan writes a starting itinerary for {destination}.</p>
+          <button
+            type="button"
+            onClick={() => void generateTripDetails()}
+            className="bg-purple-600 text-white px-6 py-3 rounded-lg hover:bg-purple-700"
+          >
+            Finish the plan
+          </button>
         </div>
       </div>
     );

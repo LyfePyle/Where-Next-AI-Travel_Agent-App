@@ -48,9 +48,11 @@ function cityOf(stop: TripStop, stops: TripStop[]) {
 export default function TripThingsList({
   tripId,
   stops,
+  onFinishPlan,
 }: {
   tripId: string;
   stops: TripStop[];
+  onFinishPlan: () => void;
 }) {
   const [things, setThings] = useState<ThingRow[]>([]);
   const [days, setDays] = useState<DayRow[]>([]);
@@ -493,7 +495,16 @@ export default function TripThingsList({
                               }}
                             >
                               {stopDays.length === 0 ? (
-                                <p className="text-xs text-muted">This stop has no days yet.</p>
+                                <div className="space-y-2">
+                                  <p className="text-xs text-muted">No days planned yet</p>
+                                  <button
+                                    type="button"
+                                    className="wn-btn-outline"
+                                    onClick={onFinishPlan}
+                                  >
+                                    Finish the plan
+                                  </button>
+                                </div>
                               ) : (
                                 <>
                                   <label className="block text-xs text-muted">

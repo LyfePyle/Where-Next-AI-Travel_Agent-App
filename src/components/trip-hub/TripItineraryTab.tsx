@@ -190,21 +190,15 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const data = await fetchDays();
+      await fetchDays();
       if (cancelled) return;
       setLoading(false);
-
-      // Incomplete = missing days. Do not auto-generate when trip length is
-      // unknown — that used to silently invent a 3-day plan.
-      if (data && !data.complete && !data.needsDayCount && !needsDayCount && stops.length > 0) {
-        await triggerGenerate();
-      }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [active, tripId, fetchDays, triggerGenerate, stops.length, needsDayCount]);
+  }, [active, tripId, fetchDays]);
 
   useEffect(() => {
     if (dayCountPrefill.current) return;
@@ -224,7 +218,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
   };
 
   useEffect(() => {
-    if (!active || complete || generating || needsDayCount) {
+    if (!active || complete || generating || needsDayCount || days.length === 0) {
       if (pollRef.current) {
         clearInterval(pollRef.current);
         pollRef.current = null;
@@ -239,7 +233,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
     return () => {
       if (pollRef.current) clearInterval(pollRef.current);
     };
-  }, [active, complete, generating, needsDayCount, fetchDays]);
+  }, [active, complete, generating, needsDayCount, days.length, fetchDays]);
 
   useEffect(() => {
     if (!active) return;
@@ -470,15 +464,6 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
     }
   }, [tripId]);
 
-  useEffect(() => {
-    if (!active || generating) return;
-    for (const day of eligibleTourDays) {
-      const state = tourSuggest[day.id];
-      if (state?.loading || state?.payload || state?.error || state?.skipped) continue;
-      void loadTourSuggestion(day.id);
-    }
-  }, [active, generating, eligibleTourDays, tourSuggest, loadTourSuggestion]);
-
   const dismissTourStop = (stopId: string, dayId: string) => {
     setDismissedStops((prev) => {
       const next = new Set(prev);
@@ -628,7 +613,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
       <div style={{ textAlign: 'center', padding: '2rem 1rem' }}>
         <p style={{ fontSize: 14, color: '#B91C1C', marginBottom: 12 }}>{error}</p>
         <button type="button" onClick={() => void triggerGenerate()} className="wn-btn">
-          Try generating
+          Finish the plan
         </button>
       </div>
     );
@@ -807,11 +792,11 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
 
       {!complete && !needsDayCount && days.length === 0 && !generating && (
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <p style={{ fontSize: 14, color: '#78716C', marginBottom: 12 }}>
-            No itinerary yet — generate a light starting-point plan for each stop.
+          <p style={{ fontSize: 14, color: '#57534E', marginBottom: 12 }}>
+            Finish the plan writes a starting itinerary for each stop.
           </p>
           <button type="button" onClick={() => void triggerGenerate()} className="wn-btn">
-            Generate itinerary
+            Finish the plan
           </button>
         </div>
       )}
@@ -821,7 +806,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
           .filter((d) => d.stop_id === stop.id)
           .sort((a, b) => a.day_index - b.day_index);
 
-        if (stopDays.length === 0 && complete) return null;
+        if (stopDays.length === 0 && (complete || !generating)) return null;
 
         return (
           <section
@@ -842,7 +827,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
               <span style={{ flex: 1, height: 1, background: '#EAE3D5' }} />
             </div>
 
-            {stopDays.length === 0 && !complete && !needsDayCount && (
+            {stopDays.length === 0 && !complete && !needsDayCount && generating && (
               <p style={{ fontSize: 13, color: '#A8A29E', fontStyle: 'italic' }}>
                 Waiting for {stopLabel(stop)}…
               </p>
@@ -963,7 +948,24 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
                   )}
 
                   {eligibleTourDays.some((d) => d.id === day.id) &&
-                    !tourSuggest[day.id]?.skipped && (
+                    !tourSuggest[day.id]?.skipped &&
+                    !tourSuggest[day.id]?.payload &&
+                    !tourSuggest[day.id]?.loading &&
+                    !tourSuggest[day.id]?.error && (
+                    <button
+                      type="button"
+                      className="wn-btn-outline mt-2 mb-1"
+                      onClick={() => void loadTourSuggestion(day.id)}
+                    >
+                      Suggest a walking tour
+                    </button>
+                  )}
+
+                  {eligibleTourDays.some((d) => d.id === day.id) &&
+                    !tourSuggest[day.id]?.skipped &&
+                    (tourSuggest[day.id]?.payload ||
+                      tourSuggest[day.id]?.loading ||
+                      tourSuggest[day.id]?.error) && (
                     <TourDaySuggestionCard
                       title={tourSuggest[day.id]?.payload?.title || 'Walking tour'}
                       summary={tourSuggest[day.id]?.payload?.summary}
@@ -1010,9 +1012,11 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
         );
       })}
 
+      {days.length > 0 && (
       <p style={{ fontSize: 12, color: '#A8A29E', textAlign: 'center', marginTop: 8 }}>
         Starting-point plans — edit with +/× or ask chat to regenerate a day.
       </p>
+      )}
     </div>
   );
 }

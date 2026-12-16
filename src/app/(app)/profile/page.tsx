@@ -12,7 +12,6 @@ import {
   Mail, 
   MapPin, 
   DollarSign,
-  Bell,
   Shield,
   LogOut,
   Edit,
@@ -399,56 +398,6 @@ export default function ProfilePage() {
                   ) : (
                     <p className="text-ink">{preferences?.preferred_currency || 'USD'}</p>
                   )}
-                </div>
-              </div>
-            </div>
-
-            {/* Notifications */}
-            <div className="wn-card">
-              <h3 className="font-serif text-lg text-ink mb-4 flex items-center">
-                <Bell className="w-5 h-5 mr-2" />
-                Notifications
-              </h3>
-              
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium text-ink">Email Notifications</p>
-                    <p className="text-sm text-muted">Get updates about your trips and bookings</p>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={preferences?.notification_settings?.email || false}
-                      onChange={(e) => updatePreference('notification_settings', {
-                        ...preferences?.notification_settings,
-                        email: e.target.checked
-                      })}
-                      disabled={!editing}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-[#EAE3D5] peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[#EAE3D5] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#EAE3D5] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1C1917]"></div>
-                  </label>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium text-ink">Push Notifications</p>
-                    <p className="text-sm text-muted">Real-time alerts on your device</p>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={preferences?.notification_settings?.push || false}
-                      onChange={(e) => updatePreference('notification_settings', {
-                        ...preferences?.notification_settings,
-                        push: e.target.checked
-                      })}
-                      disabled={!editing}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-[#EAE3D5] peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-[#EAE3D5] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#EAE3D5] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1C1917]"></div>
-                  </label>
                 </div>
               </div>
             </div>

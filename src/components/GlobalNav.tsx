@@ -22,6 +22,12 @@ interface NavLink {
 // Icons (inline SVG — no extra dep)
 // ---------------------------------------------------------------------------
 
+const IconHome = () => (
+  <svg className="w-4 h-4" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.75}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z" />
+  </svg>
+);
+
 const IconPlan = () => (
   <svg className="w-4 h-4" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.75}>
     <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
@@ -70,6 +76,7 @@ const IconLogout = () => (
 // ---------------------------------------------------------------------------
 
 const NAV_LINKS: NavLink[] = [
+  { href: '/', label: 'Home', icon: <IconHome /> },
   { href: '/plan-trip', label: 'Plan a trip', icon: <IconPlan /> },
   { href: '/dashboard', label: 'My trips', icon: <IconSaved />, authRequired: true },
   { href: '/walking-tour', label: 'Walking tours', icon: <IconTour /> },

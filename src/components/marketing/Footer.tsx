@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronUp, Mail, Twitter, Facebook, Plane } from 'lucide-react';
+import { ChevronDown, ChevronUp, Mail, Plane } from 'lucide-react';
 import { CONTACT_EMAIL } from '@/lib/contact';
 import PrivacyChoices from '@/components/PrivacyChoices';
 
@@ -19,13 +19,11 @@ const footerSections = [
     title: 'Company', 
     links: [
       { label: 'About Us', href: '/about' },
-      { label: 'Blog', href: '/blog' },
     ]
   },
   {
     title: 'Support',
     links: [
-      { label: 'Help Center', href: '/help' },
       { label: 'Contact Us', href: '/contact' },
       { label: 'Privacy Policy', href: '/privacy' },
       { label: 'Terms of Service', href: '/terms' },
@@ -142,29 +140,13 @@ export default function Footer() {
             © 2024 Where Next. All rights reserved.
           </p>
           
-          <div className="flex items-center space-x-4">
-            <a
-              href={`mailto:${CONTACT_EMAIL}`}
-              className="text-ink"
-              aria-label="Email us"
-            >
-              <Mail className="w-5 h-5" />
-            </a>
-            <a
-              href="https://twitter.com/wherenext"
-              className="text-ink"
-              aria-label="Follow us on Twitter"
-            >
-              <Twitter className="w-5 h-5" />
-            </a>
-            <a
-              href="https://facebook.com/wherenext"
-              className="text-ink"
-              aria-label="Follow us on Facebook"
-            >
-              <Facebook className="w-5 h-5" />
-            </a>
-          </div>
+          <a
+            href={`mailto:${CONTACT_EMAIL}`}
+            className="text-ink"
+            aria-label="Email us"
+          >
+            <Mail className="w-5 h-5" />
+          </a>
         </div>
       </div>
     </footer>

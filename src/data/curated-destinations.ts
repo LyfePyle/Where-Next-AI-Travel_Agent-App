@@ -126,15 +126,15 @@ export function planTripHref(dest: CuratedDestination): string {
 
 /** Short labels for vibe chips on cards (subset of plan-trip VIBES). */
 export const VIBE_LABELS: Record<string, string> = {
-  adventure: '🏔 Adventure',
-  relaxing: '🌊 Relaxing',
-  cultural: '🏛 Cultural',
-  foodie: '🍜 Foodie',
-  romantic: '💕 Romantic',
-  nature: '🌿 Nature',
-  beach: '🏖 Beach',
-  city: '🌆 City breaks',
-  spiritual: '🧘 Spiritual',
-  photography: '📷 Photography',
-  hiking: '🥾 Hiking',
+  adventure: 'Adventure',
+  relaxing: 'Relaxing',
+  cultural: 'Cultural',
+  foodie: 'Foodie',
+  romantic: 'Romantic',
+  nature: 'Nature',
+  beach: 'Beach',
+  city: 'City breaks',
+  spiritual: 'Spiritual',
+  photography: 'Photography',
+  hiking: 'Hiking',
 };

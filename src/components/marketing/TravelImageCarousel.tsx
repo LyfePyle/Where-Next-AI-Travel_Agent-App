@@ -43,7 +43,7 @@ function DestinationCard({ dest }: { dest: CuratedDestination }) {
               key={highlight}
               className="bg-cream border border-line text-ink px-3 py-1.5 rounded-full text-xs font-medium shadow-sm"
             >
-              ✨ {highlight}
+              {highlight}
             </span>
           ))}
         </div>

@@ -16,8 +16,7 @@ export default function AgeGate() {
       if (!res.ok || cancelled) return;
       const body = (await res.json()) as { confirmed?: boolean; pendingSql?: boolean };
       if (cancelled || body.pendingSql || body.confirmed) return;
-      const next = pathname === '/' ? '/dashboard' : pathname;
-      router.replace(`/auth/confirm-age?next=${encodeURIComponent(next)}`);
+      router.replace(`/auth/confirm-age?next=${encodeURIComponent(pathname)}`);
     })();
     return () => {
       cancelled = true;

@@ -112,7 +112,7 @@ export async function middleware(request: NextRequest) {
       const age = await resolveAgeConfirmation(supabase, user);
       if (age.status === 'needs') {
         const url = new URL('/auth/confirm-age', request.url);
-        url.searchParams.set('next', safeNextPath(pathname === '/' ? '/dashboard' : pathname));
+        url.searchParams.set('next', safeNextPath(pathname));
         return applyGpc(redirectWithSessionCookies(url, sessionResponse), request);
       }
     }
@@ -155,14 +155,6 @@ export async function middleware(request: NextRequest) {
           redirectTo && redirectTo.startsWith('/') ? redirectTo : '/dashboard';
         return applyGpc(redirectWithSessionCookies(new URL(destination, request.url), sessionResponse), request);
       }
-    }
-
-    // Handle root redirect
-    if (pathname === '/') {
-      if (isAuthenticated) {
-        return applyGpc(redirectWithSessionCookies(new URL('/dashboard', request.url), sessionResponse), request);
-      }
-      // Let the homepage handle the unauthenticated state
     }
 
     return applyGpc(sessionResponse, request);

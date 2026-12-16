@@ -14,7 +14,7 @@ export function needsAgeConfirmation(pathname: string): boolean {
   return true;
 }
 
-/** True only when the register checkbox stored age_confirmed on the auth user. */
+/** True only when email signup stored age_confirmed on the auth user after the date-of-birth check. */
 export function metadataSaysAgeConfirmed(metadata: unknown): boolean {
   if (!metadata || typeof metadata !== 'object') return false;
   return (metadata as { age_confirmed?: unknown }).age_confirmed === true;
@@ -26,7 +26,7 @@ export type AgeCheck =
   | { status: 'pending' }
   | { status: 'error' };
 
-type AgeWriter = {
+export type AgeWriter = {
   from: (table: string) => {
     select: (columns: string) => {
       eq: (column: string, value: string) => {
@@ -48,7 +48,7 @@ type AgeWriter = {
 };
 
 /**
- * If this person already checked the 18+ box at email signup, store the
+ * If email signup already passed the date-of-birth check, store the
  * timestamp and let them through. Google and older accounts still need
  * the one-time confirm-age page. Does not change the signup database function.
  */
@@ -90,4 +90,44 @@ export async function resolveAgeConfirmation(
   }
 
   return { status: 'needs' };
+}
+
+/** Store the confirmation time only. Do not pass a birthdate into this function. */
+export async function recordAgeConfirmation(
+  supabase: AgeWriter,
+  user: { id: string; email?: string | null }
+): Promise<'saved' | 'pending' | 'error'> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('age_confirmed_at')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (isMissingAgeColumn(error)) return 'pending';
+  if (error) return 'error';
+  if (data?.age_confirmed_at) return 'saved';
+
+  const confirmedAt = new Date().toISOString();
+  const write = data
+    ? await supabase.from('profiles').update({ age_confirmed_at: confirmedAt }).eq('id', user.id)
+    : await supabase.from('profiles').insert({
+        id: user.id,
+        email: user.email ?? null,
+        age_confirmed_at: confirmedAt,
+      });
+
+  if (!write.error) return 'saved';
+  if (isMissingAgeColumn(write.error)) return 'pending';
+
+  const duplicate = /duplicate|already exists|unique/i.test(write.error.message ?? '');
+  if (duplicate) {
+    const retry = await supabase
+      .from('profiles')
+      .update({ age_confirmed_at: confirmedAt })
+      .eq('id', user.id);
+    if (!retry.error) return 'saved';
+    if (isMissingAgeColumn(retry.error)) return 'pending';
+  }
+
+  return 'error';
 }

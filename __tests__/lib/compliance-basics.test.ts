@@ -57,7 +57,7 @@ describe('compliance basics', () => {
     expect(stripImageLocation(jpegWithGps(), 'image/jpeg').contentType).toBe('image/jpeg');
   });
 
-  it('stamps age confirmation from the signup checkbox and leaves other accounts for the page', async () => {
+  it('stamps age confirmation from the email signup flag and leaves other accounts for the page', async () => {
     expect(metadataSaysAgeConfirmed({ age_confirmed: true })).toBe(true);
     expect(metadataSaysAgeConfirmed({ age_confirmed: 'true' })).toBe(false);
     expect(metadataSaysAgeConfirmed(null)).toBe(false);

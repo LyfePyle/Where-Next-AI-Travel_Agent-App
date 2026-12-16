@@ -36,7 +36,7 @@ export default function TermsPage() {
       <LegalSection heading="2. Your account">
         <LegalList
           items={[
-            'You must be 18 or older to use Where Next.',
+            'You must be 18 or older to use Where Next. Age is confirmed with your date of birth at signup.',
             'Give accurate information and keep your password safe. You\'re responsible for activity on your account.',
             'Tell us at the contact email below if you think someone else has accessed your account.',
             'You can delete your account yourself from Profile at any time.',

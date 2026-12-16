@@ -206,8 +206,8 @@ export default function PrivacyPage() {
 
       <LegalSection heading="11. Children">
         <p>
-          Where Next is for adults 18 and over. We ask you to confirm your age when you sign up. If we learn someone
-          under 18 has an account, we delete it.
+          Where Next is for adults 18 and over. We ask for your date of birth to confirm you&apos;re 18 or older,
+          and we don&apos;t keep it. If we learn someone under 18 has an account, we delete it.
         </p>
       </LegalSection>
 

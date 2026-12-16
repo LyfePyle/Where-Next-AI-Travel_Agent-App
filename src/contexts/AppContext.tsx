@@ -132,7 +132,7 @@ interface AppContextType {
   updatePreferences: (preferences: Partial<UserPreferences>) => void;
   handleSignOut: () => void;
   handleSignIn: (email: string, password: string) => Promise<void>;
-  handleSignUp: (email: string, password: string, name: string, ageConfirmed?: boolean) => Promise<void>;
+  handleSignUp: (email: string, password: string, name: string) => Promise<void>;
   handleSignInWithOAuth: (provider: 'google' | 'facebook' | 'apple') => Promise<void>;
 
   // Navigation
@@ -390,7 +390,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     }
   };
 
-  const handleSignUp = async (email: string, password: string, name: string, ageConfirmed = false) => {
+  const handleSignUp = async (email: string, password: string, name: string) => {
     try {
       setLoading(true);
       console.log('Attempting sign up...', { email, name });
@@ -408,7 +408,6 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         options: {
           data: {
             name: name,
-            ...(ageConfirmed ? { age_confirmed: true } : {}),
           },
         },
       });

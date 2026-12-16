@@ -1,5 +1,10 @@
+import { createClient } from '@supabase/supabase-js';
+import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
-import { isMissingAgeColumn, resolveAgeConfirmation } from '@/lib/age-confirmation';
+import { AGE_BLOCK_COOKIE, isAgeBlockCookie, underageResponse } from '@/lib/age-block';
+import { assessDateOfBirth, calendarDateInTimeZone, UNDERAGE_MESSAGE } from '@/lib/age-dob';
+import { recordAgeConfirmation, resolveAgeConfirmation } from '@/lib/age-confirmation';
+import { deleteUserAccount } from '@/lib/delete-account';
 import { supabaseFromCookies } from '@/lib/supabase-session';
 
 export async function GET() {
@@ -29,6 +34,11 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const jar = await cookies();
+  if (isAgeBlockCookie(jar.get(AGE_BLOCK_COOKIE)?.value)) {
+    return NextResponse.json({ underage: true, message: UNDERAGE_MESSAGE }, { status: 403 });
+  }
+
   const supabase = await supabaseFromCookies();
   const {
     data: { user },
@@ -36,41 +46,52 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 });
 
   const body = await req.json().catch(() => null);
-  if (!body || body.confirmed !== true) {
-    return NextResponse.json({ error: 'Confirm you are 18 or older.' }, { status: 400 });
+  if (!body || typeof body !== 'object') {
+    return NextResponse.json({ error: 'Enter your date of birth.' }, { status: 400 });
+  }
+  const record = body as Record<string, unknown>;
+  const verdict = assessDateOfBirth(
+    { year: record.year, month: record.month, day: record.day },
+    calendarDateInTimeZone(new Date())
+  );
+
+  if (!verdict.ok && verdict.underage) {
+    const age = await resolveAgeConfirmation(supabase, user);
+    if (age.status === 'confirmed') return NextResponse.json({ saved: true });
+    if (age.status === 'pending') {
+      return NextResponse.json({ saved: false, pendingSql: true }, { status: 503 });
+    }
+    if (age.status === 'error') {
+      return NextResponse.json({ error: 'Could not close the account. Try again.' }, { status: 500 });
+    }
+
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!serviceKey) {
+      return NextResponse.json({ error: 'Could not close the account. Try again.' }, { status: 500 });
+    }
+    const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    try {
+      await deleteUserAccount(admin as never, { id: user.id, email: user.email });
+      await supabase.auth.signOut();
+    } catch {
+      return NextResponse.json({ error: 'Could not close the account. Try again.' }, { status: 500 });
+    }
+    return underageResponse();
   }
 
-  const confirmedAt = new Date().toISOString();
-  const { data: existing, error: readError } = await supabase
-    .from('profiles')
-    .select('id, age_confirmed_at')
-    .eq('id', user.id)
-    .maybeSingle();
+  if (!verdict.ok) {
+    return NextResponse.json({ error: verdict.message }, { status: 400 });
+  }
 
-  if (isMissingAgeColumn(readError)) {
+  const saved = await recordAgeConfirmation(supabase, user);
+  if (saved === 'pending') {
     return NextResponse.json({ saved: false, pendingSql: true }, { status: 503 });
   }
-  if (readError) {
-    return NextResponse.json({ error: 'Could not save age confirmation.' }, { status: 500 });
-  }
-  if (existing?.age_confirmed_at) {
-    return NextResponse.json({ saved: true, age_confirmed_at: existing.age_confirmed_at });
-  }
-
-  const write = existing
-    ? await supabase.from('profiles').update({ age_confirmed_at: confirmedAt }).eq('id', user.id)
-    : await supabase.from('profiles').insert({
-        id: user.id,
-        email: user.email,
-        age_confirmed_at: confirmedAt,
-      });
-
-  if (isMissingAgeColumn(write.error)) {
-    return NextResponse.json({ saved: false, pendingSql: true }, { status: 503 });
-  }
-  if (write.error) {
+  if (saved === 'error') {
     return NextResponse.json({ error: 'Could not save age confirmation.' }, { status: 500 });
   }
 
-  return NextResponse.json({ saved: true, age_confirmed_at: confirmedAt });
+  return NextResponse.json({ saved: true });
 }

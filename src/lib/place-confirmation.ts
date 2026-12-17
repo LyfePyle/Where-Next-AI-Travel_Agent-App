@@ -1,3 +1,4 @@
+import { englishCountryName } from '@/lib/english-country';
 import type { TripStop } from '@/types/trip';
 import type { ValidatedPlace } from '@/lib/validate-place';
 
@@ -123,7 +124,7 @@ export function applyConfirmedPlace(stop: TripStop, place: ValidatedPlace): Trip
     place.state.trim().toLowerCase() !== city.toLowerCase()
       ? place.state.trim()
       : undefined;
-  const country = place.country.trim();
+  const country = englishCountryName(place.country.trim());
   const destination = [city, region, country].filter(Boolean).join(', ');
   return {
     ...stop,

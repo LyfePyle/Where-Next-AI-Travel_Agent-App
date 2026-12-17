@@ -11,6 +11,7 @@ import {
   isLikelyCountryName,
   resolveGeocodeCountry,
 } from '@/lib/geocode-disambiguation';
+import { englishCountryName, englishPlaceLabel } from '@/lib/english-country';
 
 export interface TripRowLike {
   destination?: string | null;
@@ -92,13 +93,14 @@ export function normalizeStop(
 ): TripStop | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
-  const destination = str(o.destination);
+  const destination = englishPlaceLabel(str(o.destination));
   if (!destination) return null;
 
   const id = str(o.id) || `stop-${index}`;
   const startDate = str(o.startDate) || fallback?.startDate || '';
   const endDate = str(o.endDate) || fallback?.endDate || '';
-  const country = str(o.country) || inferCountryFromDestination(destination);
+  const countryRaw = str(o.country) || inferCountryFromDestination(destination);
+  const country = countryRaw ? englishCountryName(countryRaw) : '';
   const city = str(o.city) || inferCityFromDestination(destination);
   const order =
     typeof o.order === 'number' && Number.isFinite(o.order) ? o.order : index;

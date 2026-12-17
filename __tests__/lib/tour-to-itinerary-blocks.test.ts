@@ -1,5 +1,6 @@
 import {
   timeOfDayByThirds,
+  tourAsOneBlock,
   tourStopsToItineraryBlocks,
 } from '@/lib/tour-to-itinerary-blocks';
 
@@ -18,6 +19,28 @@ describe('timeOfDayByThirds', () => {
       'evening',
       'evening',
     ]);
+  });
+});
+
+describe('tourAsOneBlock', () => {
+  it('lists every stop in one block at the chosen time of day', () => {
+    const block = tourAsOneBlock(
+      [
+        { name: 'Cathedral', lat: 48.2, lng: 16.37, order: 1 },
+        { name: 'Palace', order: 2 },
+        { name: 'Market', lat: 0, lng: 0, order: 3 },
+      ],
+      { timeOfDay: 'morning', title: 'Vienna walk', city: 'Vienna', idFn: () => 'blk-tour' }
+    );
+    expect(block).toMatchObject({
+      id: 'blk-tour',
+      title: 'Vienna walk',
+      time_of_day: 'morning',
+      place: 'Vienna',
+      lat: 48.2,
+      lng: 16.37,
+      description: '1. Cathedral 2. Palace 3. Market',
+    });
   });
 });
 

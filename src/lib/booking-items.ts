@@ -184,6 +184,31 @@ function driveStartsAtHome(fromLabel: string, origin?: string): boolean {
   return Boolean(home && from && home === from);
 }
 
+function stopById(stops: TripStop[], id: string | null): TripStop | undefined {
+  if (!id || id === 'home') return undefined;
+  return stops.find((stop) => stop.id === id);
+}
+
+function legTravelRaw(leg: TripLeg, stops: TripStop[]): string {
+  const parts = leg.id.split('→');
+  const to = stopById(stops, parts[1] ?? null);
+  const from = stopById(stops, parts[0] ?? null);
+  return to?.startDate || from?.endDate || '';
+}
+
+/** The day you drive that leg, not the whole trip. */
+function legTravelDate(leg: TripLeg, stops: TripStop[]): string {
+  const raw = legTravelRaw(leg, stops);
+  if (!raw) return '';
+  return formatTripDate(raw, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function carSubtitle(leg: TripLeg, stops: TripStop[]): string {
+  const route = `${shortPlace(leg.fromLabel)} → ${shortPlace(leg.toLabel)}`;
+  const when = legTravelDate(leg, stops);
+  return [route, when].filter(Boolean).join(' · ');
+}
+
 function flightCopy(leg: TripLeg): { title: string; destination: string } {
   const to = recognizePlace(leg.toLabel);
   const from = recognizePlace(leg.fromLabel);
@@ -215,6 +240,8 @@ export function deriveBookingItems(input: {
   adults: number;
   kids: number;
   origin?: string;
+  originLat?: number | null;
+  originLng?: number | null;
   stayLocal?: LocalRange | null;
   /** Saved leg overrides. A blank travel scope is derived here, not treated as local. */
   storedLegs?: unknown;
@@ -225,6 +252,8 @@ export function deriveBookingItems(input: {
   const items: BookingListItem[] = [];
   const context = resolveTripContext({
     originLabel: input.origin ?? '',
+    originLat: input.originLat,
+    originLng: input.originLng,
     stops: input.stops,
     localRange: input.stayLocal ?? null,
     storedLegs: input.storedLegs,
@@ -285,15 +314,16 @@ export function deriveBookingItems(input: {
     if (leg.mode === 'drive') {
       if (driveStartsAtHome(leg.fromLabel, input.origin)) continue;
       const place = shortPlace(leg.toLabel) || shortPlace(leg.fromLabel);
+      const travelDay = legTravelRaw(leg, input.stops) || undefined;
       items.push(
         blankItem({
           itemKey: `car:${safeLegToken(leg.id)}`,
           kind: 'car',
           title: 'Rent a car',
-          subtitle: [leg.note, tripDates, who].filter(Boolean).join(' · '),
+          subtitle: carSubtitle(leg, input.stops),
           destination: place || 'your trip',
-          startDate: first?.startDate || undefined,
-          endDate: (last?.endDate || first?.endDate) || undefined,
+          startDate: travelDay,
+          endDate: travelDay,
           adults,
           origin: input.origin,
           link: 'cars',

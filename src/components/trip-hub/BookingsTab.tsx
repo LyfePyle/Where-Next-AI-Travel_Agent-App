@@ -19,6 +19,8 @@ interface BookingsTabProps {
   adults: number;
   kids: number;
   origin?: string;
+  originLat?: number | null;
+  originLng?: number | null;
   stops: TripStop[];
   stayLocal?: LocalRange | null;
   storedLegs?: unknown;
@@ -130,6 +132,8 @@ export default function BookingsTab({
   adults,
   kids,
   origin,
+  originLat,
+  originLng,
   stops,
   stayLocal,
   storedLegs,
@@ -189,10 +193,10 @@ export default function BookingsTab({
   const items = useMemo(
     () =>
       listBookingItems(
-        deriveBookingItems({ stops, days, adults, kids, origin, stayLocal, storedLegs }),
+        deriveBookingItems({ stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs }),
         saved
       ),
-    [stops, days, adults, kids, origin, stayLocal, storedLegs, saved]
+    [stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, saved]
   );
 
   const prep = useMemo(

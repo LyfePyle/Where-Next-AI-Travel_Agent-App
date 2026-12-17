@@ -9,6 +9,7 @@ import {
   isLikelyCountryName,
   normalizePlaceKey,
 } from '@/lib/geocode-disambiguation';
+import { englishCountryName } from '@/lib/english-country';
 
 export interface GeocodeResult {
   name: string;
@@ -36,12 +37,12 @@ const regionDisplay =
   typeof Intl !== 'undefined' ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
 
 function displayCountry(country: string, countryCode?: string): string {
-  if (country.trim().length > 2) return country.trim();
-  const code = (countryCode ?? (country.length === 2 ? country : '')).toUpperCase();
-  if (code && regionDisplay) {
-    return regionDisplay.of(code) ?? country;
+  const code = (countryCode ?? (country.trim().length === 2 ? country.trim() : '')).toUpperCase();
+  if (code.length === 2 && regionDisplay) {
+    const named = regionDisplay.of(code);
+    if (named && named.toUpperCase() !== code) return named;
   }
-  return country;
+  return englishCountryName(country);
 }
 
 function candidateKey(
@@ -395,11 +396,11 @@ export async function geocodeNominatim(
 
   const resolvedCountry = country?.trim() || disambiguatedCountry(city);
   const query = resolvedCountry ? `${city}, ${resolvedCountry}` : city;
-  const url = `${NOMINATIM_BASE}?q=${encodeURIComponent(query)}&format=json&limit=8&addressdetails=1`;
+  const url = `${NOMINATIM_BASE}?q=${encodeURIComponent(query)}&format=json&limit=8&addressdetails=1&accept-language=en`;
 
   try {
     const res = await fetch(url, {
-      headers: { 'User-Agent': NOMINATIM_USER_AGENT },
+      headers: { 'User-Agent': NOMINATIM_USER_AGENT, 'Accept-Language': 'en' },
       next: { revalidate: 86400 },
     });
     if (!res.ok) return null;
@@ -424,7 +425,7 @@ export async function geocodeNominatim(
 
     return {
       name,
-      country: resolvedCountryName || countryTrimmed || '',
+      country: displayCountry(resolvedCountryName || countryTrimmed || '', addr?.country_code?.toUpperCase()),
       countryCode: addr?.country_code?.toUpperCase(),
       lat: parseFloat(match.lat),
       lon: parseFloat(match.lon),
@@ -575,11 +576,11 @@ async function searchNominatimCandidates(
 
   const resolvedCountry = country?.trim() || disambiguatedCountry(city);
   const query = resolvedCountry ? `${city}, ${resolvedCountry}` : city;
-  const url = `${NOMINATIM_BASE}?q=${encodeURIComponent(query)}&format=json&limit=8&addressdetails=1`;
+  const url = `${NOMINATIM_BASE}?q=${encodeURIComponent(query)}&format=json&limit=8&addressdetails=1&accept-language=en`;
 
   try {
     const res = await fetch(url, {
-      headers: { 'User-Agent': NOMINATIM_USER_AGENT },
+      headers: { 'User-Agent': NOMINATIM_USER_AGENT, 'Accept-Language': 'en' },
       next: { revalidate: 86400 },
     });
     if (!res.ok) return [];

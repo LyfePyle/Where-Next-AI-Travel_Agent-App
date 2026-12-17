@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import {
+  normalizeTripStopsFromRow,
   serializeStopsForDb,
   validateStopsForSave,
 } from "@/lib/trip-stops";
+import { refreshChangedStopPreviews } from "@/lib/refresh-stop-preview";
 import { normalizeFromSavedTrips, normalizeFromTrips } from "@/lib/trip-normalize";
 import { tripDestinationSummary, tripEndDate, tripStartDate } from "@/types/trip";
 import type { TripStop } from "@/types/trip";
@@ -53,7 +55,7 @@ export async function PATCH(
 
   const { data: existing, error: fetchError } = await supabase
     .from("trips")
-    .select("id, user_id, adults, kids")
+    .select("id, user_id, adults, kids, stops, suggestions, vibe, budget_amount")
     .eq("id", id)
     .single();
 
@@ -117,6 +119,21 @@ export async function PATCH(
 
     updates.stops = serialized;
     updates.destination = tripDestinationSummary(serialized);
+    try {
+      const refreshed = await refreshChangedStopPreviews(
+        normalizeTripStopsFromRow({ stops: existing.stops }),
+        serialized,
+        existing.suggestions,
+        {
+          vibe: typeof existing.vibe === "string" ? existing.vibe : undefined,
+          budgetAmount:
+            typeof existing.budget_amount === "number" ? existing.budget_amount : undefined,
+        }
+      );
+      if (refreshed) updates.suggestions = refreshed;
+    } catch (err) {
+      console.error("stop preview refresh failed:", err);
+    }
     updates.start_date = tripStartDate(serialized) || null;
     updates.end_date = tripEndDate(serialized) || null;
   }

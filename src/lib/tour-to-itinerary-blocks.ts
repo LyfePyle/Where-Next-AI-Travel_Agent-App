@@ -35,6 +35,35 @@ function blockDescription(stop: TourStopLike): string {
   return [stop.description?.trim(), stop.local_tip?.trim()].filter(Boolean).join(' ');
 }
 
+/** One block for the whole walk, at the time of day the traveller picks. */
+export function tourAsOneBlock(
+  stops: TourStopLike[],
+  options: { timeOfDay: TimeOfDay; title?: string; city?: string; idFn?: () => string }
+): ItineraryBlock | null {
+  const ordered = orderedStops(stops).filter((stop) => stop.name?.trim());
+  if (ordered.length === 0) return null;
+  const listing = ordered.map((stop, index) => `${index + 1}. ${stop.name.trim()}`).join(' ');
+  const city = options.city?.trim();
+  const title = options.title?.trim() || (city ? `Walking tour of ${city}` : 'Walking tour');
+  const first = ordered.find((stop) => {
+    const lat = Number(stop.lat);
+    const lng = Number(stop.lng);
+    return Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+  });
+  const block: ItineraryBlock = {
+    id: (options.idFn ?? newBlockId)(),
+    time_of_day: options.timeOfDay,
+    title,
+    description: listing,
+    place: city || ordered[0].name.trim(),
+  };
+  if (first) {
+    block.lat = Number(first.lat);
+    block.lng = Number(first.lng);
+  }
+  return block;
+}
+
 export function tourStopsToItineraryBlocks(
   stops: TourStopLike[],
   options?: { idFn?: () => string }

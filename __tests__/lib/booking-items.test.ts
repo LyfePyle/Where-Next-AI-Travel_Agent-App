@@ -275,9 +275,14 @@ describe('booking rows', () => {
     });
     const cars = rows.filter((row) => row.kind === 'car');
     expect(context.legs[0]?.fromLabel.startsWith('Vancouver')).toBe(true);
-    expect(context.legs[0]?.mode).toBe('drive');
+    expect(context.legs[0]?.mode).toBe('fly');
     expect(cars.map((row) => row.destination)).toEqual(['Bratislava', 'Vienna']);
+    expect(cars.map((row) => row.subtitle)).toEqual([
+      'Budapest → Bratislava · 26 Sept 2027',
+      'Bratislava → Vienna · 5 Oct 2027',
+    ]);
     expect(cars.every((row) => row.link === 'cars' && row.title === 'Rent a car')).toBe(true);
+    expect(cars.every((row) => row.subtitle?.includes('Switch to Fly'))).toBe(false);
   });
 
   it('keeps a custom row and a booked stay with its file', () => {

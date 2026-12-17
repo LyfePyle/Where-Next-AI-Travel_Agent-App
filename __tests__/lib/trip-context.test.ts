@@ -130,6 +130,53 @@ describe('travel scope and legs', () => {
     ).toBe(false);
   });
 
+  it('flies an ocean crossing and a leg over 1,000 km, and keeps a short drive', () => {
+    const ocean = resolveTripContext({
+      originLabel: 'Vancouver, British Columbia, Canada',
+      originLat: 49.28,
+      originLng: -123.12,
+      stops: [stop('bud', 'Budapest', 'Hungary')],
+    });
+    expect(ocean.legs[0].mode).toBe('fly');
+    expect(ocean.legs[0].note).not.toMatch(/^Drive/);
+    const forced = legWithMode(ocean.legs[0], 'drive');
+    expect(forced.mode).toBe('fly');
+    const savedDrive = resolveTripContext({
+      originLabel: 'Vancouver, British Columbia, Canada',
+      stops: [stop('bud', 'Budapest', 'Hungary')],
+      storedLegs: [{ ...ocean.legs[0], mode: 'drive', source: 'user', note: 'Drive.' }],
+    });
+    expect(savedDrive.legs[0].mode).toBe('fly');
+
+    const between = resolveTripContext({
+      originLabel: 'Vancouver, British Columbia, Canada',
+      originLat: 49.28,
+      originLng: -123.12,
+      stops: [
+        { ...stop('bud', 'Budapest', 'Hungary'), lat: 47.5, lng: 19.04 },
+        { ...stop('bra', 'Bratislava', 'Slovakia'), lat: 48.15, lng: 17.11 },
+        { ...stop('vie', 'Vienna', 'Austria'), lat: 48.21, lng: 16.37 },
+      ],
+    });
+    expect(between.legs.map((leg) => leg.mode)).toEqual(['fly', 'drive', 'drive', 'fly']);
+
+    const far = resolveTripContext({
+      originLabel: 'Seattle, United States',
+      originLat: 47.61,
+      originLng: -122.33,
+      stops: [{ ...stop('mia', 'Miami', 'United States'), lat: 25.76, lng: -80.19 }],
+    });
+    expect(far.legs[0].mode).toBe('fly');
+
+    const near = resolveTripContext({
+      originLabel: 'Seattle, United States',
+      originLat: 47.61,
+      originLng: -122.33,
+      stops: [{ ...stop('pdx', 'Portland', 'United States'), lat: 45.52, lng: -122.68 }],
+    });
+    expect(near.legs[0].mode).toBe('drive');
+  });
+
   it('does not invent a scope when the home city is missing', () => {
     const context = resolveTripContext({
       originLabel: '',

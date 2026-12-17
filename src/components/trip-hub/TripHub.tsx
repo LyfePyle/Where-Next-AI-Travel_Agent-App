@@ -403,6 +403,8 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
       resolveTripContext({
         originLabel: trip.origin_city?.trim() || tripOverview.from || '',
         originCountry: trip.origin_country || tripOverview.originCountry || null,
+        originLat: trip.origin_lat,
+        originLng: trip.origin_lng,
         stops: stopsRef.current,
         localRange: travelLocalRange,
         storedLegs: trip.legs,
@@ -412,6 +414,8 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
     trip.id,
     trip.origin_city,
     trip.origin_country,
+    trip.origin_lat,
+    trip.origin_lng,
     trip.legs,
     tripOverview.from,
     tripOverview.originCountry,
@@ -458,6 +462,8 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
       const next = resolveTripContext({
         originLabel: place.city,
         originCountry: place.country,
+        originLat: place.lat,
+        originLng: place.lng,
         stops: stopsRef.current,
         localRange: travelLocalRange,
         storedLegs: travelContext?.legs,
@@ -650,6 +656,8 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
               adults={adults}
               kids={kids}
               origin={trip.origin_city?.trim() || tripOverview.from}
+              originLat={trip.origin_lat}
+              originLng={trip.origin_lng}
               stayLocal={
                 tripOverview.tripType === 'stay-local' ? tripOverview.localRange : null
               }
@@ -729,6 +737,8 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
             adults={trip.adults ?? 1}
             kids={trip.kids ?? 0}
             origin={trip.origin_city?.trim() || tripOverview.from}
+            originLat={trip.origin_lat}
+            originLng={trip.origin_lng}
             stops={displayStops}
             stayLocal={
               tripOverview.tripType === 'stay-local' ? tripOverview.localRange : null

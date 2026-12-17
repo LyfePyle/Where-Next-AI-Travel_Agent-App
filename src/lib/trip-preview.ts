@@ -19,6 +19,7 @@ import {
   type GroundTravel,
   type LocalRange,
 } from '@/lib/stay-local';
+import { englishCountryName, foldCountryKey } from '@/lib/english-country';
 
 export interface TripPreview {
   description?: string;
@@ -200,6 +201,28 @@ export function parseStoredSuggestions(raw: unknown): {
   return { overview, stopPreviews: [], isMultiStop: false };
 }
 
+/** City plus English country, so Slovensko and Slovakia are the same place. */
+export function stopPlaceIdentity(stop: {
+  city?: string;
+  country?: string;
+  destination?: string;
+}): string {
+  const destination = stop.destination?.trim() || '';
+  const city = foldCountryKey((stop.city || destination.split(',')[0] || '').trim());
+  const rawCountry = (stop.country || destination.split(',').slice(-1)[0] || '').trim();
+  return `${city}|${foldCountryKey(englishCountryName(rawCountry))}`;
+}
+
+/** True when this preview was written for this stop and still has something to show. */
+export function previewSourceFitsStop(
+  source: { destination?: string; description?: string; highlights?: string[]; hotelBand?: { min?: number; max?: number } } | null | undefined,
+  stop: { city?: string; country?: string; destination: string }
+): boolean {
+  if (!source?.destination?.trim()) return false;
+  if (stopPlaceIdentity({ destination: source.destination }) !== stopPlaceIdentity(stop)) return false;
+  return Boolean(source.description?.trim() || source.highlights?.length || source.hotelBand);
+}
+
 /** City token for matching "Granada" ↔ "Granada, Nicaragua". */
 function cityKeyFromDestination(destination: string): string {
   const d = destination.trim();
@@ -300,37 +323,73 @@ export async function buildMultiStopSuggestionsBlobAsync(
     return buildMultiStopSuggestionsBlob(suggestion, stops, extra);
   }
 
+  const { generateStopPreview } = await import('@/lib/generate-stop-preview');
+  const previewContext = {
+    vibe: str(extra?.vibe),
+    budgetAmount: num(extra?.budgetAmount),
+  };
+
+  const previewFor = async (stop: (typeof stops)[number]): Promise<StopPreview> => {
+    const dest = stop.destination?.trim();
+    if (!dest) return neutralStopPreview('');
+    const parts = dest.split(',').map((p) => p.trim()).filter(Boolean);
+    const city = stop.city || parts[0] || dest;
+    const country = englishCountryName(
+      stop.country || (parts.length > 1 ? parts[parts.length - 1] : '')
+    );
+    if (!country) return neutralStopPreview(dest);
+    try {
+      return await generateStopPreview(city, country, previewContext);
+    } catch {
+      return neutralStopPreview(dest);
+    }
+  };
+
   const aiStopPreviews = suggestion?.stopPreviews;
   if (Array.isArray(aiStopPreviews) && aiStopPreviews.length > 0) {
-    return buildMultiStopSuggestionsBlob(suggestion, stops, extra);
+    const blob = buildMultiStopSuggestionsBlob(suggestion, stops, extra);
+    if (!isMultiStopBlob(blob)) return blob;
+    const stopPreviews = await Promise.all(
+      stops.map(async (stop, index) => {
+        const dest = stop.destination?.trim() || '';
+        const matched =
+          aiStopPreviews.find(
+            (sp) =>
+              typeof sp === 'object' &&
+              sp !== null &&
+              str((sp as Record<string, unknown>).destination)?.toLowerCase() === dest.toLowerCase()
+          ) ?? aiStopPreviews[index];
+        const record =
+          matched && typeof matched === 'object' ? (matched as Record<string, unknown>) : null;
+        const highlights = Array.isArray(record?.highlights)
+          ? record.highlights.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+          : undefined;
+        const hotel = record?.hotelBand;
+        const source = record
+          ? {
+              destination: str(record.destination),
+              description: str(record.description),
+              highlights,
+              hotelBand:
+                hotel && typeof hotel === 'object'
+                  ? (hotel as { min?: number; max?: number })
+                  : undefined,
+            }
+          : null;
+        if (dest && previewSourceFitsStop(source, stop)) {
+          return blob.stopPreviews[index] ?? neutralStopPreview(dest);
+        }
+        return previewFor(stop);
+      })
+    );
+    return {
+      ...blob,
+      stopPreviews: stopPreviews.filter((sp) => sp.destination),
+    };
   }
 
-  const { generateStopPreview } = await import('@/lib/generate-stop-preview');
   const overview = buildTripPreview({ ...(suggestion ?? {}), ...(extra ?? {}) });
-
-  const stopPreviews = await Promise.all(
-    stops.map(async (stop) => {
-      const dest = stop.destination?.trim();
-      if (!dest) return neutralStopPreview('');
-
-      const parts = dest.split(',').map((p) => p.trim()).filter(Boolean);
-      const city = stop.city || parts[0] || dest;
-      const country = stop.country || (parts.length > 1 ? parts[parts.length - 1] : '');
-
-      if (!country) {
-        return neutralStopPreview(dest);
-      }
-
-      try {
-        return await generateStopPreview(city, country, {
-          vibe: str(extra?.vibe),
-          budgetAmount: num(extra?.budgetAmount),
-        });
-      } catch {
-        return neutralStopPreview(dest);
-      }
-    })
-  );
+  const stopPreviews = await Promise.all(stops.map((stop) => previewFor(stop)));
 
   return {
     multiStop: true,

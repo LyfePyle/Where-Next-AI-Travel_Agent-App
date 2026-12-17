@@ -6,7 +6,9 @@
  * A later model pass can replace suggestBetween without a schema change.
  */
 
+import { englishCountryName, englishPlaceLabel } from '@/lib/english-country';
 import { countryKey } from '@/lib/stay-local';
+import { continentOfPlace, groundLegIsImpossible } from '@/lib/travel-reach';
 import type { TripStop } from '@/types/trip';
 
 export type TravelScope = 'local' | 'domestic' | 'international';
@@ -149,8 +151,8 @@ export function placeCountry(label: string): string | null {
 export function stopPlaceLabel(stop: Pick<TripStop, 'city' | 'country' | 'destination'>): string {
   const city = stop.city?.trim();
   const country = stop.country?.trim();
-  if (city && country) return `${city}, ${country}`;
-  return (stop.destination || city || country || '').trim();
+  if (city && country) return `${city}, ${englishCountryName(country)}`;
+  return englishPlaceLabel((stop.destination || city || country || '').trim());
 }
 
 function sameMetro(a: string, b: string): boolean {
@@ -294,12 +296,47 @@ export function deriveTravelScope(input: {
   const stopCountries = labels.map(placeCountry);
   if (homeCountry && stopCountries.every((country) => country === homeCountry)) return 'domestic';
   if (homeCountry && stopCountries.some((country) => country && country !== homeCountry)) return 'international';
+  const homeContinent = continentOfPlace(origin);
+  const stopContinents = labels.map(continentOfPlace);
+  if (homeContinent && stopContinents.some((continent) => continent && continent !== homeContinent)) {
+    return 'international';
+  }
   return null;
+}
+
+type LegPoint = {
+  id: string | null;
+  label: string;
+  lat?: number | null;
+  lng?: number | null;
+};
+
+function pointCoord(point?: { lat?: number | null; lng?: number | null } | null): { lat: number; lng: number } | null {
+  if (!point || typeof point.lat !== 'number' || typeof point.lng !== 'number') return null;
+  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return null;
+  return { lat: point.lat, lng: point.lng };
+}
+
+/** Drive, train, and bus become a flight when the leg is too far or crosses an ocean. */
+function withReachableMode(leg: TripLeg, from?: LegPoint | null, to?: LegPoint | null): TripLeg {
+  if (leg.mode === 'fly' || leg.mode === 'ferry') return leg;
+  if (!groundLegIsImpossible(leg.fromLabel, leg.toLabel, pointCoord(from), pointCoord(to))) return leg;
+  return blankLeg(
+    leg.id,
+    leg.fromLabel,
+    leg.toLabel,
+    'fly',
+    'Fly. Change this if a train or ferry is the real way.',
+    null,
+    null
+  );
 }
 
 export function suggestTripLegs(input: {
   originLabel: string;
-  stops: Pick<TripStop, 'id' | 'city' | 'country' | 'destination'>[];
+  originLat?: number | null;
+  originLng?: number | null;
+  stops: Pick<TripStop, 'id' | 'city' | 'country' | 'destination' | 'lat' | 'lng'>[];
   scope: TravelScope | null;
 }): TripLeg[] {
   // Null means the home city or countries were unknown. It is not a local trip.
@@ -309,10 +346,10 @@ export function suggestTripLegs(input: {
   const stops = input.stops.filter((stop) => stopPlaceLabel(stop));
   if (!origin || stops.length === 0) return [];
 
-  const points: { id: string | null; label: string }[] = [
-    { id: null, label: origin },
-    ...stops.map((stop) => ({ id: stop.id, label: stopPlaceLabel(stop) })),
-    { id: null, label: origin },
+  const points: LegPoint[] = [
+    { id: null, label: origin, lat: input.originLat, lng: input.originLng },
+    ...stops.map((stop) => ({ id: stop.id, label: stopPlaceLabel(stop), lat: stop.lat, lng: stop.lng })),
+    { id: null, label: origin, lat: input.originLat, lng: input.originLng },
   ];
 
   const legs: TripLeg[] = [];
@@ -322,7 +359,8 @@ export function suggestTripLegs(input: {
     if (sameMetro(from.label, to.label) || foldPlace(primaryName(from.label)) === foldPlace(primaryName(to.label))) {
       continue;
     }
-    legs.push(suggestBetween(from.label, to.label, legId(from.id, to.id)));
+    const suggested = suggestBetween(from.label, to.label, legId(from.id, to.id));
+    legs.push(withReachableMode(suggested, from, to));
   }
   return legs;
 }
@@ -361,12 +399,23 @@ export function parseStoredLegs(raw: unknown): TripLeg[] | null {
   return legs;
 }
 
-/** Keep a saved override when the same leg is still on the trip. */
-export function mergeLegOverrides(suggested: TripLeg[], stored: TripLeg[] | null): TripLeg[] {
+/** Keep a saved override when the same leg is still on the trip. An impossible drive does not stick. */
+export function mergeLegOverrides(
+  suggested: TripLeg[],
+  stored: TripLeg[] | null,
+  points?: LegPoint[]
+): TripLeg[] {
   if (!stored?.length) return suggested;
   return suggested.map((leg) => {
     const previous = stored.find((item) => item.id === leg.id && item.source === 'user');
     if (!previous) return leg;
+    if (previous.mode !== 'fly' && previous.mode !== 'ferry') {
+      const from = points?.find((point) => point.label === leg.fromLabel);
+      const to = points?.find((point) => point.label === leg.toLabel);
+      if (groundLegIsImpossible(leg.fromLabel, leg.toLabel, pointCoord(from), pointCoord(to))) {
+        return leg;
+      }
+    }
     return {
       ...leg,
       mode: previous.mode,
@@ -379,6 +428,9 @@ export function mergeLegOverrides(suggested: TripLeg[], stored: TripLeg[] | null
 }
 
 export function legWithMode(leg: TripLeg, mode: TravelMode): TripLeg {
+  if (mode !== 'fly' && mode !== 'ferry' && groundLegIsImpossible(leg.fromLabel, leg.toLabel)) {
+    mode = 'fly';
+  }
   if (mode === leg.suggestedMode) {
     return {
       ...leg,
@@ -405,7 +457,9 @@ export function legWithMode(leg: TripLeg, mode: TravelMode): TripLeg {
 export function resolveTripContext(input: {
   originLabel?: string | null;
   originCountry?: string | null;
-  stops: Pick<TripStop, 'id' | 'city' | 'country' | 'destination'>[];
+  originLat?: number | null;
+  originLng?: number | null;
+  stops: Pick<TripStop, 'id' | 'city' | 'country' | 'destination' | 'lat' | 'lng'>[];
   localRange?: 'in-town' | 'day' | 'weekend' | null;
   storedLegs?: unknown;
 }): TripContext {
@@ -415,10 +469,25 @@ export function resolveTripContext(input: {
     stops: input.stops,
     localRange: input.localRange,
   });
-  const suggested = suggestTripLegs({ originLabel, stops: input.stops, scope });
+  const suggested = suggestTripLegs({
+    originLabel,
+    originLat: input.originLat,
+    originLng: input.originLng,
+    stops: input.stops,
+    scope,
+  });
+  const points: LegPoint[] = [
+    { id: null, label: originLabel, lat: input.originLat, lng: input.originLng },
+    ...input.stops.map((stop) => ({
+      id: stop.id,
+      label: stopPlaceLabel(stop),
+      lat: stop.lat,
+      lng: stop.lng,
+    })),
+  ];
   return {
     scope,
-    legs: mergeLegOverrides(suggested, parseStoredLegs(input.storedLegs)),
+    legs: mergeLegOverrides(suggested, parseStoredLegs(input.storedLegs), points),
     originLabel,
     originCountry: input.originCountry?.trim() || placeCountry(originLabel),
   };
@@ -426,13 +495,15 @@ export function resolveTripContext(input: {
 
 export function tripContextColumns(input: {
   origin: HomePlace | null;
-  stops: Pick<TripStop, 'id' | 'city' | 'country' | 'destination'>[];
+  stops: Pick<TripStop, 'id' | 'city' | 'country' | 'destination' | 'lat' | 'lng'>[];
   localRange?: 'in-town' | 'day' | 'weekend' | null;
 }): Record<string, unknown> {
   const originLabel = input.origin?.city?.trim() ?? '';
   const context = resolveTripContext({
     originLabel,
     originCountry: input.origin?.country,
+    originLat: input.origin?.lat,
+    originLng: input.origin?.lng,
     stops: input.stops,
     localRange: input.localRange,
   });

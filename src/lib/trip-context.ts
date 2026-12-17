@@ -8,7 +8,7 @@
 
 import { englishCountryName, englishPlaceLabel } from '@/lib/english-country';
 import { countryKey } from '@/lib/stay-local';
-import { continentOfPlace, groundLegIsImpossible } from '@/lib/travel-reach';
+import { continentOfPlace, groundLegIsImpossible, shortRailHop } from '@/lib/travel-reach';
 import type { TripStop } from '@/types/trip';
 
 export type TravelScope = 'local' | 'domestic' | 'international';
@@ -320,7 +320,12 @@ function pointCoord(point?: { lat?: number | null; lng?: number | null } | null)
 /** Drive, train, and bus become a flight when the leg is too far or crosses an ocean. */
 function withReachableMode(leg: TripLeg, from?: LegPoint | null, to?: LegPoint | null): TripLeg {
   if (leg.mode === 'fly' || leg.mode === 'ferry') return leg;
-  if (!groundLegIsImpossible(leg.fromLabel, leg.toLabel, pointCoord(from), pointCoord(to))) return leg;
+  const fromCoord = pointCoord(from);
+  const toCoord = pointCoord(to);
+  if (leg.mode === 'drive' && shortRailHop(leg.fromLabel, leg.toLabel, fromCoord, toCoord)) {
+    return blankLeg(leg.id, leg.fromLabel, leg.toLabel, 'train', 'Train.', null, null);
+  }
+  if (!groundLegIsImpossible(leg.fromLabel, leg.toLabel, fromCoord, toCoord)) return leg;
   return blankLeg(
     leg.id,
     leg.fromLabel,

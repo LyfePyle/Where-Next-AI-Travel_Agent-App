@@ -158,7 +158,7 @@ describe('travel scope and legs', () => {
         { ...stop('vie', 'Vienna', 'Austria'), lat: 48.21, lng: 16.37 },
       ],
     });
-    expect(between.legs.map((leg) => leg.mode)).toEqual(['fly', 'drive', 'drive', 'fly']);
+    expect(between.legs.map((leg) => leg.mode)).toEqual(['fly', 'train', 'train', 'fly']);
 
     const far = resolveTripContext({
       originLabel: 'Seattle, United States',

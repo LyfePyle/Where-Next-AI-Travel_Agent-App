@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
+import { offsetCollidingXY } from '@/lib/offset-colliding-pins';
 import { TourStop } from '@/hooks/useWalkingTour';
 
 export type TourMapProps = {
@@ -51,6 +52,24 @@ function ensurePinStyles() {
     }
   `;
   document.head.appendChild(style);
+}
+
+function useEnglishLabels(map: mapboxgl.Map) {
+  const layers = map.getStyle()?.layers ?? [];
+  for (const layer of layers) {
+    if (layer.type !== 'symbol') continue;
+    const field = layer.layout && 'text-field' in layer.layout ? layer.layout['text-field'] : null;
+    if (!field) continue;
+    try {
+      map.setLayoutProperty(layer.id, 'text-field', [
+        'coalesce',
+        ['get', 'name_en'],
+        ['get', 'name'],
+      ]);
+    } catch {
+      /* some symbol layers do not accept a text field */
+    }
+  }
 }
 
 export default function TourMap({ stops, activeIndex, onSelectStop }: TourMapProps) {
@@ -116,6 +135,7 @@ export default function TourMap({ stops, activeIndex, onSelectStop }: TourMapPro
 
     const map = mapRef.current;
     map.on('load', () => {
+      useEnglishLabels(map);
       // Center on stop 1 first, then fit the bounds for all stops.
       map.jumpTo({ center: [first.lng, first.lat], zoom: 13 });
 
@@ -136,8 +156,15 @@ export default function TourMap({ stops, activeIndex, onSelectStop }: TourMapPro
         });
       }
 
-      // Render route + pins for the initial stops.
+      // Render route + pins, and again after fit/fly so the spread matches the zoom.
       renderStopsLayerAndPins();
+      let placing = false;
+      map.on('idle', () => {
+        if (placing) return;
+        placing = true;
+        renderStopsLayerAndPins();
+        placing = false;
+      });
     });
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -195,7 +222,19 @@ export default function TourMap({ stops, activeIndex, onSelectStop }: TourMapPro
       );
     }
 
-    // Add numbered pins
+    // Spread stacked numbers in screen pixels. A 50m geographic nudge
+    // is only a couple of pixels once the whole walk is on screen.
+    const projected = stops.map((stop) => {
+      const point = map.project([stop.lng, stop.lat]);
+      return { x: point.x, y: point.y };
+    });
+    const spread = offsetCollidingXY(projected, 40, 22);
+    const pinSpots = spread.map((point) => {
+      const lngLat = map.unproject([point.x, point.y]);
+      return { lon: lngLat.lng, lat: lngLat.lat };
+    });
+
+    // Add numbered pins. The route line keeps the real coordinates.
     stops.forEach((stop, index) => {
       const el = document.createElement('div');
       el.className = 'tour-map-pin';
@@ -218,8 +257,9 @@ export default function TourMap({ stops, activeIndex, onSelectStop }: TourMapPro
 
       el.style.transform = index === activeIndex ? 'scale(1.25)' : 'scale(1)';
 
+      const spot = pinSpots[index] ?? { lat: stop.lat, lon: stop.lng };
       const marker = new mapboxgl.Marker({ element: el, anchor: 'bottom' })
-        .setLngLat([stop.lng, stop.lat])
+        .setLngLat([spot.lon, spot.lat])
         .addTo(map);
 
       markersRef.current[index] = marker;

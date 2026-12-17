@@ -8,10 +8,12 @@ import {
   stopSetFingerprint,
   fingerprintFromStopsJson,
   suggestionPlaceFields,
+  assignDatesAcrossStops,
 } from '@/lib/trip-stops';
 import { buildMultiStopSuggestionsBlobAsync, isMultiStopBlob, isStoredSuggestionsEmpty } from '@/lib/trip-preview';
 import { rememberExploreStyles } from '@/lib/explore-remember';
 import { confirmUnpinnedStops } from '@/lib/confirm-stops-at-save';
+import { orderCitiesByRoute } from '@/lib/city-route';
 import { insertTripRow, tripContextColumns, type HomePlace } from '@/lib/trip-context';
 import { isStayLocalTripType, parseLocalRange } from '@/lib/stay-local';
 
@@ -256,7 +258,16 @@ export async function POST(request: NextRequest) {
         : parseDestinationToStops(destination, startDate || '', endDate || ''),
       suggestionPlaceFields(body.suggestion)
     );
-    const stops = await confirmUnpinnedStops(placedStops).catch(() => placedStops);
+    const localRange = isStayLocalTripType(body.tripType) ? parseLocalRange(body.localRange) ?? null : null;
+    const confirmed = await confirmUnpinnedStops(placedStops).catch(() => placedStops);
+    const stops =
+      body.orderLocked === true || localRange || confirmed.length < 2
+        ? confirmed
+        : assignDatesAcrossStops(
+            orderCitiesByRoute(confirmed),
+            startDate || '',
+            endDate || ''
+          );
 
     const stopsForDb = serializeStopsForDb(stops);
 
@@ -285,19 +296,35 @@ export async function POST(request: NextRequest) {
           }
         : null;
 
-    const originCity =
+    let originCity =
       (typeof body.from === 'string' && body.from.trim()) ||
       (typeof body.suggestion?.from === 'string' && body.suggestion.from.trim()) ||
       '';
+    let originLat = typeof body.originLat === 'number' ? body.originLat : null;
+    let originLng = typeof body.originLng === 'number' ? body.originLng : null;
+    let originCountry = typeof body.originCountry === 'string' ? body.originCountry : null;
+    if (!originCity) {
+      const profile = await supabase
+        .from('profiles')
+        .select('home_city, home_lat, home_lng, home_country')
+        .eq('id', user.id)
+        .maybeSingle();
+      const home = profile.data;
+      if (typeof home?.home_city === 'string' && home.home_city.trim()) {
+        originCity = home.home_city.trim();
+        originLat = typeof home.home_lat === 'number' ? home.home_lat : null;
+        originLng = typeof home.home_lng === 'number' ? home.home_lng : null;
+        originCountry = typeof home.home_country === 'string' ? home.home_country : null;
+      }
+    }
     const origin: HomePlace | null = originCity
       ? {
           city: originCity,
-          lat: typeof body.originLat === 'number' ? body.originLat : null,
-          lng: typeof body.originLng === 'number' ? body.originLng : null,
-          country: typeof body.originCountry === 'string' ? body.originCountry : null,
+          lat: originLat,
+          lng: originLng,
+          country: originCountry,
         }
       : null;
-    const localRange = isStayLocalTripType(body.tripType) ? parseLocalRange(body.localRange) ?? null : null;
 
     const { data: newTrip, error } = await insertTripRow(supabase, {
         user_id: user.id,

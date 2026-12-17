@@ -5,6 +5,7 @@
  */
 
 import { englishCountryName } from '@/lib/english-country';
+import { cleanCityName } from '@/lib/place-display-name';
 import type { NearbyPlace } from '@/lib/nearby-places';
 import type { PlaceSuggestion } from '@/lib/place-suggest';
 import type { TripStop } from '@/types/trip';
@@ -85,11 +86,12 @@ function slug(value: string): string {
 
 export function stopFromNearby(place: NearbyPlace, order: number): TripStop {
   const country = englishCountryName(place.country) || place.country;
+  const name = cleanCityName(place.name);
   return {
-    id: `more-${slug(place.name)}-${order}`,
-    city: place.name,
+    id: `more-${slug(name)}-${order}`,
+    city: name,
     country,
-    destination: `${place.name}, ${country}`,
+    destination: `${name}, ${country}`,
     startDate: '',
     endDate: '',
     order,

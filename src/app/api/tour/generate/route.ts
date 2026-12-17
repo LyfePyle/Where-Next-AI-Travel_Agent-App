@@ -3,6 +3,7 @@ import { OPENAI_MODEL } from '@/lib/openai-model';
 import { z } from 'zod';
 import OpenAI from 'openai';
 import { createClient } from '@supabase/supabase-js';
+import { orderTourStops } from '@/lib/tour-order';
 
 const TourGenerateSchema = z.object({
   city: z.string().min(1, 'City is required'),
@@ -137,8 +138,10 @@ Output only valid JSON, no markdown or extra text.`;
       throw new Error(detail);
     }
     const rawStops = Array.isArray(parsed.stops) ? parsed.stops : [];
-    const stops = rawStops.map((stop, index) =>
-      normalizeStop(stop && typeof stop === 'object' ? (stop as Record<string, unknown>) : {}, index)
+    const stops = orderTourStops(
+      rawStops.map((stop, index) =>
+        normalizeStop(stop && typeof stop === 'object' ? (stop as Record<string, unknown>) : {}, index)
+      )
     );
     const title = typeof parsed.title === 'string' ? parsed.title : `Walking tour: ${city}`;
 

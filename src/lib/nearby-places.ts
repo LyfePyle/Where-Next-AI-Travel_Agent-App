@@ -3,6 +3,7 @@
  */
 
 import { kmBetween } from '@/lib/geocode-itinerary-block';
+import { cleanCityName } from '@/lib/place-display-name';
 import { storedStopCoords } from '@/lib/place-confirmation';
 import type { CountryStopGroup } from '@/lib/trip-stops';
 import type { TripStop } from '@/types/trip';
@@ -127,7 +128,7 @@ export function parseNearbyPlaces(
   for (const row of src) {
     if (!row || typeof row !== 'object') continue;
     const o = row as Record<string, unknown>;
-    const name = str(o.name) || str(o.city) || str(o.place);
+    const name = cleanCityName(str(o.name) || str(o.city) || str(o.place));
     const country = str(o.country);
     if (!name || !country) continue;
     const key = name.toLowerCase();

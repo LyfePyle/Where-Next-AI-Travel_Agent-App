@@ -75,6 +75,7 @@ export async function POST(req: NextRequest) {
             'A traveler should be able to visit these places on one trip, without a new long-haul flight.',
             'Follow the traveler notes. If they want fewer tourists, pick quieter towns and islands, not the busiest resorts.',
             'reason is one short line that reflects those notes, such as "quieter than Phuket".',
+            'name is only the place, such as "Koh Yao Noi" or "Chiang Mai". Never put a title or description in the name.',
           ].join(' '),
         },
         {

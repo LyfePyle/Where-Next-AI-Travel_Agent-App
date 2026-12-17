@@ -379,7 +379,20 @@ function SuggestionsContent() {
       endDate: effectiveEndDate,
       vibe: vibe || vibes[0] || undefined,
       additionalDetails: additionalDetails || undefined,
-      suggestion: suggestionPayload,
+      suggestion: { ...suggestionPayload, from },
+      from,
+      orderLocked,
+      originLat: (() => {
+        const raw = searchParams.get('originLat');
+        const value = raw == null || raw === '' ? NaN : Number(raw);
+        return Number.isFinite(value) ? value : undefined;
+      })(),
+      originLng: (() => {
+        const raw = searchParams.get('originLng');
+        const value = raw == null || raw === '' ? NaN : Number(raw);
+        return Number.isFinite(value) ? value : undefined;
+      })(),
+      originCountry: searchParams.get('originCountry') || undefined,
       stops: serialized,
     };
 
@@ -437,6 +450,9 @@ function SuggestionsContent() {
     vibe,
     vibes,
     additionalDetails,
+    from,
+    orderLocked,
+    searchParams,
   ]);
 
   useEffect(() => {

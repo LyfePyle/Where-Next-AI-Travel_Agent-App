@@ -174,48 +174,73 @@ export default function TripWhatsNext({
 }
 
 export function TripMonthWeather({
-  city,
-  country,
-  startDate,
+  places,
 }: {
-  city: string;
-  country?: string;
-  startDate?: string | null;
+  places: Array<{ city: string; country?: string; startDate?: string | null }>;
 }) {
-  const [weather, setWeather] = useState<TypicalWeather | null | undefined>(undefined);
+  const placeKey = places.map((place) => `${place.city}|${place.country ?? ''}|${place.startDate ?? ''}`).join(';');
+  const [rows, setRows] = useState<Array<TypicalWeather | null | undefined>>(() =>
+    places.map(() => undefined)
+  );
 
   useEffect(() => {
     let cancelled = false;
-    setWeather(undefined);
-    typicalWeatherForMonth(city, country, startDate || undefined)
-      .then((result) => {
-        if (!cancelled) setWeather(result);
-      })
-      .catch(() => {
-        if (!cancelled) setWeather(null);
-      });
+    const list = placeKey
+      ? placeKey.split(';').map((part) => {
+          const [city, country, startDate] = part.split('|');
+          return { city, country, startDate };
+        })
+      : [];
+    setRows(list.map(() => undefined));
+    list.forEach((place, index) => {
+      typicalWeatherForMonth(place.city, place.country || undefined, place.startDate || undefined)
+        .then((result) => {
+          if (cancelled) return;
+          setRows((prev) => {
+            const next = [...prev];
+            next[index] = result;
+            return next;
+          });
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setRows((prev) => {
+            const next = [...prev];
+            next[index] = null;
+            return next;
+          });
+        });
+    });
     return () => {
       cancelled = true;
     };
-  }, [city, country, startDate]);
+  }, [placeKey]);
 
-  const month = startDate
-    ? formatTripDate(startDate, { month: 'long' }, 'en-US')
-    : '';
-  const summary =
-    weather?.summary ||
-    (month ? `Typical weather for ${month}` : 'Typical weather for your travel month');
+  if (places.length === 0) return null;
 
   return (
     <section style={{ marginBottom: '1.75rem' }}>
-      <div className="wn-kicker mb-[0.65rem]">
-        Weather
-      </div>
-      <div className="wn-card">
-        <div className="font-serif" style={{ fontSize: 16, fontWeight: 500 }}>{city}</div>
-        <p style={{ margin: '6px 0 0', fontSize: 14, color: '#44403C' }}>
-          {weather === undefined ? 'Looking up typical conditions…' : summary}
-        </p>
+      <div className="wn-kicker mb-[0.65rem]">Weather</div>
+      <div className="grid gap-3">
+        {places.map((place, index) => {
+          const weather = rows[index];
+          const month = place.startDate
+            ? formatTripDate(place.startDate, { month: 'long' }, 'en-US')
+            : '';
+          const summary =
+            weather?.summary ||
+            (month ? `Typical weather for ${month}` : 'Typical weather for your travel month');
+          return (
+            <div key={`${place.city}-${place.startDate ?? index}`} className="wn-card">
+              <div className="font-serif" style={{ fontSize: 16, fontWeight: 500 }}>
+                {place.city}
+              </div>
+              <p style={{ margin: '6px 0 0', fontSize: 14, color: '#44403C' }}>
+                {weather === undefined ? 'Looking up typical conditions…' : summary}
+              </p>
+            </div>
+          );
+        })}
       </div>
     </section>
   );

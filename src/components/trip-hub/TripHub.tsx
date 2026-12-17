@@ -23,6 +23,7 @@ import TripItineraryTab from '@/components/trip-hub/TripItineraryTab';
 import TripBudgetTab from '@/components/trip-hub/TripBudgetTab';
 import TripRouteMap from '@/components/trip-hub/TripRouteMap';
 import TripWhatsNext, { TripMonthWeather } from '@/components/trip-hub/TripWhatsNext';
+import { hotelBudgetNote, hotelsAloneUsd } from '@/lib/hotel-budget-note';
 import TripGettingThere from '@/components/trip-hub/TripGettingThere';
 import TripThingsList from '@/components/trip-hub/TripThingsList';
 import { legWithMode, resolveTripContext, type HomePlace, type TravelMode, type TripContext } from '@/lib/trip-context';
@@ -496,12 +497,14 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
   const adults = trip.adults ?? 1;
   const kids = trip.kids ?? 0;
   const countdownDays = trip.start_date ? daysUntilTrip(trip.start_date) : null;
-  const weatherCity =
-    displayStops[0]?.city?.trim() ||
-    displayStops[0]?.destination?.split(',')[0]?.trim() ||
-    trip.destination?.split(',')[0]?.trim() ||
-    '';
-  const weatherCountry = displayStops[0]?.country?.trim();
+  const weatherPlaces = displayStops
+    .map((stop) => ({
+      city: stop.city?.trim() || stop.destination.split(',')[0]?.trim() || '',
+      country: stop.country?.trim(),
+      startDate: stop.startDate || trip.start_date,
+    }))
+    .filter((place) => place.city);
+  const hotelNote = hotelBudgetNote(hotelsAloneUsd(displayStops, trip.suggestions), trip.budget_amount);
   const metaLine = [
     headerDateSpan(displayStart, displayEnd),
     totalNights > 0 ? `${totalNights} night${totalNights === 1 ? '' : 's'}` : null,
@@ -715,13 +718,13 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
               />
             )}
 
-            {weatherCity && (
-              <TripMonthWeather
-                city={weatherCity}
-                country={weatherCountry}
-                startDate={trip.start_date}
-              />
+            {hotelNote && (
+              <p className="mb-6 text-sm text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-3 py-2.5">
+                {hotelNote}
+              </p>
             )}
+
+            {weatherPlaces.length > 0 && <TripMonthWeather places={weatherPlaces} />}
 
             {displayStops.length > 0 && (
               <div className="lg:hidden mb-6">
@@ -771,6 +774,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
           <TripBudgetTab
             tripId={trip.id}
             budgetAmount={trip.budget_amount}
+            hotelNote={hotelNote}
             startDate={trip.start_date}
             stops={stops}
             adults={adults}

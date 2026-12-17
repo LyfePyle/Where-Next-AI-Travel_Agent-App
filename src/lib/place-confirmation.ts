@@ -1,4 +1,5 @@
 import { englishCountryName } from '@/lib/english-country';
+import { chooseDisplayCity } from '@/lib/place-display-name';
 import type { TripStop } from '@/types/trip';
 import type { ValidatedPlace } from '@/lib/validate-place';
 
@@ -118,10 +119,13 @@ export function confirmCityKeepingTitle(stop: TripStop, suggestion: PickedSugges
 
 /** Write the confirmed city, country, coordinates, and display name onto a stop. */
 export function applyConfirmedPlace(stop: TripStop, place: ValidatedPlace): TripStop {
-  const city = (place.name || place.place).split(',')[0]?.trim() || place.place;
+  const resolved = (place.name || place.place).split(',')[0]?.trim() || place.place;
+  const traveler = (stop.city || stop.destination.split(',')[0] || '').trim();
+  const city = chooseDisplayCity(traveler, resolved);
   const region =
     place.state?.trim() &&
-    place.state.trim().toLowerCase() !== city.toLowerCase()
+    place.state.trim().toLowerCase() !== city.toLowerCase() &&
+    !/municipality/i.test(place.state)
       ? place.state.trim()
       : undefined;
   const country = englishCountryName(place.country.trim());

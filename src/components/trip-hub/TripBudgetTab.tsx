@@ -16,6 +16,7 @@ import type { TripStop } from '@/types/trip';
 interface TripBudgetTabProps {
   tripId: string;
   budgetAmount?: number | null;
+  hotelNote?: string | null;
   startDate?: string | null;
   stops: TripStop[];
   adults?: number;
@@ -29,6 +30,7 @@ function formatUsd(n: number) {
 export default function TripBudgetTab({
   tripId,
   budgetAmount,
+  hotelNote,
   startDate,
   stops,
   adults = 1,
@@ -56,6 +58,11 @@ export default function TripBudgetTab({
       <p className="mb-5 text-sm leading-relaxed text-[#78716C]">
         Planning estimates for this trip. Expense logging unlocks on your start date.
       </p>
+      {hotelNote && (
+        <p className="mb-5 text-sm text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-3 py-2.5">
+          {hotelNote}
+        </p>
+      )}
 
       <div className="wn-card mb-5 text-center">
         <div className="wn-kicker mb-1">

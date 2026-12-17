@@ -4,6 +4,7 @@ import {
   storedStopCoords,
   type PlaceValidationBody,
 } from '@/lib/place-confirmation';
+import { cleanCityName, geocodeQueryForCity } from '@/lib/place-display-name';
 import { validatePlace } from '@/lib/validate-place';
 import type { TripStop } from '@/types/trip';
 
@@ -48,18 +49,22 @@ export async function confirmUnpinnedStops(
     return await Promise.all(
       stops.map(async (stop) => {
         if (storedStopCoords(stop)) return stop;
-        const city = cityOf(stop);
+        const city = cleanCityName(cityOf(stop));
         const country = stop.country?.trim() || '';
         if (!city || !country) return stop;
         const remaining = deadline - Date.now();
         if (remaining < 200) return stop;
         const timer = wait(remaining);
+        const displayStop = { ...stop, city, destination: `${city}, ${country}` };
+        const query = geocodeQueryForCity(city);
+        const lookup =
+          query === city ? displayStop : { ...displayStop, city: query, destination: `${query}, ${country}` };
         try {
-          const result = await Promise.race([validate(stop), timer.promise]);
+          const result = await Promise.race([validate(lookup), timer.promise]);
           if (!result) return stop;
-          const gate = gateForValidation(result, stop.destination || city);
+          const gate = gateForValidation(result, displayStop.destination || city);
           if (gate.type !== 'confident') return stop;
-          return applyConfirmedPlace(stop, gate.place);
+          return applyConfirmedPlace(displayStop, gate.place);
         } catch {
           return stop;
         } finally {

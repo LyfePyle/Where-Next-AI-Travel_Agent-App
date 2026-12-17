@@ -210,7 +210,8 @@ export default function TripHubStopsSection({
                   }}
                 />
               )}
-              {stop.city?.trim() && stop.city.trim().toLowerCase() !== stop.destination.trim().toLowerCase() && (
+              {stop.city?.trim() &&
+                !stop.destination.trim().toLowerCase().startsWith(stop.city.trim().toLowerCase()) && (
                 <div style={{ fontSize: 12, color: '#78716C', marginBottom: 2 }}>
                   {stop.city}
                   {stop.country ? `, ${stop.country}` : ''}

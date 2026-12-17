@@ -79,17 +79,19 @@ describe('booking rows', () => {
       ],
     });
 
-    expect(rows.map((row) => row.kind)).toEqual(['stay', 'flights', 'flights', 'insurance', 'activity']);
-    expect(rows[0].title).toBe('Stay in Lucerne, Switzerland');
-    expect(rows[0].subtitle).toContain('3 nights');
-    expect(rows[0].subtitle).toContain('2 adults');
-    expect(rows[0].subtitle).toContain('2027');
-    expect(rows[0].destination).toBe('Lucerne, Switzerland');
-    expect(rows[0].startDate).toBe('2027-07-17');
-    expect(rows[0].endDate).toBe('2027-07-20');
-    expect(rows[0].link).toBe('hotels');
-    expect(rows[1].title).toBe('Flights to Zurich (ZRH) for Lucerne');
-    expect(rows[1].destination).toBe('Zurich');
+    expect(rows.map((row) => row.kind)).toEqual(['flights', 'stay', 'flights', 'activity', 'insurance']);
+    const stay = rows.find((row) => row.kind === 'stay');
+    expect(stay?.title).toBe('Stay in Lucerne, Switzerland');
+    expect(stay?.subtitle).toContain('3 nights');
+    expect(stay?.subtitle).toContain('2 adults');
+    expect(stay?.subtitle).toContain('2027');
+    expect(stay?.destination).toBe('Lucerne, Switzerland');
+    expect(stay?.startDate).toBe('2027-07-17');
+    expect(stay?.endDate).toBe('2027-07-20');
+    expect(stay?.link).toBe('hotels');
+    expect(rows[0].title).toBe('Flights to Zurich (ZRH) for Lucerne');
+    expect(rows[0].destination).toBe('Zurich');
+    expect(rows[0].subtitle).not.toMatch(/Change this/);
     expect(rows[1].destination).not.toMatch(/park/i);
     const activity = rows.find((row) => row.kind === 'activity');
     expect(activity?.title).toBe('Cable car to Mount Pilatus');
@@ -169,7 +171,7 @@ describe('booking rows', () => {
         },
       ],
     });
-    expect(island.map((row) => row.kind)).toEqual(['stay', 'stay', 'ferry', 'car', 'ferry', 'insurance', 'activity']);
+    expect(island.map((row) => row.kind)).toEqual(['ferry', 'stay', 'car', 'stay', 'ferry', 'activity', 'insurance']);
     expect(island.find((row) => row.kind === 'car')?.title).toBe('Rent a car');
     expect(island.find((row) => row.kind === 'car')?.link).toBe('cars');
     expect(island.some((row) => row.kind === 'flights')).toBe(false);
@@ -234,7 +236,7 @@ describe('booking rows', () => {
     expect(banff.find((row) => row.kind === 'activity')?.title).toBe('Banff Upper Hot Springs');
   });
 
-  it('rents a car between stops and skips a drive that starts at home', () => {
+  it('orders the trip and takes the train between short European cities', () => {
     const stops = [
       {
         id: 'bud',
@@ -243,14 +245,18 @@ describe('booking rows', () => {
         country: 'Hungary',
         startDate: '2027-09-17',
         endDate: '2027-09-26',
+        lat: 47.5,
+        lng: 19.04,
       },
       {
         id: 'bra',
-        destination: 'Bratislava, Slovensko',
+        destination: 'Bratislava, Slovakia',
         city: 'Bratislava',
         country: 'Slovakia',
         startDate: '2027-09-26',
         endDate: '2027-10-05',
+        lat: 48.15,
+        lng: 17.11,
       },
       {
         id: 'vie',
@@ -259,10 +265,14 @@ describe('booking rows', () => {
         country: 'Austria',
         startDate: '2027-10-05',
         endDate: '2027-10-15',
+        lat: 48.21,
+        lng: 16.37,
       },
     ];
     const context = resolveTripContext({
       originLabel: 'Vancouver, British Columbia, Canada',
+      originLat: 49.28,
+      originLng: -123.12,
       stops,
     });
     const rows = deriveBookingItems({
@@ -270,19 +280,19 @@ describe('booking rows', () => {
       adults: 2,
       kids: 0,
       origin: 'Vancouver, British Columbia, Canada',
+      originLat: 49.28,
+      originLng: -123.12,
       days: [],
-      storedLegs: context.legs,
     });
-    const cars = rows.filter((row) => row.kind === 'car');
-    expect(context.legs[0]?.fromLabel.startsWith('Vancouver')).toBe(true);
-    expect(context.legs[0]?.mode).toBe('fly');
-    expect(cars.map((row) => row.destination)).toEqual(['Bratislava', 'Vienna']);
-    expect(cars.map((row) => row.subtitle)).toEqual([
-      'Budapest → Bratislava · 26 Sept 2027',
-      'Bratislava → Vienna · 5 Oct 2027',
+    expect(context.legs.map((leg) => leg.mode)).toEqual(['fly', 'train', 'train', 'fly']);
+    expect(rows.map((row) => row.kind)).toEqual(['flights', 'stay', 'stay', 'stay', 'flights', 'insurance']);
+    const flights = rows.filter((row) => row.kind === 'flights');
+    expect(flights.map((row) => row.subtitle)).toEqual([
+      'Vancouver → Budapest · 17 Sept 2027',
+      'Vienna → Vancouver · 15 Oct 2027',
     ]);
-    expect(cars.every((row) => row.link === 'cars' && row.title === 'Rent a car')).toBe(true);
-    expect(cars.every((row) => row.subtitle?.includes('Switch to Fly'))).toBe(false);
+    expect(flights.every((row) => row.subtitle.includes('Change this'))).toBe(false);
+    expect(rows.filter((row) => row.kind === 'car')).toHaveLength(0);
   });
 
   it('keeps a custom row and a booked stay with its file', () => {

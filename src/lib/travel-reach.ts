@@ -7,6 +7,10 @@ import { distanceKm } from '@/lib/geocode-place';
 import { englishCountryName, foldCountryKey } from '@/lib/english-country';
 
 export const LONG_LEG_KM = 1000;
+/** About four hours at intercity rail speed. Longer hops stay a drive or a flight. */
+export const RAIL_HOP_KM = 400;
+
+const RAIL_COUNTRY = new Set(['japan', 'south korea', 'korea', 'taiwan']);
 
 type Continent = 'north-america' | 'south-america' | 'europe' | 'africa' | 'asia' | 'oceania';
 
@@ -52,6 +56,31 @@ export function continentOfPlace(label: string): Continent | null {
     if (hit) return hit;
   }
   return null;
+}
+
+function railRegion(label: string): string | null {
+  if (continentOfPlace(label) === 'europe') return 'europe';
+  const parts = label.split(',').map((part) => part.trim()).filter(Boolean);
+  for (let i = parts.length - 1; i >= 0; i -= 1) {
+    const key = foldCountryKey(englishCountryName(parts[i]));
+    if (RAIL_COUNTRY.has(key)) return key;
+  }
+  return null;
+}
+
+/** Neighbouring cities in Europe, Japan, South Korea, or Taiwan. */
+export function shortRailHop(
+  fromLabel: string,
+  toLabel: string,
+  from?: { lat: number; lng: number } | null,
+  to?: { lat: number; lng: number } | null
+): boolean {
+  const left = railRegion(fromLabel);
+  const right = railRegion(toLabel);
+  if (!left || left !== right) return false;
+  if (!from || !to) return false;
+  const km = distanceKm({ lat: from.lat, lon: from.lng }, { lat: to.lat, lon: to.lng });
+  return km > 0 && km <= RAIL_HOP_KM;
 }
 
 export function groundLegIsImpossible(

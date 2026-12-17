@@ -30,6 +30,16 @@ describe('city route order', () => {
     expect(route.map((stop) => stop.city)).toEqual(['Bangkok', 'Krabi', 'Koh Lanta']);
   });
 
+  it('slots a city next to Bangkok instead of leaving it last', () => {
+    const route = orderCitiesByRoute([
+      bangkok,
+      city('cm', 'Chiang Mai', 18.788, 98.985),
+      city('lanta', 'Koh Lanta', 7.535, 99.038),
+      city('kan', 'Kanchanaburi', 14.022, 99.532),
+    ]);
+    expect(route.map((stop) => stop.city).slice(0, 2)).toEqual(['Bangkok', 'Kanchanaburi']);
+  });
+
   it('puts the arrival city first even before the other coordinates arrive', () => {
     const route = orderCitiesByRoute([
       city('lanta', 'Koh Lanta'),

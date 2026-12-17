@@ -8,6 +8,7 @@ import {
   type ExploreStyle,
 } from '@/lib/explore-style';
 import { normalizeStop, type TourStop } from '@/lib/tour-generate-core';
+import { orderTourStops } from '@/lib/tour-order';
 
 export type ExploreTourStop = TourStop & {
   book_links?: { partner: string; label: string; url: string }[];
@@ -73,5 +74,5 @@ export async function generateExploreTour(
     const links = bookLinks(city, country);
     stops = stops.map((stop) => ({ ...stop, book_links: links }));
   }
-  return { style: decided, title, stops };
+  return { style: decided, title, stops: orderTourStops(stops) };
 }

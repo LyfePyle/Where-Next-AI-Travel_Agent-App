@@ -203,7 +203,7 @@ function legTravelDate(leg: TripLeg, stops: TripStop[]): string {
   return formatTripDate(raw, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-function carSubtitle(leg: TripLeg, stops: TripStop[]): string {
+function legRoute(leg: TripLeg, stops: TripStop[]): string {
   const route = `${shortPlace(leg.fromLabel)} → ${shortPlace(leg.toLabel)}`;
   const when = legTravelDate(leg, stops);
   return [route, when].filter(Boolean).join(' · ');
@@ -265,8 +265,81 @@ export function deriveBookingItems(input: {
     ? dateRange(first.startDate, last?.endDate || first.endDate)
     : '';
 
-  if (!local) {
-    for (const stop of input.stops) {
+  let flyCount = 0;
+  const pushedLegs = new Set<string>();
+
+  const pushLeg = (leg: TripLeg) => {
+    if (pushedLegs.has(leg.id)) return;
+    pushedLegs.add(leg.id);
+    if (leg.mode === 'fly') {
+      const copy = flightCopy(leg);
+      const travelDay = legTravelRaw(leg, input.stops) || undefined;
+      items.push(
+        blankItem({
+          itemKey: flyCount === 0 ? 'flights' : `flights:${safeLegToken(leg.id)}`,
+          kind: 'flights',
+          title: copy.title,
+          subtitle: legRoute(leg, input.stops),
+          destination: copy.destination,
+          startDate: travelDay,
+          endDate: travelDay,
+          adults,
+          origin: input.origin,
+          link: copy.destination ? 'flights' : null,
+        })
+      );
+      flyCount += 1;
+      return;
+    }
+    if (leg.mode === 'drive') {
+      if (driveStartsAtHome(leg.fromLabel, input.origin)) return;
+      const place = shortPlace(leg.toLabel) || shortPlace(leg.fromLabel);
+      const travelDay = legTravelRaw(leg, input.stops) || undefined;
+      items.push(
+        blankItem({
+          itemKey: `car:${safeLegToken(leg.id)}`,
+          kind: 'car',
+          title: 'Rent a car',
+          subtitle: legRoute(leg, input.stops),
+          destination: place || 'your trip',
+          startDate: travelDay,
+          endDate: travelDay,
+          adults,
+          origin: input.origin,
+          link: 'cars',
+        })
+      );
+      return;
+    }
+    if (leg.mode !== 'ferry') return;
+    const route =
+      leg.note.trim() || `Ferry from ${shortPlace(leg.fromLabel)} to ${shortPlace(leg.toLabel)}`;
+    const travelDay = legTravelRaw(leg, input.stops) || undefined;
+    items.push(
+      blankItem({
+        itemKey: `ferry:${safeLegToken(leg.id)}`,
+        kind: 'ferry',
+        title: route,
+        subtitle: legRoute(leg, input.stops) || [tripDates, who].filter(Boolean).join(' · '),
+        destination: shortPlace(leg.toLabel),
+        startDate: travelDay || first?.startDate || undefined,
+        endDate: travelDay || (last?.endDate || first?.endDate) || undefined,
+        adults,
+        origin: input.origin,
+        link: 'ferry',
+        href: BC_FERRIES_URL,
+      })
+    );
+  };
+
+  const legBetween = (fromId: string | null, toId: string | null) =>
+    context.legs.find((leg) => leg.id === `${fromId ?? 'home'}→${toId ?? 'home'}`);
+
+  if (!local && input.stops.length > 0) {
+    const arrival = legBetween(null, input.stops[0].id);
+    if (arrival) pushLeg(arrival);
+    for (let i = 0; i < input.stops.length; i += 1) {
+      const stop = input.stops[i];
       const place = displayPlaceName(stop);
       const nights = stopNights(stop);
       const dates = dateRange(stop.startDate, stop.endDate);
@@ -287,86 +360,13 @@ export function deriveBookingItems(input: {
           link: 'hotels',
         })
       );
+      const nextId = input.stops[i + 1]?.id ?? null;
+      const onward = legBetween(stop.id, nextId);
+      if (onward) pushLeg(onward);
     }
   }
 
-  let flyCount = 0;
-  for (const leg of context.legs) {
-    if (leg.mode === 'fly') {
-      const copy = flightCopy(leg);
-      items.push(
-        blankItem({
-          itemKey: flyCount === 0 ? 'flights' : `flights:${safeLegToken(leg.id)}`,
-          kind: 'flights',
-          title: copy.title,
-          subtitle: [leg.note, tripDates, who].filter(Boolean).join(' · '),
-          destination: copy.destination,
-          startDate: first?.startDate || undefined,
-          endDate: (last?.endDate || first?.endDate) || undefined,
-          adults,
-          origin: input.origin,
-          link: copy.destination ? 'flights' : null,
-        })
-      );
-      flyCount += 1;
-      continue;
-    }
-    if (leg.mode === 'drive') {
-      if (driveStartsAtHome(leg.fromLabel, input.origin)) continue;
-      const place = shortPlace(leg.toLabel) || shortPlace(leg.fromLabel);
-      const travelDay = legTravelRaw(leg, input.stops) || undefined;
-      items.push(
-        blankItem({
-          itemKey: `car:${safeLegToken(leg.id)}`,
-          kind: 'car',
-          title: 'Rent a car',
-          subtitle: carSubtitle(leg, input.stops),
-          destination: place || 'your trip',
-          startDate: travelDay,
-          endDate: travelDay,
-          adults,
-          origin: input.origin,
-          link: 'cars',
-        })
-      );
-      continue;
-    }
-    if (leg.mode !== 'ferry') continue;
-    const route =
-      leg.note.trim() || `Ferry from ${shortPlace(leg.fromLabel)} to ${shortPlace(leg.toLabel)}`;
-    items.push(
-      blankItem({
-        itemKey: `ferry:${safeLegToken(leg.id)}`,
-        kind: 'ferry',
-        title: route,
-        subtitle: [tripDates, who].filter(Boolean).join(' · '),
-        destination: shortPlace(leg.toLabel),
-        startDate: first?.startDate || undefined,
-        endDate: (last?.endDate || first?.endDate) || undefined,
-        adults,
-        origin: input.origin,
-        link: 'ferry',
-        href: BC_FERRIES_URL,
-      })
-    );
-  }
-
-  if (first) {
-    items.push(
-      blankItem({
-        itemKey: 'insurance',
-        kind: 'insurance',
-        title: 'Travel insurance',
-        subtitle: [tripDates, who].filter(Boolean).join(' · '),
-        destination: displayPlaceName(first),
-        startDate: first.startDate || undefined,
-        endDate: (last?.endDate || first.endDate) || undefined,
-        adults,
-        origin: input.origin,
-        link: 'insurance',
-      })
-    );
-  }
+  for (const leg of context.legs) pushLeg(leg);
 
   const stopById = new Map(input.stops.map((stop) => [stop.id, stop]));
   const days = [...input.days].sort((a, b) => a.day_index - b.day_index || a.id.localeCompare(b.id));
@@ -395,6 +395,23 @@ export function deriveBookingItems(input: {
         })
       );
     }
+  }
+
+  if (first) {
+    items.push(
+      blankItem({
+        itemKey: 'insurance',
+        kind: 'insurance',
+        title: 'Travel insurance',
+        subtitle: [tripDates, who].filter(Boolean).join(' · '),
+        destination: displayPlaceName(first),
+        startDate: first.startDate || undefined,
+        endDate: (last?.endDate || first.endDate) || undefined,
+        adults,
+        origin: input.origin,
+        link: 'insurance',
+      })
+    );
   }
 
   return items;

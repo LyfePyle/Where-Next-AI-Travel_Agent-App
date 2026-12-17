@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from 'react';
 import { createClient } from '@/utils/supabase/client';
+import { orderTourStops } from '@/lib/tour-order';
 
 export type TourStopCategory = 'food' | 'scenic' | 'historic' | 'kid-friendly';
 
@@ -96,7 +97,7 @@ export function useWalkingTour() {
         }
 
         const { data } = json;
-        const stops = Array.isArray(data?.stops) ? data.stops : [];
+        const stops = orderTourStops(Array.isArray(data?.stops) ? data.stops : []);
         const title = typeof data?.title === 'string' ? data.title : null;
 
         setState({
@@ -148,7 +149,7 @@ export function useWalkingTour() {
         loading: false,
         error: null,
         title: payload.title,
-        stops: payload.stops,
+        stops: orderTourStops(payload.stops),
         activeIndex: payload.stops.length ? 0 : 0,
       });
     },
@@ -218,7 +219,7 @@ export function useWalkingTour() {
         setState((s) => ({ ...s, loading: false, error: data?.error ?? 'Failed to load tour' }));
         return;
       }
-      const stops = Array.isArray(data?.stops) ? data.stops : [];
+      const stops = orderTourStops(Array.isArray(data?.stops) ? data.stops : []);
       setState({
         loading: false,
         error: null,

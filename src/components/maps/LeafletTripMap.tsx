@@ -10,7 +10,9 @@ import type { ItineraryMapPoint } from '@/lib/itinerary-map-points';
 import type { RouteMapPin } from '@/components/maps/useRouteMapPins';
 
 const OSM_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  'Tiles &copy; Esri &mdash; Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCAN, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, &copy; OpenStreetMap contributors';
+const ENGLISH_TILES =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
 
 function orderMarkerIcon(order: number): L.DivIcon {
   return L.divIcon({
@@ -226,7 +228,7 @@ export default function LeafletTripMap({
       scrollWheelZoom={false}
       attributionControl
     >
-      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution={OSM_ATTRIBUTION} />
+      <TileLayer url={ENGLISH_TILES} attribution={OSM_ATTRIBUTION} />
       <MapViewport positions={positions} mode={isPoints ? 'points' : mode === 'single' ? 'single' : 'route'} />
       {isPoints && <FocusHighlightedPoint point={highlightedPoint} />}
 

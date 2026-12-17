@@ -37,7 +37,10 @@ export default function TripRouteMap({ tripId, stops, embedded = false }: TripRo
 
   if (stops.length === 0) return null;
 
-  const sorted = [...pins].sort((a, b) => a.order - b.order);
+  const shownIds = new Set(stops.map((stop) => stop.id));
+  const sorted = pins.filter((pin) => shownIds.has(pin.stopId)).sort((a, b) => a.order - b.order);
+  const missing = unresolved.filter((stop) => shownIds.has(stop.stopId));
+  const single = sorted.length === 1;
 
   return (
     <div
@@ -56,7 +59,7 @@ export default function TripRouteMap({ tripId, stops, embedded = false }: TripRo
           borderBottom: '1px solid #EAE3D5',
         }}
       >
-        Trip route
+        {single ? mapLabelForCity(sorted[0].city) : 'Trip route'}
       </div>
 
       <div style={{ padding: '12px 14px 8px' }}>
@@ -69,7 +72,7 @@ export default function TripRouteMap({ tripId, stops, embedded = false }: TripRo
 
         {!loading && sorted.length > 0 && (
           <>
-            <LeafletTripMap pins={sorted} mode="route" height={embedded ? 200 : 280} />
+            <LeafletTripMap pins={sorted} mode={single ? 'single' : 'route'} height={embedded ? 200 : 280} />
             {sorted.length > 1 && (
               <p
                 style={{
@@ -91,9 +94,9 @@ export default function TripRouteMap({ tripId, stops, embedded = false }: TripRo
             Location not found
           </p>
         )}
-        {!loading && unresolved.length > 0 && sorted.length > 0 && (
+        {!loading && missing.length > 0 && sorted.length > 0 && (
           <p style={{ fontSize: 12, color: '#A8A29E', margin: '8px 0 4px' }}>
-            Location not found for {unresolved.map((s) => s.city).join(', ')}
+            Location not found for {missing.map((s) => s.city).join(', ')}
           </p>
         )}
       </div>

@@ -84,6 +84,13 @@ export interface BookingListItem {
   status: 'to_book' | 'booked';
   fileName: string | null;
   signedUrl: string | null;
+  /** Stay this row belongs to. */
+  stopId?: string | null;
+  /** Ends of a flight, car, or ferry row. */
+  legFromId?: string | null;
+  legToId?: string | null;
+  /** Set when a booked row's dates no longer match the plan. Nothing is cancelled. */
+  dateNote?: string | null;
 }
 
 const STANDARD_PREP: { itemKey: string; label: string }[] = [
@@ -164,9 +171,57 @@ function travellersLabel(adults: number, kids: number): string {
 }
 
 function blankItem(
-  partial: Omit<BookingListItem, 'status' | 'fileName' | 'signedUrl'>
+  partial: Omit<BookingListItem, 'status' | 'fileName' | 'signedUrl' | 'dateNote'>
 ): BookingListItem {
-  return { ...partial, href: partial.href ?? null, status: 'to_book', fileName: null, signedUrl: null };
+  return {
+    ...partial,
+    href: partial.href ?? null,
+    status: 'to_book',
+    fileName: null,
+    signedUrl: null,
+    dateNote: null,
+  };
+}
+
+const BOOKED_STAMP = /^wn:(\d{4}-\d{2}-\d{2})\|(\d{4}-\d{2}-\d{2})$/;
+
+export function bookedDateStamp(start?: string, end?: string): string | null {
+  if (!start || !/^\d{4}-\d{2}-\d{2}$/.test(start)) return null;
+  const finish = end && /^\d{4}-\d{2}-\d{2}$/.test(end) ? end : start;
+  return `wn:${start}|${finish}`;
+}
+
+function dayMonth(iso: string): string {
+  const date = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+export function compactDateSpan(start: string, end: string): string {
+  const left = dayMonth(start);
+  const right = dayMonth(end || start);
+  if (left === right) return left;
+  const [leftDay, leftMonth] = left.split(' ');
+  const [, rightMonth] = right.split(' ');
+  if (leftMonth && leftMonth === rightMonth) return `${leftDay}–${right}`;
+  return `${left}–${right}`;
+}
+
+export function dateDriftNote(item: BookingListItem, saved?: SavedBooking): string | null {
+  if (!saved || saved.status !== 'booked' || !saved.day_label) return null;
+  const match = saved.day_label.trim().match(BOOKED_STAMP);
+  if (!match) return null;
+  const planStart = item.startDate;
+  const planEnd = item.endDate || item.startDate;
+  if (!planStart || (planStart === match[1] && (planEnd || planStart) === match[2])) return null;
+  const check = item.kind === 'stay' ? 'your hotel' : 'this booking';
+  return `Booked for ${compactDateSpan(match[1], match[2])}; plan now says ${compactDateSpan(planStart, planEnd || planStart)}. Check with ${check}.`;
+}
+
+export function bookingIsForStop(item: BookingListItem, stopId: string): boolean {
+  if (item.kind === 'stay') return item.stopId === stopId || item.itemKey === `stay:${stopId}`;
+  if (item.kind !== 'flights' && item.kind !== 'car' && item.kind !== 'ferry') return false;
+  return item.legFromId === stopId || item.legToId === stopId;
 }
 
 function safeLegToken(id: string): string {
@@ -271,6 +326,9 @@ export function deriveBookingItems(input: {
   const pushLeg = (leg: TripLeg) => {
     if (pushedLegs.has(leg.id)) return;
     pushedLegs.add(leg.id);
+    const [rawFrom, rawTo] = leg.id.split('→');
+    const legFromId = rawFrom && rawFrom !== 'home' ? rawFrom : null;
+    const legToId = rawTo && rawTo !== 'home' ? rawTo : null;
     if (leg.mode === 'fly') {
       const copy = flightCopy(leg);
       const travelDay = legTravelRaw(leg, input.stops) || undefined;
@@ -286,6 +344,8 @@ export function deriveBookingItems(input: {
           adults,
           origin: input.origin,
           link: copy.destination ? 'flights' : null,
+          legFromId,
+          legToId,
         })
       );
       flyCount += 1;
@@ -307,6 +367,8 @@ export function deriveBookingItems(input: {
           adults,
           origin: input.origin,
           link: 'cars',
+          legFromId,
+          legToId,
         })
       );
       return;
@@ -328,6 +390,8 @@ export function deriveBookingItems(input: {
         origin: input.origin,
         link: 'ferry',
         href: BC_FERRIES_URL,
+        legFromId,
+        legToId,
       })
     );
   };
@@ -350,6 +414,7 @@ export function deriveBookingItems(input: {
         blankItem({
           itemKey: `stay:${stop.id}`,
           kind: 'stay',
+          stopId: stop.id,
           title: `Stay in ${place}`,
           subtitle,
           destination: place,
@@ -424,6 +489,7 @@ function applySaved(item: BookingListItem, saved?: SavedBooking): BookingListIte
     status: saved.status === 'booked' ? 'booked' : 'to_book',
     fileName: saved.file_name?.trim() || null,
     signedUrl: saved.signed_url?.trim() || null,
+    dateNote: dateDriftNote({ ...item, status: saved.status === 'booked' ? 'booked' : 'to_book' }, saved),
   };
 }
 

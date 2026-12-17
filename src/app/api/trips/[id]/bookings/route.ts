@@ -187,7 +187,13 @@ export async function PUT(
     item_key: itemKey,
     status,
     title: itemKey.startsWith('custom:') ? title : existing?.title ?? null,
-    day_label: itemKey.startsWith('custom:') ? dayLabel : existing?.day_label ?? null,
+    day_label: itemKey.startsWith('custom:')
+      ? dayLabel
+      : status === 'booked' && dayLabel && /^wn:\d{4}-\d{2}-\d{2}\|\d{4}-\d{2}-\d{2}$/.test(dayLabel)
+        ? dayLabel
+        : status === 'to_book' && typeof existing?.day_label === 'string' && existing.day_label.startsWith('wn:')
+          ? null
+          : existing?.day_label ?? null,
     file_name: existing?.file_name ?? null,
     storage_path: existing?.storage_path ?? null,
     updated_at: new Date().toISOString(),

@@ -7,6 +7,7 @@ import {
   extractTripItineraryContext,
   fetchItineraryDays,
   appendDepartureDay,
+  generateItineraryForOneStop,
   generateItineraryForTrip,
   itineraryIsComplete,
 } from '@/lib/trip-itinerary';
@@ -250,6 +251,28 @@ export async function POST(
     } catch (err) {
       console.error('itinerary POST departure day failed:', err);
       return NextResponse.json({ error: 'Failed to plan the last day' }, { status: 500 });
+    }
+  }
+
+  const onlyStopId =
+    body && typeof body === 'object' && typeof (body as { stopId?: unknown }).stopId === 'string'
+      ? (body as { stopId: string }).stopId.trim()
+      : '';
+  if (onlyStopId) {
+    try {
+      const context = extractTripItineraryContext(trip);
+      const days = await generateItineraryForOneStop(supabase, id, stops, onlyStopId, context);
+      return NextResponse.json({
+        days,
+        complete: itineraryIsComplete(stops, days),
+        needsDayCount: false,
+      });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'Stop not found') {
+        return NextResponse.json({ error: 'Stop not found' }, { status: 404 });
+      }
+      console.error('itinerary POST one stop failed:', err);
+      return NextResponse.json({ error: 'Failed to generate itinerary' }, { status: 500 });
     }
   }
 

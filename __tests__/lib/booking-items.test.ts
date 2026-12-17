@@ -1,11 +1,15 @@
 import {
   BC_FERRIES_URL,
   blockNeedsBooking,
+  bookingIsForStop,
+  compactDateSpan,
+  dateDriftNote,
   deriveBookingItems,
   isAllowedItemKey,
   isBookableOuting,
   listBookingItems,
   prepChecklist,
+  type BookingListItem,
 } from '@/lib/booking-items';
 import { legWithMode, resolveTripContext } from '@/lib/trip-context';
 import type { TripStop } from '@/types/trip';
@@ -357,5 +361,42 @@ describe('booking rows', () => {
     expect(isAllowedItemKey('insurance')).toBe(true);
     expect(isAllowedItemKey('car:home-banff')).toBe(true);
     expect(isAllowedItemKey('custom:not-a-uuid')).toBe(false);
+  });
+});
+
+describe('booked date changes', () => {
+  const stay = {
+    itemKey: 'stay:bkk',
+    kind: 'stay',
+    title: 'Stay in Bangkok',
+    subtitle: '',
+    destination: 'Bangkok',
+    startDate: '2027-04-03',
+    endDate: '2027-04-09',
+    adults: 2,
+    link: 'hotels',
+    status: 'booked',
+    fileName: null,
+    signedUrl: null,
+    stopId: 'bkk',
+  } as BookingListItem;
+
+  it('warns when a booked stay moved, and leaves the booking in place', () => {
+    expect(compactDateSpan('2027-04-02', '2027-04-08')).toBe('2–8 Apr');
+    expect(
+      dateDriftNote(stay, {
+        item_key: 'stay:bkk',
+        status: 'booked',
+        day_label: 'wn:2027-04-02|2027-04-08',
+      })
+    ).toBe('Booked for 2–8 Apr; plan now says 3–9 Apr. Check with your hotel.');
+  });
+
+  it('keeps a stop’s stay and the legs that touch it', () => {
+    const flight = { ...stay, kind: 'flights', itemKey: 'flights', stopId: null, legFromId: null, legToId: 'bkk' } as BookingListItem;
+    const other = { ...stay, itemKey: 'stay:cnx', stopId: 'cnx' } as BookingListItem;
+    expect(bookingIsForStop(stay, 'bkk')).toBe(true);
+    expect(bookingIsForStop(flight, 'bkk')).toBe(true);
+    expect(bookingIsForStop(other, 'bkk')).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import {
+  adjustStopNights,
   applyStopNights,
   evenSplitNights,
   moveNightBetweenStops,
@@ -55,6 +56,63 @@ describe('moveNightBetweenStops', () => {
     );
     const next = moveNightBetweenStops(stops, 'b', 'a', '2026-11-01');
     expect(nightsArray(next)).toEqual([5, 0]);
+  });
+});
+
+describe('adjustStopNights', () => {
+  const dated = () =>
+    applyStopNights(
+      [stop('bangkok'), stop('kanchanaburi'), stop('chiang-mai')],
+      [6, 5, 6],
+      '2027-04-02'
+    );
+
+  it('extends the trip and shifts later stops', () => {
+    const next = adjustStopNights(dated(), 'bangkok', 1, { mode: 'extend' }, '2027-04-02');
+    expect(nightsArray(next!)).toEqual([7, 5, 6]);
+    expect(next![1].startDate).toBe('2027-04-09');
+    expect(next![2].endDate).toBe('2027-04-20');
+  });
+
+  it('keeps the end date by taking a night from a later stop', () => {
+    const next = adjustStopNights(
+      dated(),
+      'bangkok',
+      1,
+      { mode: 'keep', otherStopId: 'kanchanaburi' },
+      '2027-04-02'
+    );
+    expect(nightsArray(next!)).toEqual([7, 4, 6]);
+    expect(next![2].endDate).toBe(dated()[2].endDate);
+  });
+
+  it('keeps the end date by taking a night from an earlier stop', () => {
+    const next = adjustStopNights(
+      dated(),
+      'chiang-mai',
+      1,
+      { mode: 'keep', otherStopId: 'kanchanaburi' },
+      '2027-04-02'
+    );
+    expect(nightsArray(next!)).toEqual([6, 4, 7]);
+    expect(next![2].endDate).toBe(dated()[2].endDate);
+  });
+
+  it('gives a night removed from the last stop to an earlier one', () => {
+    const next = adjustStopNights(
+      dated(),
+      'chiang-mai',
+      -1,
+      { mode: 'keep', otherStopId: 'bangkok' },
+      '2027-04-02'
+    );
+    expect(nightsArray(next!)).toEqual([7, 5, 5]);
+    expect(next![2].endDate).toBe(dated()[2].endDate);
+  });
+
+  it('does not drop a stop below one night', () => {
+    const stops = applyStopNights([stop('a'), stop('b')], [2, 1], '2027-04-02');
+    expect(adjustStopNights(stops, 'a', 1, { mode: 'keep', otherStopId: 'b' }, '2027-04-02')).toBeNull();
   });
 });
 

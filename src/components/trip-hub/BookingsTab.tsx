@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import AffiliateLink from '@/components/AffiliateLink';
 import {
+  bookedDateStamp,
+  bookingIsForStop,
   deriveBookingItems,
   listBookingItems,
   prepChecklist,
@@ -27,6 +29,8 @@ interface BookingsTabProps {
   originCountry?: string | null;
   destinationCountry?: string | null;
   tripType?: string;
+  /** Stay plus the legs that arrive and leave this stop. */
+  focusStopId?: string;
 }
 
 function upsertSaved(list: SavedBooking[], next: SavedBooking): SavedBooking[] {
@@ -140,6 +144,7 @@ export default function BookingsTab({
   originCountry,
   destinationCountry,
   tripType,
+  focusStopId,
 }: BookingsTabProps) {
   const [days, setDays] = useState<ItineraryDayInput[]>([]);
   const [saved, setSaved] = useState<SavedBooking[]>([]);
@@ -198,6 +203,9 @@ export default function BookingsTab({
       ),
     [stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, saved]
   );
+  const visibleItems = focusStopId
+    ? items.filter((item) => bookingIsForStop(item, focusStopId))
+    : items;
 
   const prep = useMemo(
     () => prepChecklist({ stayLocal, originCountry, destinationCountry }),
@@ -378,6 +386,8 @@ export default function BookingsTab({
           border: 1px solid #EAE3D5; background: #F5F0E8; color: #57534E;
         }
         .bookings-status.is-booked { background: transparent; border-color: transparent; color: #78716C; padding-left: 0; padding-right: 0; }
+        .bookings-card.is-shifted { background: #FFFBEB; border-color: #FDE68A; }
+        .bookings-shift { margin: 0 0 8px; font-size: 13px; line-height: 1.45; color: #92400E; }
         .bookings-booked-mark { color: #1C1917; margin-right: 0.35em; }
         .bookings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
         .bookings-menu { position: relative; flex: 0 0 auto; }
@@ -448,19 +458,21 @@ export default function BookingsTab({
         .bookings-disclosure { font-size: 12px; color: #78716C; line-height: 1.55; margin-top: 1.25rem; }
       `}</style>
 
-      <p className="bookings-lead">
-        Stays, flights, ferries, and anything you need to book ahead. Mark it booked and keep the confirmation here.
-      </p>
+      {!focusStopId && (
+        <p className="bookings-lead">
+          Stays, flights, ferries, and anything you need to book ahead. Mark it booked and keep the confirmation here.
+        </p>
+      )}
       {setupError && <div className="bookings-banner">{setupError}</div>}
       {rowError && <p className="bookings-error">{rowError}</p>}
       {loading ? (
         <p className="bookings-lead">Loading bookings…</p>
       ) : (
         <div className="bookings-list">
-          {items.map((item) => {
+          {visibleItems.map((item) => {
             const busy = busyKey === item.itemKey;
             return (
-              <article key={item.itemKey} className="bookings-card">
+              <article key={item.itemKey} className={`bookings-card${item.dateNote ? ' is-shifted' : ''}`}>
                 <div className="bookings-card-top">
                   <div>
                     <div className="bookings-kicker">
@@ -480,6 +492,7 @@ export default function BookingsTab({
                     </div>
                     <h2 className="bookings-title">{item.title}</h2>
                     {item.subtitle && <p className="bookings-sub">{item.subtitle}</p>}
+                    {item.dateNote && <p className="bookings-shift">{item.dateNote}</p>}
                     {item.fileName && (
                       item.signedUrl ? (
                         <a className="bookings-file-link" href={item.signedUrl} target="_blank" rel="noopener noreferrer">
@@ -538,7 +551,12 @@ export default function BookingsTab({
                     onClick={() => {
                       void saveStatus(item.itemKey, item.status === 'booked' ? 'to_book' : 'booked', {
                         title: item.kind === 'custom' ? item.title : undefined,
-                        day_label: item.kind === 'custom' ? item.dayLabel || undefined : undefined,
+                        day_label:
+                          item.kind === 'custom'
+                            ? item.dayLabel || undefined
+                            : item.status === 'booked'
+                              ? undefined
+                              : bookedDateStamp(item.startDate, item.endDate) || undefined,
                       });
                     }}
                   >
@@ -651,7 +669,7 @@ export default function BookingsTab({
         </div>
       )}
 
-      {adding ? (
+      {!focusStopId && (adding ? (
         <form className="bookings-form" onSubmit={addCustom}>
           <label>
             Booking name
@@ -685,8 +703,9 @@ export default function BookingsTab({
         <button type="button" className="bookings-add" onClick={() => setAdding(true)}>
           + Add a booking
         </button>
-      )}
+      ))}
 
+      {!focusStopId && (
       <section className="bookings-prep" aria-label="Before you go">
         <h2>Before you go</h2>
         {prep.map((item) => {
@@ -719,6 +738,7 @@ export default function BookingsTab({
             </div>
           )}
       </section>
+      )}
 
       <p className="bookings-disclosure">
         Where Next may earn a commission if you book through these partner links, at no extra cost to you.

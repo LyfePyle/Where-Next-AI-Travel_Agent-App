@@ -400,6 +400,26 @@ export async function fetchItineraryDaysForStop(
   return all.filter((d) => d.stop_id === stopId);
 }
 
+/** One stop only. A stop that already has days is returned as-is, with no new generation. */
+export async function generateItineraryForOneStop(
+  supabase: SupabaseClient,
+  tripId: string,
+  stops: TripStop[],
+  stopId: string,
+  context: TripItineraryContext
+): Promise<TripItineraryDay[]> {
+  const index = stops.findIndex((stop) => stop.id === stopId);
+  if (index < 0) throw new Error('Stop not found');
+  const existing = await fetchItineraryDaysForStop(supabase, tripId, stopId);
+  if (existing.length > 0) return fetchItineraryDays(supabase, tripId);
+  await generateItineraryForStop(supabase, tripId, stops[index], context, {
+    stopIndex: index,
+    stopCount: stops.length,
+    ...neighborCities(stops, index),
+  });
+  return fetchItineraryDays(supabase, tripId);
+}
+
 export async function generateItineraryForTrip(
   supabase: SupabaseClient,
   tripId: string,

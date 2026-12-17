@@ -30,6 +30,8 @@ interface TripItineraryTabProps {
   stops: TripStop[];
   active: boolean;
   stayLocal?: LocalRange | null;
+  /** When set, Plan writes days for this stop only and never for the rest of the trip. */
+  onlyStopId?: string;
 }
 
 const TIME_ICON: Record<string, string> = {
@@ -55,7 +57,7 @@ function stopLabel(stop: TripStop): string {
   return shortStopLabel(stop);
 }
 
-export default function TripItineraryTab({ tripId, stops, active, stayLocal }: TripItineraryTabProps) {
+export default function TripItineraryTab({ tripId, stops, active, stayLocal, onlyStopId }: TripItineraryTabProps) {
   const router = useRouter();
   const [days, setDays] = useState<TripItineraryDay[]>([]);
   const [loading, setLoading] = useState(true);
@@ -156,9 +158,11 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(
-            daysOverride != null && Number.isFinite(daysOverride)
-              ? { days: daysOverride }
-              : {}
+            onlyStopId
+              ? { stopId: onlyStopId }
+              : daysOverride != null && Number.isFinite(daysOverride)
+                ? { days: daysOverride }
+                : {}
           ),
         });
         const data = await res.json();
@@ -181,7 +185,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
         setGenerating(false);
       }
     },
-    [tripId, router]
+    [onlyStopId, tripId, router]
   );
 
   useEffect(() => {
@@ -647,7 +651,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
         </Link>
       )}
 
-      {needsLastDay && !planningLast && !generating && (
+      {needsLastDay && !onlyStopId && !planningLast && !generating && (
         <div
           style={{
             marginBottom: 16,
@@ -700,7 +704,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
         </div>
       )}
 
-      {(generating || (!complete && !needsDayCount && days.length > 0)) && (
+      {(generating || (!onlyStopId && !complete && !needsDayCount && days.length > 0)) && (
         <div
           style={{
             marginBottom: 16,
@@ -790,7 +794,18 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal }: T
         </div>
       )}
 
-      {!complete && !needsDayCount && days.length === 0 && !generating && (
+      {onlyStopId &&
+        !generating &&
+        days.filter((day) => day.stop_id === onlyStopId).length === 0 &&
+        (stops.find((stop) => stop.id === onlyStopId) ?? stops[0]) && (
+        <div style={{ textAlign: 'center', marginBottom: 20 }}>
+          <button type="button" onClick={() => void triggerGenerate()} className="wn-btn">
+            Plan {stopLabel((stops.find((stop) => stop.id === onlyStopId) ?? stops[0])!)}
+          </button>
+        </div>
+      )}
+
+      {!onlyStopId && !complete && !needsDayCount && days.length === 0 && !generating && (
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <p style={{ fontSize: 14, color: '#57534E', marginBottom: 12 }}>
             Finish the plan writes a starting itinerary for each stop.

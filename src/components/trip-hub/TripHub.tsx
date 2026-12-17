@@ -25,7 +25,6 @@ import TripRouteMap from '@/components/trip-hub/TripRouteMap';
 import TripWhatsNext, { TripMonthWeather } from '@/components/trip-hub/TripWhatsNext';
 import { hotelBudgetNote, hotelsAloneUsd } from '@/lib/hotel-budget-note';
 import TripGettingThere from '@/components/trip-hub/TripGettingThere';
-import TripThingsList from '@/components/trip-hub/TripThingsList';
 import { legWithMode, resolveTripContext, type HomePlace, type TravelMode, type TripContext } from '@/lib/trip-context';
 import { useTripEditState } from '@/components/trip-hub/useTripEditState';
 import type { ChatMessageRow } from '@/app/api/trips/[id]/chat/route';
@@ -696,6 +695,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                 stopPreviews={stopPreviews}
                 tripId={trip.id}
                 confirmingStopId={confirmingStopId}
+                onAdjustNights={saveStopsOnly}
                 onConfirmCity={async (nextStops) => {
                   const changed = nextStops.find((stop, i) => stop.city !== stops[i]?.city);
                   setConfirmingStopId(changed?.id ?? null);
@@ -707,14 +707,6 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                     setConfirmingStopId(null);
                   }
                 }}
-              />
-            )}
-
-            {!isEditing && stops.length > 0 && (
-              <TripThingsList
-                tripId={trip.id}
-                stops={stops}
-                onFinishPlan={() => setActiveTab('itinerary')}
               />
             )}
 

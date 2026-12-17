@@ -3,7 +3,7 @@
  * Remainder nights land on the first stops — a starting point, not a rule.
  */
 
-import { isoAddDays } from '@/lib/trip-stops';
+import { isoAddDays, nightsBetween } from '@/lib/trip-stops';
 import type { TripStop } from '@/types/trip';
 
 /** 10 nights / 3 stops → [4, 3, 3]. Remainder goes to the earliest stops. */
@@ -19,6 +19,10 @@ export function evenSplitNights(totalNights: number, stopCount: number): number[
 export function nightsOnStop(stop: TripStop): number {
   if (typeof stop.nights === 'number' && Number.isFinite(stop.nights) && stop.nights >= 0) {
     return Math.round(stop.nights);
+  }
+  if (stop.startDate && stop.endDate) {
+    const fromDates = nightsBetween(stop.startDate, stop.endDate);
+    if (fromDates > 0) return fromDates;
   }
   return 0;
 }
@@ -114,6 +118,39 @@ function matchTotal(nights: number[], totalNights: number): number[] {
   if (sum < total) return addNightsRoundRobin(nights, total - sum);
   if (sum > total) return removeNightsFromEnd(nights, sum - total);
   return nights;
+}
+
+/**
+ * Add or remove one night on a stop.
+ * Extend shifts every later stop and the trip end.
+ * Keep holds the end date by giving that night to, or taking it from, another stop.
+ * Returns null when the change would drop a stop below one night.
+ */
+export function adjustStopNights(
+  stops: TripStop[],
+  stopId: string,
+  delta: 1 | -1,
+  choice: { mode: 'extend' } | { mode: 'keep'; otherStopId: string },
+  tripStart: string
+): TripStop[] | null {
+  const index = stops.findIndex((stop) => stop.id === stopId);
+  if (index < 0) return null;
+  const nights = nightsArray(stops);
+  const next = nights[index] + delta;
+  if (next < 1) return null;
+
+  if (choice.mode === 'extend') {
+    nights[index] = next;
+    return applyStopNights(stops, nights, tripStart);
+  }
+
+  const other = stops.findIndex((stop) => stop.id === choice.otherStopId);
+  if (other < 0 || other === index) return null;
+  const balanced = nights[other] - delta;
+  if (balanced < 1) return null;
+  nights[index] = next;
+  nights[other] = balanced;
+  return applyStopNights(stops, nights, tripStart);
 }
 
 export function nightsFingerprint(stops: TripStop[]): string {

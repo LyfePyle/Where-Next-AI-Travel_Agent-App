@@ -1,11 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import ChainedStopsEditor from '@/components/trip-hub/ChainedStopsEditor';
 import PlaceSuggestInput from '@/components/PlaceSuggestInput';
 import { confirmCityKeepingTitle } from '@/lib/place-confirmation';
 import type { PlaceSuggestion } from '@/lib/place-suggest';
 import StopExploreButton from '@/components/trip-hub/StopExploreButton';
+import StopNightsControl from '@/components/trip-hub/StopNightsControl';
 import { geocodeContextForStop } from '@/lib/trip-stops';
 import { getStopPreviewForDestination, type StopPreview } from '@/lib/trip-preview';
 import { nightsLabel } from '@/lib/trip-day-count';
@@ -51,6 +54,7 @@ interface TripHubStopsSectionProps {
   tripId?: string;
   onConfirmCity?: (stops: TripStop[]) => Promise<void>;
   confirmingStopId?: string | null;
+  onAdjustNights?: (stops: TripStop[]) => Promise<void>;
 }
 
 export default function TripHubStopsSection({
@@ -68,7 +72,9 @@ export default function TripHubStopsSection({
   tripId,
   onConfirmCity,
   confirmingStopId,
+  onAdjustNights,
 }: TripHubStopsSectionProps) {
+  const router = useRouter();
   const displayStops = isEditing ? draftStops : stops;
   const sectionLabel = displayStops.length > 1 ? 'Your stops' : 'Destination';
 
@@ -171,11 +177,18 @@ export default function TripHubStopsSection({
           <div
             key={stop.id}
             className="wn-card"
+            onClick={(event) => {
+              if (isEditing || !tripId) return;
+              const target = event.target as HTMLElement;
+              if (target.closest('a, button, input, textarea')) return;
+              router.push(`/my-trip/${tripId}/stop/${stop.id}`);
+            }}
             style={{
               display: 'flex',
               gap: 14,
               alignItems: 'flex-start',
               marginBottom: 8,
+              cursor: !isEditing && tripId ? 'pointer' : undefined,
             }}
           >
             <div
@@ -197,7 +210,17 @@ export default function TripHubStopsSection({
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="font-serif" style={{ fontSize: 16, fontWeight: 500, marginBottom: 2 }}>
-                {stop.destination}
+                {tripId && !isEditing ? (
+                  <Link
+                    href={`/my-trip/${tripId}/stop/${stop.id}`}
+                    style={{ color: 'inherit', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  >
+                    {stop.destination}
+                    <span aria-hidden="true" style={{ color: '#A8A29E', fontSize: 18, lineHeight: 1 }}>›</span>
+                  </Link>
+                ) : (
+                  stop.destination
+                )}
               </div>
               {!stop.city?.trim() && onConfirmCity && (
                 <SetStopLocation
@@ -256,7 +279,14 @@ export default function TripHubStopsSection({
                 />
               )}
             </div>
-            {stopNights > 0 && (
+            {stopNights > 0 && onAdjustNights && !isEditing ? (
+              <StopNightsControl
+                stops={stops}
+                stopId={stop.id}
+                tripStart={tripStartDate}
+                onSave={onAdjustNights}
+              />
+            ) : stopNights > 0 ? (
               <div
                 className="wn-meta"
                 style={{
@@ -269,7 +299,7 @@ export default function TripHubStopsSection({
               >
                 {nightsLabel(stopNights)}
               </div>
-            )}
+            ) : null}
           </div>
         );
       })}

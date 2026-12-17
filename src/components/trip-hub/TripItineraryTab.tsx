@@ -800,7 +800,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal, onl
         (stops.find((stop) => stop.id === onlyStopId) ?? stops[0]) && (
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <button type="button" onClick={() => void triggerGenerate()} className="wn-btn">
-            Plan {stopLabel((stops.find((stop) => stop.id === onlyStopId) ?? stops[0])!)}
+            Plan your days in {stopLabel((stops.find((stop) => stop.id === onlyStopId) ?? stops[0])!)}
           </button>
         </div>
       )}

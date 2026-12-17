@@ -1,58 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { createServerClient } from '@supabase/ssr';
 import OpenAI from 'openai';
 import { parseNearbyPlaces } from '@/lib/nearby-places';
 import {
-  nextSuggestionChatCount,
-  readSuggestionChatCount,
-  SUGGESTION_CHAT_COUNT_COOKIE,
-} from '@/lib/suggestion-chat';
+  CITY_CALLS_COOKIE,
+  CITY_LIMIT_MESSAGE,
+  nextCityCalls,
+  readCityCalls,
+} from '@/lib/city-board';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   const cookieStore = await cookies();
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  let userId: string | null = null;
-  if (supabaseUrl && supabaseAnonKey) {
-    try {
-      const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
-        cookies: {
-          get: (name) => cookieStore.get(name)?.value,
-          set: () => {},
-          remove: () => {},
-        },
-      });
-      const auth = supabase.auth.getUser();
-      const timedOut = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500));
-      const raced = await Promise.race([auth, timedOut]);
-      if (raced && 'data' in raced) userId = raced.data.user?.id ?? null;
-    } catch {
-      userId = null;
-    }
-  }
-
-  const previous = readSuggestionChatCount(
-    cookieStore.get(SUGGESTION_CHAT_COUNT_COOKIE)?.value
-  );
-  const gate = nextSuggestionChatCount({
-    previous: previous.n,
-    previousUserId: previous.userId,
-    userId,
-  });
-  if (!gate.allowed) {
-    return NextResponse.json(
-      {
-        error: userId
-          ? 'Chat limit reached for this visit.'
-          : 'Sign in to keep planning. Free visitors get 5 messages.',
-        signIn: !userId,
-      },
-      { status: 429 }
-    );
-  }
 
   const body = (await req.json().catch(() => null)) as {
     region?: string;
@@ -64,7 +24,20 @@ export async function POST(req: NextRequest) {
     vibes?: string[];
     budgetAmount?: number;
     tripDuration?: number;
+    additionalDetails?: string | null;
+    searchKey?: string;
+    count?: number;
   } | null;
+
+  const searchKey = (body?.searchKey || body?.region || 'search').slice(0, 200);
+  const used = readCityCalls(cookieStore.get(CITY_CALLS_COOKIE)?.value, searchKey);
+  const gate = nextCityCalls(used);
+  if (!gate.allowed) {
+    return NextResponse.json(
+      { error: CITY_LIMIT_MESSAGE, callsUsed: used, limit: true },
+      { status: 429 }
+    );
+  }
 
   const region = (body?.region || body?.country || '').trim();
   const anchor = (body?.anchor || '').trim();
@@ -80,6 +53,8 @@ export async function POST(req: NextRequest) {
   const existing = Array.isArray(body?.existingPlaces)
     ? body.existingPlaces.map((p) => String(p).trim()).filter(Boolean)
     : [];
+  const count = Math.min(6, Math.max(1, Math.round(Number(body?.count) || 3)));
+  const details = (body?.additionalDetails || '').trim();
 
   const openai = new OpenAI({ apiKey });
   let content = '{}';
@@ -92,13 +67,14 @@ export async function POST(req: NextRequest) {
         {
           role: 'system',
           content: [
-            'You suggest extra stops for one trip in the same travel region.',
-            'Return JSON only: {"places":[{"name":"","country":"","reason":"short"}]}',
-            'Nearby means a traveler would reasonably fly to this area and visit these places on one trip.',
-            'Not limited to the same country. French Polynesia → Bora Bora, Moorea, Taha\'a.',
-            'Maldives → other atolls. Florence → Tuscany towns.',
-            'Do not suggest places on another continent or that need a long-haul extra flight.',
-            'Give 4-6 places. Skip names already listed. reason is one short clause.',
+            'You suggest extra cities for one trip in the same country or region.',
+            'Return JSON only: {"places":[{"name":"","country":"","reason":""}]}',
+            `Return exactly ${count} places.`,
+            'Never repeat a name in alreadyListed, including different spellings of the same place.',
+            'Stay in the same country when a country is given. Thailand stays in Thailand.',
+            'A traveler should be able to visit these places on one trip, without a new long-haul flight.',
+            'Follow the traveler notes. If they want fewer tourists, pick quieter towns and islands, not the busiest resorts.',
+            'reason is one short line that reflects those notes, such as "quieter than Phuket".',
           ].join(' '),
         },
         {
@@ -107,6 +83,8 @@ export async function POST(req: NextRequest) {
             region,
             anchor,
             alreadyListed: existing,
+            howMany: count,
+            notes: details || null,
             adults: body?.adults ?? 2,
             kids: body?.kids ?? 0,
             vibes: body?.vibes ?? [],
@@ -118,7 +96,7 @@ export async function POST(req: NextRequest) {
     });
     content = completion.choices[0]?.message?.content || '{}';
   } catch {
-    return NextResponse.json({ error: 'Could not load nearby places.' }, { status: 502 });
+    return NextResponse.json({ error: 'Could not load more places.' }, { status: 502 });
   }
 
   let parsed: unknown = {};
@@ -127,12 +105,13 @@ export async function POST(req: NextRequest) {
   } catch {
     parsed = {};
   }
-  const places = parseNearbyPlaces(parsed, existing);
-  const response = NextResponse.json({ places });
-  response.cookies.set(
-    SUGGESTION_CHAT_COUNT_COOKIE,
-    JSON.stringify({ n: gate.count, userId }),
-    { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 }
-  );
+  const places = parseNearbyPlaces(parsed, existing, count);
+  const response = NextResponse.json({ places, callsUsed: gate.count });
+  response.cookies.set(CITY_CALLS_COOKIE, JSON.stringify({ key: searchKey, n: gate.count }), {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 6,
+  });
   return response;
 }

@@ -111,7 +111,8 @@ function str(value: unknown): string {
 
 export function parseNearbyPlaces(
   raw: unknown,
-  alreadyNamed: string[] = []
+  alreadyNamed: string[] = [],
+  limit = 6
 ): NearbyPlace[] {
   const src =
     raw && typeof raw === 'object' && Array.isArray((raw as { places?: unknown }).places)
@@ -137,7 +138,7 @@ export function parseNearbyPlaces(
       country,
       reason: str(o.reason) || str(o.why) || 'Nearby stop on the same trip',
     });
-    if (places.length >= 6) break;
+    if (places.length >= limit) break;
   }
 
   return places;

@@ -304,7 +304,8 @@ export function enrichGroupsWithPreviews(
 
 export function citiesForGroups(
   groups: CountryStopGroup[],
-  primary: TripSuggestion | null
+  primary: TripSuggestion | null,
+  reasons?: Record<string, string>
 ): Map<string, DrillDownCity[]> {
   const previews = primary?.stopPreviews;
   const map = new Map<string, DrillDownCity[]>();
@@ -312,9 +313,12 @@ export function citiesForGroups(
   for (const group of groups) {
     const list: DrillDownCity[] = group.stops.map((stop) => {
       const cityName = stop.city || stop.destination.split(',')[0].trim();
+      const reason = reasons?.[stop.id]?.trim();
       const city: DrillDownCity = {
         ...stop,
-        preview: previewForCity(previews, cityName, idx),
+        preview: reason
+          ? { destination: cityName, description: reason }
+          : previewForCity(previews, cityName, idx),
       };
       idx++;
       return city;
@@ -333,15 +337,28 @@ export function buildStopsFromSelection(
   selectedCityIds: Set<string>,
   primary: TripSuggestion | null,
   tripStart: string,
-  tripEnd: string
+  tripEnd: string,
+  orderedIds?: string[]
 ): TripStop[] | null {
   const citiesByCountry = citiesForGroups(countryGroups, primary);
-  const selected: DrillDownCity[] = [];
-
+  const byId = new Map<string, DrillDownCity>();
   for (const group of countryGroups) {
     for (const city of citiesByCountry.get(group.country) ?? []) {
-      if (selectedCityIds.has(city.id)) selected.push(city);
+      if (selectedCityIds.has(city.id)) byId.set(city.id, city);
     }
+  }
+
+  const selected: DrillDownCity[] = [];
+  const seen = new Set<string>();
+  for (const id of orderedIds ?? []) {
+    const city = byId.get(id);
+    if (!city || seen.has(city.id)) continue;
+    selected.push(city);
+    seen.add(city.id);
+  }
+  for (const city of byId.values()) {
+    if (seen.has(city.id)) continue;
+    selected.push(city);
   }
 
   if (selected.length === 0) return null;
@@ -393,7 +410,8 @@ export function buildMultiStopSelectionPreview(
   selectedCityIds: Set<string>,
   primary: TripSuggestion | null,
   tripStart: string,
-  tripEnd: string
+  tripEnd: string,
+  orderedIds?: string[]
 ): MultiStopSelectionPreview | null {
   if (selectedCityIds.size < 2 || !primary) return null;
 
@@ -402,7 +420,8 @@ export function buildMultiStopSelectionPreview(
     selectedCityIds,
     primary,
     tripStart,
-    tripEnd
+    tripEnd,
+    orderedIds
   );
   if (!builtStops || builtStops.length < 2) return null;
 
@@ -433,6 +452,15 @@ export function buildMultiStopSelectionPreview(
     .filter(Boolean)
     .slice(0, 6);
 
+  const selectedNames = builtStops.map(
+    (stop) => stop.city || stop.destination.split(',')[0].trim()
+  );
+  const whyItFits =
+    primary.whyItFits &&
+    selectedNames.some((name) => primary.whyItFits!.toLowerCase().includes(name.toLowerCase()))
+      ? primary.whyItFits
+      : undefined;
+
   const routeTitle = builtStops
     .map((stop) => stop.city || stop.destination.split(',')[0].trim())
     .join(' → ');
@@ -448,8 +476,8 @@ export function buildMultiStopSelectionPreview(
     weather: primary.weather,
     nightSplit,
     sampleDays,
-    highlights: highlights.length > 0 ? highlights : primary.highlights.slice(0, 4),
-    whyItFits: primary.whyItFits,
+    highlights,
+    whyItFits,
     flightBand: primary.flightBand,
     hotelBand: primary.hotelBand,
   };
@@ -466,13 +494,26 @@ export function suggestionPayloadForSelection(
     stops.map((s) => (s.city || s.destination.split(',')[0]).toLowerCase().trim())
   );
 
+  const names = stops.map((s) => s.city || s.destination.split(',')[0].trim());
   const stopPreviews = primary.stopPreviews?.filter((p) =>
     cityKeys.has(p.destination.toLowerCase().trim())
   );
+  const whyItFits =
+    primary.whyItFits &&
+    names.some((name) => primary.whyItFits!.toLowerCase().includes(name.toLowerCase()))
+      ? primary.whyItFits
+      : undefined;
 
   return {
     ...primary,
-    stops: stops.map((s) => s.city || s.destination.split(',')[0].trim()),
-    stopPreviews: stopPreviews?.length ? stopPreviews : primary.stopPreviews,
+    destination: names.join(' → '),
+    city: names[0],
+    stops: names,
+    description: whyItFits,
+    whyItFits,
+    stopPreviews: stopPreviews ?? [],
+    highlights: stopPreviews?.length
+      ? stopPreviews.flatMap((p) => p.highlights ?? []).filter(Boolean).slice(0, 6)
+      : [],
   };
 }

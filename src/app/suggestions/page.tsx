@@ -8,7 +8,7 @@ import { useToast, ToastContainer } from '@/hooks/useToast';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { stopsFromSearchParams, tripDestinationSummary, type TripStop } from '@/types/trip';
 import { distributeStops } from '@/lib/stop-parser';
-import { serializeStopsForDb, titleFromCountries, attachSuggestionPlaceToStops } from '@/lib/trip-stops';
+import { serializeStopsForDb, titleFromCountries, attachSuggestionPlaceToStops, groupStopsByCountry } from '@/lib/trip-stops';
 import CompareSummaryBlock from '@/components/suggestions/CompareSummaryBlock';
 import SuggestionsDrillDown from '@/components/suggestions/SuggestionsDrillDown';
 import {
@@ -16,7 +16,22 @@ import {
   buildStopsFromSelection,
   suggestionPayloadForSelection,
 } from '@/lib/suggestion-drilldown';
-import { mergeExtraStopsIntoGroups } from '@/lib/nearby-places';
+import type { NearbyPlace } from '@/lib/nearby-places';
+import type { PlaceSuggestion } from '@/lib/place-suggest';
+import {
+  ADD_MORE_COUNT,
+  CITY_LIMIT_MESSAGE,
+  MAX_CITY_REFRESHES,
+  MAX_SELECTED_CITIES,
+  applyPickedToBoard,
+  cityLabel,
+  parsePickedParam,
+  pickedToken,
+  replaceCardIds,
+  stopFromNearby,
+  stopFromOwnPlace,
+} from '@/lib/city-board';
+import { orderCitiesByRoute, orderWithLock, routePoint, suggestCityCoord } from '@/lib/city-route';
 import { redirectToLoginForTripSave } from '@/lib/pending-trip-save';
 import { planTripHrefFromSearchParams } from '@/lib/plan-trip-params';
 import {
@@ -236,13 +251,28 @@ function SuggestionsContent() {
     ]
   );
 
-  const prefsKey = searchParams.toString();
+  const searchKey = useMemo(() => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('picked');
+    return params.toString();
+  }, [searchParams]);
   const [refreshKey, setRefreshKey] = useState(0);
   const skipCacheOnFetch = useRef(false);
   const [activeLane, setActiveLane] = useState<string | null>(null);
   const [selectedCityIds, setSelectedCityIds] = useState<Set<string>>(() => new Set());
-  const [extraStops, setExtraStops] = useState<TripStop[]>([]);
+  const [selectedOrder, setSelectedOrder] = useState<string[]>([]);
+  const [orderLocked, setOrderLocked] = useState(false);
+  const coordCache = useRef(new Map<string, { lat: number; lng: number }>());
+  const [board, setBoard] = useState<TripStop[] | null>(null);
+  const [cityReasons, setCityReasons] = useState<Record<string, string>>({});
+  const [cityCalls, setCityCalls] = useState(0);
+  const [citiesBusy, setCitiesBusy] = useState(false);
+  const [cityNote, setCityNote] = useState('');
   const [isSavingSelection, setIsSavingSelection] = useState(false);
+  const seededFor = useRef<string | null>(null);
+  const seenRef = useRef<Set<string>>(new Set());
+  const readyAtFetch = useRef(0);
+  const [resultsReady, setResultsReady] = useState(0);
 
   const drillDownView = useMemo(
     () =>
@@ -252,13 +282,11 @@ function SuggestionsContent() {
     [tripType, stops, suggestions, compareSummary, destination]
   );
 
-  const countryGroups = useMemo(
-    () =>
-      drillDownView
-        ? mergeExtraStopsIntoGroups(drillDownView.countryGroups, extraStops)
-        : [],
-    [drillDownView, extraStops]
-  );
+  const countryGroups = useMemo(() => {
+    if (!drillDownView) return [];
+    if (board && board.length > 0) return groupStopsByCountry(board);
+    return drillDownView.countryGroups;
+  }, [drillDownView, board]);
 
   const primarySuggestion = useMemo(() => {
     if (!suggestions.length) return null;
@@ -270,10 +298,18 @@ function SuggestionsContent() {
   }, [suggestions]);
 
   const toggleCitySelection = useCallback((cityId: string) => {
+    setCityNote('');
     setSelectedCityIds((prev) => {
       const next = new Set(prev);
-      if (next.has(cityId)) next.delete(cityId);
-      else next.add(cityId);
+      if (next.has(cityId)) {
+        next.delete(cityId);
+        return next;
+      }
+      if (next.size >= MAX_SELECTED_CITIES) {
+        setCityNote('A trip can include up to 8 cities.');
+        return prev;
+      }
+      next.add(cityId);
       return next;
     });
   }, []);
@@ -306,7 +342,8 @@ function SuggestionsContent() {
       selectedCityIds,
       primarySuggestion,
       startDate,
-      effectiveEndDate
+      effectiveEndDate,
+      selectedOrder
     );
 
     if (!builtStops || builtStops.length === 0) {
@@ -389,6 +426,7 @@ function SuggestionsContent() {
     drillDownView,
     countryGroups,
     selectedCityIds,
+    selectedOrder,
     startDate,
     endDate,
     tripDuration,
@@ -402,16 +440,131 @@ function SuggestionsContent() {
   ]);
 
   useEffect(() => {
-    setActiveLane(null);
-    setSelectedCityIds(new Set());
-    setExtraStops([]);
-  }, [prefsKey, refreshKey]);
+    if (resultsReady === readyAtFetch.current) return;
+    if (isLoading || isStreaming || !drillDownView) return;
+    if (seededFor.current === searchKey) return;
+    seededFor.current = searchKey;
+    const base = drillDownView.countryGroups.flatMap((group) => group.stops);
+    const applied = applyPickedToBoard(base, parsePickedParam(searchParams.get('picked')));
+    setBoard(applied.board);
+    setSelectedCityIds(new Set(applied.selectedIds));
+    setSelectedOrder(applied.selectedIds);
+    setOrderLocked(false);
+    seenRef.current = new Set(
+      applied.board.map((stop) => cityLabel(stop).toLowerCase()).filter(Boolean)
+    );
+  }, [resultsReady, drillDownView, isLoading, isStreaming, searchKey, searchParams]);
 
   useEffect(() => {
-    fetchSuggestions(buildFetchParams({ skipCache: skipCacheOnFetch.current }));
+    if (!board) return;
+    if (selectedCityIds.size > 0 && selectedOrder.length === 0) return;
+    const byId = new Map(board.map((stop) => [stop.id, stop]));
+    const next = selectedOrder
+      .map((id) => byId.get(id))
+      .filter((stop): stop is TripStop => Boolean(stop && selectedCityIds.has(stop.id)))
+      .map((stop) => pickedToken(stop))
+      .join('|');
+    const current = searchParams.get('picked') || '';
+    if (next === current) return;
+    const params = new URLSearchParams(searchParams.toString());
+    if (next) params.set('picked', next);
+    else params.delete('picked');
+    router.replace(`/suggestions?${params.toString()}`, { scroll: false });
+  }, [board, selectedCityIds, selectedOrder, searchParams, router]);
+
+  const selectionKey = useMemo(() => [...selectedCityIds].sort().join('|'), [selectedCityIds]);
+
+  useEffect(() => {
+    if (!board || selectedCityIds.size === 0) {
+      if (selectedCityIds.size === 0) {
+        setSelectedOrder((prev) => (prev.length === 0 ? prev : []));
+        setOrderLocked(false);
+      }
+      return;
+    }
+    let cancelled = false;
+    const selected = board.filter((stop) => selectedCityIds.has(stop.id));
+    const withKnown = selected.map((stop) => {
+      const known = routePoint(stop) ?? coordCache.current.get(`${cityLabel(stop)}|${stop.country || ''}`);
+      if (!known || (Number.isFinite(stop.lat) && Number.isFinite(stop.lng))) return stop;
+      return { ...stop, lat: known.lat, lng: known.lng };
+    });
+
+    setSelectedOrder((prev) => {
+      const next = orderLocked
+        ? orderWithLock(prev, withKnown)
+        : orderCitiesByRoute(withKnown).map((stop) => stop.id);
+      if (next.length === prev.length && next.every((id, index) => id === prev[index])) return prev;
+      return next;
+    });
+
+    const missing = withKnown.filter((stop) => !routePoint(stop));
+    if (missing.length === 0) return;
+
+    void (async () => {
+      const found: Array<{ id: string; lat: number; lng: number; key: string }> = [];
+      for (const stop of missing) {
+        const coord = await suggestCityCoord(cityLabel(stop), stop.country || '');
+        if (cancelled || !coord) continue;
+        const key = `${cityLabel(stop)}|${stop.country || ''}`;
+        coordCache.current.set(key, coord);
+        found.push({ id: stop.id, ...coord, key });
+      }
+      if (cancelled || found.length === 0) return;
+      setBoard((prev) => {
+        if (!prev) return prev;
+        const byId = new Map(found.map((row) => [row.id, row]));
+        let changed = false;
+        const next = prev.map((stop) => {
+          const hit = byId.get(stop.id);
+          if (!hit || (Number.isFinite(stop.lat) && Number.isFinite(stop.lng))) return stop;
+          changed = true;
+          return { ...stop, lat: hit.lat, lng: hit.lng };
+        });
+        return changed ? next : prev;
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectionKey, board, orderLocked, selectedCityIds]);
+
+  const handleReorder = useCallback((ids: string[]) => {
+    setOrderLocked(true);
+    setSelectedOrder(ids);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    readyAtFetch.current = resultsReady;
+    setActiveLane(null);
+    setSelectedCityIds(new Set());
+    setSelectedOrder([]);
+    setOrderLocked(false);
+    setBoard(null);
+    setCityReasons({});
+    setCityNote('');
+    seededFor.current = null;
+    seenRef.current = new Set();
+    try {
+      const stored = sessionStorage.getItem('wn-city-calls');
+      const parsed = stored ? (JSON.parse(stored) as { key?: string; n?: number }) : null;
+      setCityCalls(parsed?.key === searchKey.slice(0, 200) ? Number(parsed.n) || 0 : 0);
+    } catch {
+      setCityCalls(0);
+    }
+    const skipCache = skipCacheOnFetch.current;
     skipCacheOnFetch.current = false;
+    void fetchSuggestions(buildFetchParams({ skipCache })).then(() => {
+      if (!cancelled) setResultsReady((n) => n + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // resultsReady is read once per search. Including it would refetch in a loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefsKey, refreshKey]);
+  }, [searchKey, refreshKey]);
 
   useEffect(() => {
     if (!error) return;
@@ -437,6 +590,187 @@ function SuggestionsContent() {
     skipCacheOnFetch.current = true;
     setRefreshKey((k) => k + 1);
   };
+
+  const rememberCalls = useCallback(
+    (used: number) => {
+      setCityCalls(used);
+      try {
+        sessionStorage.setItem(
+          'wn-city-calls',
+          JSON.stringify({ key: searchKey.slice(0, 200), n: used })
+        );
+      } catch {
+        /* private mode */
+      }
+    },
+    [searchKey]
+  );
+
+  const fetchMoreCities = useCallback(
+    async (country: string, count: number): Promise<NearbyPlace[] | null> => {
+      if (cityCalls >= MAX_CITY_REFRESHES) {
+        setCityNote(CITY_LIMIT_MESSAGE);
+        return null;
+      }
+      const anchor =
+        board?.find((stop) => (stop.country || '').toLowerCase() === country.toLowerCase()) ??
+        board?.[0];
+      setCitiesBusy(true);
+      setCityNote('');
+      try {
+        const res = await fetch('/api/suggestions/nearby', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            region: country,
+            country,
+            anchor: anchor ? cityLabel(anchor) : country,
+            existingPlaces: [...seenRef.current],
+            additionalDetails: additionalDetails || null,
+            searchKey: searchKey.slice(0, 200),
+            count,
+            adults,
+            kids,
+            vibes,
+            budgetAmount,
+            tripDuration,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          places?: NearbyPlace[];
+          error?: string;
+          callsUsed?: number;
+        };
+        if (!res.ok) {
+          if (typeof data.callsUsed === 'number') rememberCalls(data.callsUsed);
+          setCityNote(data.error || 'Could not load more places.');
+          return null;
+        }
+        const places = Array.isArray(data.places) ? data.places : [];
+        rememberCalls(typeof data.callsUsed === 'number' ? data.callsUsed : cityCalls + 1);
+        for (const place of places) seenRef.current.add(place.name.toLowerCase());
+        if (places.length === 0) {
+          setCityNote('No new places that fit. Try adding your own.');
+        }
+        return places;
+      } catch {
+        setCityNote('Could not load more places.');
+        return null;
+      } finally {
+        setCitiesBusy(false);
+      }
+    },
+    [
+      additionalDetails,
+      adults,
+      board,
+      budgetAmount,
+      cityCalls,
+      kids,
+      rememberCalls,
+      searchKey,
+      tripDuration,
+      vibes,
+    ]
+  );
+
+  const handleShowDifferent = useCallback(
+    async (country: string) => {
+      if (!board || citiesBusy) return;
+      const inCountry = board.filter((stop) => {
+        const same = (stop.country || '').toLowerCase() === country.toLowerCase();
+        return same && !selectedCityIds.has(stop.id);
+      });
+      if (inCountry.length === 0) {
+        setCityNote('Every place on screen is already in your trip. Add more places to see new ones.');
+        return;
+      }
+      const places = await fetchMoreCities(country, inCountry.length);
+      if (!places || places.length === 0) return;
+      const replacements = places.map((place, index) =>
+        stopFromNearby(place, inCountry[index]?.order ?? board.length + index)
+      );
+      const replacedIds = inCountry.slice(0, replacements.length).map((stop) => stop.id);
+      setBoard((prev) => (prev ? replaceCardIds(prev, replacedIds, replacements) : prev));
+      setCityReasons((prev) => {
+        const next = { ...prev };
+        for (const id of replacedIds) delete next[id];
+        replacements.forEach((stop, index) => {
+          next[stop.id] = places[index]?.reason || 'Another place that fits this trip';
+        });
+        return next;
+      });
+    },
+    [board, citiesBusy, fetchMoreCities, selectedCityIds]
+  );
+
+  const handleAddMore = useCallback(
+    async (country: string) => {
+      if (!board || citiesBusy) return;
+      const places = await fetchMoreCities(country, ADD_MORE_COUNT);
+      if (!places || places.length === 0) return;
+      const start = board.reduce((max, stop) => Math.max(max, stop.order ?? 0), 0) + 1;
+      const cards = places.map((place, index) => stopFromNearby(place, start + index));
+      setBoard((prev) => (prev ? [...prev, ...cards] : cards));
+      setCityReasons((prev) => {
+        const next = { ...prev };
+        cards.forEach((stop, index) => {
+          next[stop.id] = places[index]?.reason || 'Another place that fits this trip';
+        });
+        return next;
+      });
+    },
+    [board, citiesBusy, fetchMoreCities]
+  );
+
+  const handleAddOwn = useCallback(
+    (place: PlaceSuggestion) => {
+      if (!board) return;
+      const ownCity = place.city?.trim();
+    if (!ownCity) {
+      setCityNote('Pick a city or town.');
+      return;
+    }
+    const existing = board.find(
+      (stop) => cityLabel(stop).toLowerCase() === ownCity.toLowerCase()
+    );
+      if (existing) {
+        setSelectedCityIds((prev) => {
+          if (prev.has(existing.id)) return prev;
+          if (prev.size >= MAX_SELECTED_CITIES) {
+            setCityNote('A trip can include up to 8 cities.');
+            return prev;
+          }
+          const next = new Set(prev);
+          next.add(existing.id);
+          return next;
+        });
+        return;
+      }
+      if (selectedCityIds.size >= MAX_SELECTED_CITIES) {
+        setCityNote('A trip can include up to 8 cities.');
+        return;
+      }
+      const card = stopFromOwnPlace(
+        place,
+        board.reduce((max, stop) => Math.max(max, stop.order ?? 0), 0) + 1
+      );
+      if (!card) {
+        setCityNote('Pick a city or town.');
+        return;
+      }
+      seenRef.current.add(card.city!.toLowerCase());
+      setBoard((prev) => (prev ? [...prev, card] : [card]));
+      setSelectedCityIds((prev) => {
+        const next = new Set(prev);
+        next.add(card.id);
+        return next;
+      });
+      setCityReasons((prev) => ({ ...prev, [card.id]: 'You added this' }));
+      setCityNote('');
+    },
+    [board, selectedCityIds]
+  );
 
   const buildTripDetailsParams = useCallback(
     (suggestion: TripSuggestion) => {
@@ -532,7 +866,7 @@ function SuggestionsContent() {
   }
 
   return (
-    <div className="min-h-screen bg-cream">
+    <div className={`min-h-screen bg-cream ${selectedCityIds.size > 0 ? 'pb-36' : ''}`}>
       {/* Header */}
       <div className="bg-card border-b border-line">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -678,28 +1012,20 @@ function SuggestionsContent() {
             activeLane={activeLane}
             selectedCityIds={selectedCityIds}
             onToggleCity={toggleCitySelection}
+            selectedOrder={selectedOrder}
+            onReorder={handleReorder}
             onSaveSelected={handleSaveSelected}
             isSavingSelection={isSavingSelection}
             tripStart={startDate}
             tripEnd={effectiveEndDate}
             travelerCount={travelerCount}
-            nearbyContext={{
-              adults,
-              kids,
-              vibes,
-              budgetAmount,
-              tripDuration,
-            }}
-            onAddStop={(stop) => {
-              setExtraStops((prev) =>
-                prev.some((s) => s.id === stop.id) ? prev : [...prev, stop]
-              );
-              setSelectedCityIds((prev) => {
-                const next = new Set(prev);
-                next.add(stop.id);
-                return next;
-              });
-            }}
+            cityReasons={cityReasons}
+            citiesBusy={citiesBusy}
+            atCityLimit={cityCalls >= MAX_CITY_REFRESHES}
+            cityNote={cityNote}
+            onShowDifferent={(country) => void handleShowDifferent(country)}
+            onAddMore={(country) => void handleAddMore(country)}
+            onAddOwn={handleAddOwn}
           />
         )}
 
@@ -714,11 +1040,18 @@ function SuggestionsContent() {
                 <div>
                   <h2 className="wn-h2">Trip itinerary options</h2>
                   <p className="text-sm text-muted">
-                    Full AI itineraries — save or explore details below
+                    {selectedCityIds.size > 0
+                      ? 'Built from the cities you picked'
+                      : 'Full AI itineraries — save or explore details below'}
                   </p>
                 </div>
               </div>
             )}
+          {selectedCityIds.size > 0 ? (
+            <p className="text-sm text-muted mb-6">
+              This trip is the cities in the bar, in that order. Saving splits the nights evenly across them. On the trip you can still drag the night chips to adjust.
+            </p>
+          ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {suggestions.map((suggestion) => (
             <div key={suggestion.id} className="trip-card wn-card overflow-hidden" style={{ padding: 0 }}>
@@ -1051,6 +1384,7 @@ function SuggestionsContent() {
             </div>
           ))}
           </div>
+          )}
           </>
         ) : (
           <div className="text-center py-16">
@@ -1080,12 +1414,25 @@ function SuggestionsContent() {
 
         {/* Load More */}
         <div className="mt-8 text-center">
-          <button 
-            onClick={handleRefresh}
-            disabled={isLoading || isStreaming}
+          <button
+            onClick={() => {
+              if (drillDownView) {
+                const country = countryGroups[0]?.country;
+                if (country) void handleShowDifferent(country);
+                return;
+              }
+              handleRefresh();
+            }}
+            disabled={isLoading || isStreaming || citiesBusy}
             className="wn-btn disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isLoading || isStreaming ? '🔄 Generating...' : '🔄 Regenerate suggestions'}
+            {isLoading || isStreaming
+              ? 'Finding places…'
+              : citiesBusy
+                ? 'Finding places…'
+                : drillDownView
+                  ? 'Show different places'
+                  : 'Regenerate suggestions'}
           </button>
         </div>
       </div>

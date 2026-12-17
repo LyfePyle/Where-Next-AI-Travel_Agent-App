@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CountryStopGroup } from '@/lib/trip-stops';
 import {
   citiesForGroups,
@@ -16,7 +16,10 @@ import {
 import SuggestionCityCard from '@/components/suggestions/SuggestionCityCard';
 import MultiStopSelectionPreview from '@/components/suggestions/MultiStopSelectionPreview';
 import AddMorePlaces from '@/components/suggestions/AddMorePlaces';
+import { cityLabel } from '@/lib/city-board';
+import { reorderIds } from '@/lib/city-route';
 import { selectionIsFarApart } from '@/lib/nearby-places';
+import type { PlaceSuggestion } from '@/lib/place-suggest';
 import type { TripStop } from '@/types/trip';
 
 interface SuggestionsDrillDownProps {
@@ -27,46 +30,101 @@ interface SuggestionsDrillDownProps {
   activeLane: string | null;
   selectedCityIds: Set<string>;
   onToggleCity: (cityId: string) => void;
+  selectedOrder: string[];
+  onReorder: (ids: string[]) => void;
   onSaveSelected: () => void;
   isSavingSelection: boolean;
   tripStart: string;
   tripEnd: string;
   travelerCount: number;
-  nearbyContext: {
-    adults: number;
-    kids: number;
-    vibes: string[];
-    budgetAmount: number;
-    tripDuration: number;
-  };
-  onAddStop: (stop: TripStop) => void;
+  cityReasons?: Record<string, string>;
+  citiesBusy?: boolean;
+  atCityLimit?: boolean;
+  cityNote?: string;
+  onShowDifferent: (country: string) => void;
+  onAddMore: (country: string) => void;
+  onAddOwn: (place: PlaceSuggestion) => void;
 }
 
-function SaveSelectedBar({
-  count,
+export function YourTripBar({
+  stops,
   onSave,
+  onReorder,
   isSaving,
 }: {
-  count: number;
+  stops: TripStop[];
   onSave: () => void;
+  onReorder: (ids: string[]) => void;
   isSaving: boolean;
 }) {
-  if (count === 0) return null;
+  const dragId = useRef<string | null>(null);
+  if (stops.length === 0) return null;
+
+  const moveToChip = (parent: HTMLElement, clientX: number, clientY: number) => {
+    const dragged = dragId.current;
+    if (!dragged) return;
+    const chips = [...parent.querySelectorAll<HTMLElement>('[data-city-id]')];
+    const ids = chips.map((chip) => chip.dataset.cityId || '').filter(Boolean);
+    const from = ids.indexOf(dragged);
+    if (from < 0) return;
+    let target = from;
+    chips.forEach((chip, index) => {
+      const box = chip.getBoundingClientRect();
+      const midX = box.left + box.width / 2;
+      const midY = box.top + box.height / 2;
+      const sameRow = Math.abs(clientY - midY) <= box.height;
+      if (!sameRow) return;
+      if (index > from && clientX > midX) target = index;
+      if (index < from && clientX < midX) target = index;
+    });
+    if (target !== from) onReorder(reorderIds(ids, dragged, ids[target]));
+  };
+
   return (
-    <div className="wn-card mt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-      <p className="text-sm text-ink font-medium flex-1">
-        {count} {count === 1 ? 'city' : 'cities'} selected — save as one multi-stop trip
-      </p>
-      <button
-        type="button"
-        onClick={onSave}
-        disabled={isSaving}
-        className="wn-btn disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        {isSaving
-          ? '💾 Saving...'
-          : `💾 Save selected as trip (${count} ${count === 1 ? 'city' : 'cities'})`}
-      </button>
+    <div className="fixed bottom-0 inset-x-0 z-30 border-t border-line bg-cream px-4 py-3">
+      <div className="max-w-7xl mx-auto flex items-end gap-3">
+        <div className="flex-1 min-w-0">
+          <p className="text-xs text-muted mb-1.5">
+            {stops.length} selected · drag to reorder
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {stops.map((stop) => {
+              const name = cityLabel(stop);
+              return (
+                <button
+                  key={stop.id}
+                  type="button"
+                  data-city-id={stop.id}
+                  aria-label={`Drag to reorder ${name}`}
+                  className="rounded-full border border-line bg-white px-3 py-1 text-sm font-medium text-ink touch-none cursor-grab"
+                  onPointerDown={(event) => {
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    dragId.current = stop.id;
+                  }}
+                  onPointerMove={(event) => {
+                    const parent = event.currentTarget.parentElement;
+                    if (!parent) return;
+                    moveToChip(parent, event.clientX, event.clientY);
+                  }}
+                  onPointerUp={() => {
+                    dragId.current = null;
+                  }}
+                >
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={isSaving}
+          className="wn-btn shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {isSaving ? 'Saving...' : 'Save trip'}
+        </button>
+      </div>
     </div>
   );
 }
@@ -90,17 +148,24 @@ export default function SuggestionsDrillDown({
   activeLane,
   selectedCityIds,
   onToggleCity,
+  selectedOrder,
+  onReorder,
   onSaveSelected,
   isSavingSelection,
   tripStart,
   tripEnd,
   travelerCount,
-  nearbyContext,
-  onAddStop,
+  cityReasons,
+  citiesBusy = false,
+  atCityLimit = false,
+  cityNote = '',
+  onShowDifferent,
+  onAddMore,
+  onAddOwn,
 }: SuggestionsDrillDownProps) {
   const citiesByCountry = useMemo(
-    () => citiesForGroups(countryGroups, primarySuggestion),
-    [countryGroups, primarySuggestion]
+    () => citiesForGroups(countryGroups, primarySuggestion, cityReasons),
+    [countryGroups, primarySuggestion, cityReasons]
   );
 
   const selectionPreview = useMemo(
@@ -111,12 +176,14 @@ export default function SuggestionsDrillDown({
             selectedCityIds,
             primarySuggestion,
             tripStart,
-            tripEnd
+            tripEnd,
+            selectedOrder
           )
         : null,
     [
       countryGroups,
       selectedCityIds,
+      selectedOrder,
       primarySuggestion,
       tripStart,
       tripEnd,
@@ -156,22 +223,35 @@ export default function SuggestionsDrillDown({
   };
 
   const selectedStops = useMemo(() => {
-    const picked: TripStop[] = [];
+    const byId = new Map<string, TripStop>();
     for (const group of countryGroups) {
       for (const city of citiesByCountry.get(group.country) ?? []) {
-        if (selectedCityIds.has(city.id)) picked.push(city);
+        if (selectedCityIds.has(city.id)) byId.set(city.id, city);
       }
     }
-    return picked;
-  }, [countryGroups, citiesByCountry, selectedCityIds]);
+    const ordered = selectedOrder
+      .map((id) => byId.get(id))
+      .filter((city): city is TripStop => Boolean(city));
+    if (ordered.length === byId.size && ordered.length > 0) return ordered;
+    return [...byId.values()];
+  }, [countryGroups, citiesByCountry, selectedCityIds, selectedOrder]);
 
   const farApart = selectionIsFarApart(selectedStops);
 
+  const renderPlaces = (country: string) => (
+    <AddMorePlaces
+      country={country}
+      busy={citiesBusy}
+      atLimit={atCityLimit}
+      note={cityNote}
+      onShowDifferent={() => onShowDifferent(country)}
+      onAddMore={() => onAddMore(country)}
+      onAddOwn={onAddOwn}
+    />
+  );
+
   const renderCityGrid = (country: string) => {
     const cities = citiesByCountry.get(country) ?? [];
-    const existingNames = cities.map(
-      (c) => c.city || c.destination.split(',')[0].trim()
-    );
     return (
       <>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 pb-1">
@@ -184,13 +264,7 @@ export default function SuggestionsDrillDown({
             />
           ))}
         </div>
-        <AddMorePlaces
-          region={country}
-          anchor={existingNames[0]}
-          existingNames={existingNames}
-          context={nearbyContext}
-          onAddStop={onAddStop}
-        />
+        {renderPlaces(country)}
       </>
     );
   };
@@ -221,22 +295,17 @@ export default function SuggestionsDrillDown({
             />
           ))}
         </div>
-        <AddMorePlaces
-          region={country}
-          anchor={cities[0]?.city || cities[0]?.destination.split(',')[0].trim()}
-          existingNames={cities.map((c) => c.city || c.destination.split(',')[0].trim())}
-          context={nearbyContext}
-          onAddStop={onAddStop}
-        />
+        {renderPlaces(country)}
         {farApart && (
           <p className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
             These are far apart. Save as separate trips?
           </p>
         )}
         <SelectionPreviewBlock preview={selectionPreview} travelerCount={travelerCount} />
-        <SaveSelectedBar
-          count={selectedCityIds.size}
+        <YourTripBar
+          stops={selectedStops}
           onSave={onSaveSelected}
+          onReorder={onReorder}
           isSaving={isSavingSelection}
         />
       </section>
@@ -321,9 +390,10 @@ export default function SuggestionsDrillDown({
         </p>
       )}
       <SelectionPreviewBlock preview={selectionPreview} travelerCount={travelerCount} />
-      <SaveSelectedBar
-        count={selectedCityIds.size}
+      <YourTripBar
+        stops={selectedStops}
         onSave={onSaveSelected}
+        onReorder={onReorder}
         isSaving={isSavingSelection}
       />
     </section>

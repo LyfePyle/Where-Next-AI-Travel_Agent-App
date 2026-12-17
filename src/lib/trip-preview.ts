@@ -37,10 +37,15 @@ export interface TripPreview {
   originCountry?: string;
   destinationCountry?: string;
   groundTravel?: GroundTravel;
+  exploreStyle?: ExploreStyle;
 }
+
+export type ExploreStyle = 'city_walk' | 'town_stroll' | 'day_outing' | 'none';
 
 export interface StopPreview extends TripPreview {
   destination: string;
+  /** How to explore this city. Missing means the card has not decided yet. */
+  exploreStyle?: ExploreStyle;
 }
 
 export interface MultiStopSuggestionsBlob {
@@ -126,6 +131,16 @@ export function buildTripPreview(src: Record<string, unknown> | null | undefined
 
   const from = str(src.from);
   if (from) p.from = from;
+
+  const exploreStyle = str(src.exploreStyle) ?? str(src.explore_style);
+  if (
+    exploreStyle === 'city_walk' ||
+    exploreStyle === 'town_stroll' ||
+    exploreStyle === 'day_outing' ||
+    exploreStyle === 'none'
+  ) {
+    p.exploreStyle = exploreStyle;
+  }
 
   if (stayLocal) {
     p.tripType = 'stay-local';

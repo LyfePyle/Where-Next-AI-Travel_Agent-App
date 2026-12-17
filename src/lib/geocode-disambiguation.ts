@@ -101,8 +101,8 @@ export function majorityTripCountry(countries: string[]): string | undefined {
  * Resolve the country string to pass into geocoding for a city/stop.
  * Hard overrides (Penang) always win. A stored country wins over siblings.
  * The one exception is a city/country homonym (Liberia stored as "Liberia"
- * beside Costa Rica stops): siblings may still mean the city. With no stored
- * country, siblings fill in, then the ambiguous-city default.
+ * beside Costa Rica stops): siblings may still mean the city. A bare city
+ * with no stored country stays bare so prominence can pick the major place.
  */
 export function resolveGeocodeCountry(
   city: string,
@@ -132,6 +132,7 @@ export function resolveGeocodeCountry(
   }
 
   if (explicit && isLikelyCountryName(explicit)) return explicit;
-  if (fromSiblings) return fromSiblings;
+  // A sibling country must not move a bare city onto a school, building,
+  // or small namesake in that country. Ambiguous towns still use siblings above.
   return explicit || undefined;
 }

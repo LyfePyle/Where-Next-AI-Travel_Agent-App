@@ -22,7 +22,7 @@ const cacheExpiry = new Map<string, number>();
 function cacheKey(city: string, country?: string): string {
   const c = city.trim().toLowerCase();
   const co = (country ?? '').trim().toLowerCase();
-  return co ? `v5|${c}|${co}` : `v5|${c}`;
+  return co ? `v7|${c}|${co}` : `v7|${c}`;
 }
 
 export async function geocodeCity(

@@ -37,7 +37,8 @@ export async function generateStopPreview(
 Output ONLY raw JSON — no markdown.
 Fields: destination (full "City, Country"), description (max 100 chars, unique to THIS city),
 highlights (3 short strings), crowdLevel ("Low"|"Medium"|"High"), seasonality (short phrase),
-hotelBand {min, max, style, area} in USD per night.`;
+hotelBand {min, max, style, area} in USD per night,
+explore_style: "city_walk" for a major city (a 5-8 stop walk), "town_stroll" for a small town (2-4 stops), "day_outing" for an island, beach, or nature place where a walk is the wrong shape, or "none" when there is nothing sensible to route.`;
 
   const user = [
     `City: ${place.trim()}, ${country.trim()}`,

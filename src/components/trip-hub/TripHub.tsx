@@ -617,7 +617,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
       </header>
 
       <div className="sticky top-14 z-30 bg-[#F5F0E8]/95 backdrop-blur-md border-b border-[#EAE3D5]">
-        <div className="max-w-[1440px] mx-auto flex flex-nowrap gap-1 overflow-x-auto px-4 py-2 sm:px-6">
+        <div className="max-w-[1440px] mx-auto flex flex-nowrap gap-1 overflow-x-auto px-4 py-2 pr-16 sm:px-6 lg:pr-6">
           {TABS.map((tab) => {
             const isTabActive = activeTab === tab.id;
             return (
@@ -683,6 +683,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                 tripEndDate={trip.end_date}
                 tripOverviewDescription={tripOverview.description}
                 stopPreviews={stopPreviews}
+                tripId={trip.id}
                 confirmingStopId={confirmingStopId}
                 onConfirmCity={async (nextStops) => {
                   const changed = nextStops.find((stop, i) => stop.city !== stops[i]?.city);

@@ -5,6 +5,8 @@ import ChainedStopsEditor from '@/components/trip-hub/ChainedStopsEditor';
 import PlaceSuggestInput from '@/components/PlaceSuggestInput';
 import { confirmCityKeepingTitle } from '@/lib/place-confirmation';
 import type { PlaceSuggestion } from '@/lib/place-suggest';
+import StopExploreButton from '@/components/trip-hub/StopExploreButton';
+import { geocodeContextForStop } from '@/lib/trip-stops';
 import { getStopPreviewForDestination, type StopPreview } from '@/lib/trip-preview';
 import { nightsLabel } from '@/lib/trip-day-count';
 import { nightsBetween } from '@/lib/trip-stops';
@@ -46,6 +48,7 @@ interface TripHubStopsSectionProps {
   tripEndDate: string;
   tripOverviewDescription?: string;
   stopPreviews: StopPreview[];
+  tripId?: string;
   onConfirmCity?: (stops: TripStop[]) => Promise<void>;
   confirmingStopId?: string | null;
 }
@@ -62,6 +65,7 @@ export default function TripHubStopsSection({
   tripEndDate,
   tripOverviewDescription,
   stopPreviews,
+  tripId,
   onConfirmCity,
   confirmingStopId,
 }: TripHubStopsSectionProps) {
@@ -240,6 +244,15 @@ export default function TripHubStopsSection({
                   {stopPreview.hotelBand.max.toLocaleString()}/night
                   {stopPreview.hotelBand.area ? ` · ${stopPreview.hotelBand.area}` : ''}
                 </div>
+              )}
+              {tripId && !isEditing && stop.city?.trim() && (
+                <StopExploreButton
+                  tripId={tripId}
+                  stopId={stop.id}
+                  city={geocodeContextForStop(stop, stops).city}
+                  country={geocodeContextForStop(stop, stops).country || stop.country || ''}
+                  previewStyle={stopPreview?.exploreStyle}
+                />
               )}
             </div>
             {stopNights > 0 && (

@@ -23,6 +23,7 @@ export type TourStop = {
   lat: number;
   lng: number;
   order: number;
+  book_links?: { partner: string; label: string; url: string }[];
 };
 
 export type WalkingTourState = {

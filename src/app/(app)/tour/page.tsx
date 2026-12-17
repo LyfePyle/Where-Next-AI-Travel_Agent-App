@@ -141,6 +141,21 @@ function TourPageInner() {
         <p className="text-xs md:text-sm font-medium text-amber-900 mb-0.5 md:mb-1">Local tip</p>
         <p className="text-xs md:text-sm text-amber-800">{activeStop.local_tip}</p>
       </div>
+      {activeStop.book_links && activeStop.book_links.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {activeStop.book_links.map((link) => (
+            <a
+              key={link.url}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="wn-btn-outline min-h-[44px] no-underline"
+            >
+              {link.partner}
+            </a>
+          ))}
+        </div>
+      )}
       <a
         href={buildMapsUrl(activeStop.lat, activeStop.lng, activeStop.name)}
         target="_blank"

@@ -1,9 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { createClient } from '@/utils/supabase/client';
 import { geocodeContextForStop } from '@/lib/trip-stops';
 import { placeThingKey, type ThingDetails, type ThingSuggestion } from '@/lib/place-things';
 import { tripDayNumberById } from '@/lib/trip-day-count';
@@ -32,13 +29,6 @@ type DayRow = {
   blockCount: number;
 };
 
-type TourRow = {
-  id: string;
-  city: string | null;
-  country: string | null;
-  title: string | null;
-};
-
 const TIMES: TimeOfDay[] = ['morning', 'afternoon', 'evening'];
 
 function cityOf(stop: TripStop, stops: TripStop[]) {
@@ -56,7 +46,6 @@ export default function TripThingsList({
 }) {
   const [things, setThings] = useState<ThingRow[]>([]);
   const [days, setDays] = useState<DayRow[]>([]);
-  const [tours, setTours] = useState<TourRow[]>([]);
   const [suggestions, setSuggestions] = useState<Record<string, ThingSuggestion[]>>({});
   const [openStops, setOpenStops] = useState<Record<string, boolean>>({});
   const [shown, setShown] = useState<Record<string, boolean>>({});
@@ -71,7 +60,6 @@ export default function TripThingsList({
   const [notice, setNotice] = useState('');
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const router = useRouter();
   const collapse = stops.length > 2;
 
   const dayNumber = useMemo(() => tripDayNumberById(stops, days), [stops, days]);
@@ -89,7 +77,6 @@ export default function TripThingsList({
       }
       setThings(body.things ?? []);
       setDays(body.days ?? []);
-      setTours(body.tours ?? []);
       setSuggestions(body.suggestions ?? {});
       setReady(true);
     }
@@ -146,56 +133,6 @@ export default function TripThingsList({
     if (!body) return;
     setSuggestions((current) => ({ ...current, [body.placeKey]: body.items }));
     setShown((current) => ({ ...current, [stop.id]: true }));
-  }
-
-  async function makeTour(stopId: string, city: string, country: string) {
-    const key = `tour-${stopId}`;
-    setBusy(key);
-    setError('');
-    setNotice('');
-    try {
-      const supabase = createClient();
-      const { data: sessionData } = await supabase.auth.getSession();
-      const accessToken = sessionData?.session?.access_token;
-      if (!accessToken) {
-        setError('Please sign in to make a tour.');
-        return;
-      }
-      const response = await fetch('/api/tour/generate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({ city, country, trip_id: tripId }),
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok || !body?.ok) {
-        setError(typeof body?.error === 'string' ? body.error : 'Could not make that tour. Please try again.');
-        return;
-      }
-      const id = typeof body.data?.id === 'string' ? body.data.id : '';
-      if (!id) {
-        setError('The tour was created but could not be saved. Please try again.');
-        return;
-      }
-      setTours((current) => [
-        ...current,
-        {
-          id,
-          city,
-          country,
-          title: typeof body.data?.title === 'string' ? body.data.title : null,
-        },
-      ]);
-      router.push(
-        `/tour?load=${encodeURIComponent(id)}&trip_id=${encodeURIComponent(tripId)}&city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}`
-      );
-    } catch {
-      setError('Could not make that tour. Please try again.');
-    } finally {
-      setBusy(null);
-    }
   }
 
   async function removeItem(thingId: string) {
@@ -277,15 +214,6 @@ export default function TripThingsList({
         const stopDays = days
           .filter((day) => day.stop_id === stop.id)
           .sort((a, b) => a.day_index - b.day_index);
-        const tour = tours.find((item) => {
-          const sameCity = (item.city || '').trim().toLowerCase() === city.trim().toLowerCase();
-          if (!sameCity) return false;
-          if (!country || !(item.country || '').trim()) return true;
-          return (item.country || '').trim().toLowerCase() === country.trim().toLowerCase();
-        });
-        const tourHref = tour
-          ? `/tour?load=${encodeURIComponent(tour.id)}&trip_id=${encodeURIComponent(tripId)}&city=${encodeURIComponent(city)}&country=${encodeURIComponent(country || '')}`
-          : `/tour?trip_id=${encodeURIComponent(tripId)}&city=${encodeURIComponent(city)}&country=${encodeURIComponent(country || '')}`;
         const ideas = key ? suggestions[key] ?? [] : [];
         const added = new Set(rows.map((item) => item.title.toLowerCase()));
 
@@ -311,24 +239,6 @@ export default function TripThingsList({
 
             {expanded && (
               <div className="mt-3 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm text-ink">Walking tour of {label}</p>
-                  {tour ? (
-                    <Link href={tourHref} className="wn-btn-outline min-h-[44px] no-underline">
-                      Open tour
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      className="wn-btn-outline min-h-[44px]"
-                      disabled={busy === `tour-${stop.id}` || !city || !country}
-                      onClick={() => void makeTour(stop.id, city, country)}
-                    >
-                      {busy === `tour-${stop.id}` ? 'Making…' : 'Make a tour'}
-                    </button>
-                  )}
-                </div>
-
                 {rows.map((thing) => {
                   const onDay = placed(thing);
                   const details = thing.details;

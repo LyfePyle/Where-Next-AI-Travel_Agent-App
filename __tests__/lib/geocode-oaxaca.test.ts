@@ -109,14 +109,34 @@ describe('resolvePlace prominence', () => {
   });
 
   it('keeps george town in Penang rather than a later exact namesake', async () => {
-    mockGeocoders([
-      { name: 'North-East', country: 'MY', state: 'Penang', lat: 5.414, lon: 100.329 },
-      { name: 'George Town', country: 'IN', state: 'Tamil Nadu', lat: 13.092, lon: 80.282 },
-      { name: 'George Town', country: 'AU', state: 'Tasmania', lat: -41.105, lon: 146.824 },
-    ]);
+    mockGeocoders(
+      [
+        { name: 'North-East', country: 'MY', state: 'Penang', lat: 5.414, lon: 100.329 },
+        { name: 'George Town', country: 'IN', state: 'Tamil Nadu', lat: 13.092, lon: 80.282 },
+        { name: 'George Town', country: 'AU', state: 'Tasmania', lat: -41.105, lon: 146.824 },
+      ],
+      [
+        {
+          lat: '5.414',
+          lon: '100.329',
+          name: 'George Town',
+          importance: 0.53,
+          place_rank: 16,
+          class: 'boundary',
+          type: 'administrative',
+          address: {
+            city: 'George Town',
+            state: 'Penang',
+            country: 'Malaysia',
+            country_code: 'my',
+          },
+        },
+      ]
+    );
 
     const result = await resolvePlace('george town');
     expect(result).not.toBeNull();
+    expect(result!.name).toBe('George Town');
     expect(result!.lat).toBeCloseTo(5.41, 1);
     expect(result!.lon).toBeCloseTo(100.33, 1);
     expect(String(result!.countryCode)).toMatch(/my/i);

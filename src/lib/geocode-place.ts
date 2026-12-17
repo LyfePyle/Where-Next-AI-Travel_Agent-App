@@ -19,6 +19,13 @@ export interface GeocodeResult {
   source: 'openweather' | 'nominatim';
 }
 
+/** A geocoder hit plus how prominent and place-like it is. */
+export interface RankedPlace extends GeocodeResult {
+  importance: number;
+  /** City, town, or region. Buildings and institutions are false. */
+  settlement: boolean;
+}
+
 export interface PlaceCandidate extends GeocodeResult {
   score: number;
   /** Admin region from the geocoder (OpenWeather state, Nominatim state). */
@@ -151,6 +158,37 @@ function nameFromNominatim(row: NominatimRow, requested: string): string {
   return match ?? candidates[0] ?? requested;
 }
 
+const REJECTED_CLASSES = new Set([
+  'building',
+  'amenity',
+  'office',
+  'shop',
+  'tourism',
+  'historic',
+  'leisure',
+  'craft',
+  'man_made',
+  'highway',
+  'railway',
+  'aeroway',
+]);
+
+/** City, town, or region. Schools, buildings, and other institutions are dropped. */
+export function isSettlementRow(row: { class?: string; type?: string; place_rank?: number }): boolean {
+  const kind = (row.class || '').toLowerCase();
+  const type = (row.type || '').toLowerCase();
+  if (REJECTED_CLASSES.has(kind)) return false;
+  if (kind === 'place') {
+    return ['city', 'town', 'village', 'municipality', 'hamlet', 'island', 'archipelago', 'borough'].includes(type);
+  }
+  if (kind === 'boundary') {
+    const rank = row.place_rank ?? 30;
+    return (type === 'administrative' || type === 'state') && rank >= 8 && rank <= 18;
+  }
+  if (kind === 'natural' && (type === 'island' || type === 'archipelago')) return true;
+  return false;
+}
+
 function nominatimScore(row: NominatimRow, city: string, country?: string): number {
   let score = 0;
   const placeName = nameFromNominatim(row, city);
@@ -164,7 +202,9 @@ function nominatimScore(row: NominatimRow, city: string, country?: string): numb
   score += Math.max(0, 28 - rank);
 
   const importance = row.importance ?? 0;
-  score += importance * 15;
+  score += importance * 400;
+
+  if (!isSettlementRow(row)) score -= 500;
 
   const addr = row.address;
   if (country && countryMatches(country, addr?.country, addr?.country_code)) {
@@ -184,9 +224,27 @@ function nominatimScore(row: NominatimRow, city: string, country?: string): numb
 }
 
 function pickBestNominatimRow(rows: NominatimRow[], city: string, country?: string): NominatimRow {
-  return rows.reduce((best, row) =>
+  const settlements = rows.filter((row) => isSettlementRow(row));
+  const pool = settlements.length > 0 ? settlements : rows;
+  return pool.reduce((best, row) =>
     nominatimScore(row, city, country) > nominatimScore(best, city, country) ? row : best
   );
+}
+
+/**
+ * A sibling country must not win when it only matched a building or a small
+ * namesake. A real city in the requested country still wins.
+ */
+export function preferProminentPlace(
+  scoped: RankedPlace | null,
+  bare: RankedPlace | null
+): RankedPlace | null {
+  if (!bare) return scoped;
+  if (!scoped) return bare;
+  if (!scoped.settlement && bare.settlement) return bare;
+  if (scoped.settlement && scoped.importance >= 0.35) return scoped;
+  if (bare.settlement && bare.importance > scoped.importance) return bare;
+  return scoped.settlement ? scoped : bare;
 }
 
 interface OpenWeatherHit {
@@ -255,7 +313,12 @@ function toOpenWeatherResult(match: OpenWeatherHit, resolvedCountry?: string): G
   const matchCode = match.country.length === 2 ? match.country : undefined;
   return {
     name: match.name,
-    country: match.country.length === 2 ? resolvedCountry || match.country : match.country,
+    country:
+      match.country.length === 2
+        ? resolvedCountry && resolvedCountry.trim().length > 2
+          ? resolvedCountry
+          : displayCountry(match.country, matchCode)
+        : match.country,
     countryCode: matchCode,
     lat: match.lat,
     lon: match.lon,
@@ -264,7 +327,7 @@ function toOpenWeatherResult(match: OpenWeatherHit, resolvedCountry?: string): G
 }
 
 interface OpenWeatherChoice {
-  picked: GeocodeResult;
+  picked: RankedPlace;
   pickedIndex: number;
   hits: OpenWeatherHit[];
 }
@@ -300,8 +363,13 @@ async function loadOpenWeather(
       return null;
     }
 
+    const picked = toOpenWeatherResult(row, resolvedCountry);
     return {
-      picked: toOpenWeatherResult(row, resolvedCountry),
+      picked: {
+        ...picked,
+        importance: Math.max(0.35, 0.9 - index * 0.15),
+        settlement: true,
+      },
       pickedIndex: index,
       hits: data,
     };
@@ -321,7 +389,7 @@ export async function geocodeOpenWeather(
 export async function geocodeNominatim(
   place: string,
   country?: string
-): Promise<GeocodeResult | null> {
+): Promise<RankedPlace | null> {
   const city = place.trim();
   if (!city) return null;
 
@@ -361,6 +429,8 @@ export async function geocodeNominatim(
       lat: parseFloat(match.lat),
       lon: parseFloat(match.lon),
       source: 'nominatim',
+      importance: match.importance ?? 0,
+      settlement: isSettlementRow(match),
     };
   } catch (err) {
     console.warn(`geocodeNominatim failed for "${query}":`, err);
@@ -384,19 +454,35 @@ function openWeatherAgrees(
  * If our scorer's pick is not OpenWeather's own first hit, cross-check
  * Nominatim and prefer the prominent place when the two disagree.
  */
-export async function resolvePlace(
+async function resolvePlaceOnce(
   place: string,
   country?: string
-): Promise<GeocodeResult | null> {
-  const resolvedCountry = country?.trim() || disambiguatedCountry(place.trim());
+): Promise<RankedPlace | null> {
+  const resolvedCountry = country?.trim() || undefined;
   const ow = await loadOpenWeather(place, resolvedCountry);
   if (!ow || !openWeatherAgrees(ow.picked, resolvedCountry)) {
     return geocodeNominatim(place, resolvedCountry);
   }
 
-  if (ow.pickedIndex === 0) return ow.picked;
+  if (ow.pickedIndex === 0 && namesMatch(place, ow.picked.name)) return ow.picked;
 
   const nomi = await geocodeNominatim(place, resolvedCountry);
+  if (
+    ow.pickedIndex === 0 &&
+    nomi &&
+    nomi.settlement &&
+    namesMatch(place, nomi.name) &&
+    distanceKm(ow.picked, nomi) <= SAME_PLACE_KM
+  ) {
+    return {
+      ...ow.picked,
+      name: nomi.name,
+      country: nomi.country || ow.picked.country,
+      countryCode: nomi.countryCode || ow.picked.countryCode,
+      importance: Math.max(ow.picked.importance, nomi.importance),
+    };
+  }
+  if (ow.pickedIndex === 0) return ow.picked;
   if (!nomi) return ow.picked;
   if (
     resolvedCountry &&
@@ -410,8 +496,31 @@ export async function resolvePlace(
   const nearer = ow.hits
     .filter((hit) => distanceKm(hit, nomi) <= SAME_PLACE_KM)
     .sort((a, b) => distanceKm(a, nomi) - distanceKm(b, nomi))[0];
-  if (nearer) return toOpenWeatherResult(nearer, resolvedCountry);
+  if (nearer) {
+    return {
+      ...toOpenWeatherResult(nearer, resolvedCountry),
+      importance: 0.55,
+      settlement: true,
+    };
+  }
   return nomi;
+}
+
+/**
+ * A bare city resolves to the most prominent city, town, or region.
+ * A passed-in country is kept when it is itself a real settlement. It cannot
+ * replace that city with a building or a small namesake.
+ */
+export async function resolvePlace(
+  place: string,
+  country?: string
+): Promise<GeocodeResult | null> {
+  const hard = disambiguatedCountry(place.trim());
+  const scopedCountry = hard || country?.trim() || undefined;
+  const scoped = await resolvePlaceOnce(place, scopedCountry);
+  if (hard || !country?.trim()) return scoped;
+  const bare = await resolvePlaceOnce(place, undefined);
+  return preferProminentPlace(scoped, bare);
 }
 
 async function searchOpenWeatherCandidates(

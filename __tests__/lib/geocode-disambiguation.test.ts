@@ -113,6 +113,17 @@ describe('mixed-country trips keep each stop’s country', () => {
   });
 });
 
+describe('bare cities stay prominent', () => {
+  it('does not give Vienna the country of a Budapest sibling', () => {
+    expect(resolveGeocodeCountry('Vienna', undefined, ['Hungary', 'Hungary'])).toBeUndefined();
+    const enriched = enrichStopCountries([
+      stop('Budapest', 'Hungary'),
+      stop('Vienna'),
+    ]);
+    expect(enriched[1].country).toBeUndefined();
+  });
+});
+
 describe('hard overrides still win', () => {
   it('forces Penang to Malaysia even if a sibling says otherwise', () => {
     expect(resolveGeocodeCountry('Penang', 'Indonesia', ['Indonesia'])).toBe(

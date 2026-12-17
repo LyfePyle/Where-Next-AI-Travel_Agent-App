@@ -9,7 +9,8 @@ import {
   fingerprintFromStopsJson,
   suggestionPlaceFields,
 } from '@/lib/trip-stops';
-import { buildMultiStopSuggestionsBlobAsync, isStoredSuggestionsEmpty } from '@/lib/trip-preview';
+import { buildMultiStopSuggestionsBlobAsync, isMultiStopBlob, isStoredSuggestionsEmpty } from '@/lib/trip-preview';
+import { rememberExploreStyles } from '@/lib/explore-remember';
 import { confirmUnpinnedStops } from '@/lib/confirm-stops-at-save';
 import { insertTripRow, tripContextColumns, type HomePlace } from '@/lib/trip-context';
 import { isStayLocalTripType, parseLocalRange } from '@/lib/stay-local';
@@ -266,6 +267,15 @@ export async function POST(request: NextRequest) {
       stops,
       body
     );
+    if (isMultiStopBlob(suggestionsBlob)) {
+      await rememberExploreStyles(
+        stops.map((stop, index) => ({
+          city: stop.city,
+          country: stop.country,
+          style: suggestionsBlob.stopPreviews[index]?.exploreStyle,
+        }))
+      );
+    }
 
     const preferences =
       body.additionalDetails || body.additional_details || body.details

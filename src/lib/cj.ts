@@ -28,3 +28,18 @@ export function cjDeepLink(
   if (!DIGITS.test(pid) || !DIGITS.test(aid)) return targetUrl;
   return `https://www.jdoqocy.com/click-${pid}-${aid}?url=${encodeURIComponent(targetUrl)}`;
 }
+
+/** Booking.com United Kingdom evergreen. Deep-link with ?url=. */
+export const CJ_BOOKING_UK = 'https://www.jdoqocy.com/click-101760865-15734754';
+/** World Nomads evergreen. No destination url= parameter. */
+export const CJ_WORLD_NOMADS = 'https://www.jdoqocy.com/click-101760865-15736546';
+/** Carla homepage evergreen. No deep link until one is confirmed. */
+export const CJ_CARLA = 'https://www.jdoqocy.com/click-101760865-17094338';
+
+/** Add sid to a CJ click URL. Leaves other query params, including url=, as they are. */
+export function cjTrackedClick(clickUrl: string, sid?: string | null): string {
+  const url = new URL(clickUrl);
+  const value = sid?.trim();
+  if (value) url.searchParams.set('sid', value);
+  return url.toString();
+}

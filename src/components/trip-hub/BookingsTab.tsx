@@ -52,7 +52,8 @@ function partnerButtons(
   tripId: string,
   tripType?: string,
   destinationCountry?: string | null,
-  showAviasales?: boolean
+  showAviasales?: boolean,
+  kids = 0
 ) {
   if (!item.link || !item.destination) return null;
   const shared = {
@@ -70,10 +71,24 @@ function partnerButtons(
         <AffiliateLink {...shared} type="hotels" partner="expedia" className="bookings-menu-item">
           Expedia
         </AffiliateLink>
-        <AffiliateLink {...shared} type="hotels" partner="booking" className="bookings-menu-item">
+        <AffiliateLink {...shared} type="hotels" partner="booking" kids={kids} className="bookings-menu-item">
           Booking.com
         </AffiliateLink>
       </>
+    );
+  }
+  if (item.link === 'cars') {
+    return (
+      <AffiliateLink {...shared} type="cars" partner="carla" className="bookings-menu-item">
+        Carla
+      </AffiliateLink>
+    );
+  }
+  if (item.link === 'insurance') {
+    return (
+      <AffiliateLink {...shared} type="insurance" partner="worldnomads" className="bookings-menu-item">
+        World Nomads
+      </AffiliateLink>
     );
   }
   if (item.link === 'flights') {
@@ -451,9 +466,13 @@ export default function BookingsTab({
                           ? 'Flights'
                           : item.kind === 'ferry'
                             ? 'Ferry'
-                            : item.kind === 'activity'
-                              ? 'Activity'
-                              : 'Your booking'}
+                            : item.kind === 'car'
+                              ? 'Car'
+                              : item.kind === 'insurance'
+                                ? 'Insurance'
+                                : item.kind === 'activity'
+                                  ? 'Activity'
+                                  : 'Your booking'}
                     </div>
                     <h2 className="bookings-title">{item.title}</h2>
                     {item.subtitle && <p className="bookings-sub">{item.subtitle}</p>}
@@ -503,7 +522,7 @@ export default function BookingsTab({
                       </button>
                       {findKey === item.itemKey && (
                         <div className="bookings-popover is-find" role="menu">
-                          {partnerButtons(item, tripId, tripType, esimCountry, showAviasales)}
+                          {partnerButtons(item, tripId, tripType, esimCountry, showAviasales, kids)}
                         </div>
                       )}
                     </div>

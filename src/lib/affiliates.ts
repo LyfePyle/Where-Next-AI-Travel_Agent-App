@@ -16,7 +16,7 @@
  */
 
 import { analyticsOptInGranted } from '@/lib/analytics-consent';
-import { cjDeepLink, cjPublisherId } from '@/lib/cj';
+import { CJ_BOOKING_UK, CJ_CARLA, CJ_WORLD_NOMADS, cjDeepLink, cjPublisherId } from '@/lib/cj';
 import { airaloLink, klookLink } from '@/lib/travelpayouts';
 
 const IDS = {
@@ -122,27 +122,40 @@ export function expediaHotelLink(
   return expediaLink('hotels', `Hotels in ${dest}`, '🏨', url);
 }
 
+/** Booking.com city search. Dates are added only when both are real. */
+export function bookingSearchUrl(
+  dest: string,
+  checkIn = '',
+  checkOut = '',
+  adults = 2,
+  children = 0
+): string {
+  const p = new URLSearchParams();
+  p.set('ss', dest.trim());
+  if (isIsoDate(checkIn) && isIsoDate(checkOut)) {
+    p.set('checkin', checkIn);
+    p.set('checkout', checkOut);
+  }
+  if (adults > 0) p.set('group_adults', String(adults));
+  if (children >= 0) p.set('group_children', String(children));
+  return `https://www.booking.com/searchresults.html?${p.toString()}`;
+}
+
 export function bookingHotelLink(
   dest: string,
   checkIn: string,
   checkOut: string,
-  adults = 2
+  adults = 2,
+  children = 0
 ): AffiliateLink {
-  const p = new URLSearchParams({
-    ss: dest,
-    checkin: checkIn,
-    checkout: checkOut,
-    group_adults: String(adults),
-    label: 'where-next',
-  });
-  if (IDS.booking) p.set('aid', IDS.booking);
+  const target = bookingSearchUrl(dest, checkIn, checkOut, adults, children);
   return {
     type: 'hotels',
     partner: 'Booking.com',
     label: `Hotels in ${dest}`,
     sublabel: 'via Booking.com',
     emoji: '🏨',
-    url: `https://www.booking.com/search.html?${p}`,
+    url: `${CJ_BOOKING_UK}?url=${encodeURIComponent(target)}`,
   };
 }
 
@@ -296,7 +309,7 @@ export function expediaCarLink(
   return expediaLink('cars', `Car hire in ${dest}`, '🚗', url);
 }
 
-/** Insurance has no destination search on Expedia — Canada homepage until World Nomads. */
+/** Expedia insurance homepage. Bookings uses the World Nomads CJ link instead. */
 export function expediaInsuranceLink(dest: string): AffiliateLink {
   return expediaLink(
     'insurance',
@@ -329,23 +342,29 @@ export function rentalcarsLink(
 
 // Insurance
 export function worldNomadsLink(
-  dest: string,
-  startDate: string,
-  endDate: string
+  _dest: string,
+  _startDate: string,
+  _endDate: string
 ): AffiliateLink {
-  const p = new URLSearchParams({
-    to: dest,
-    departure: startDate,
-    return: endDate,
-  });
-  if (IDS.worldnomads) p.set('affiliate', IDS.worldnomads);
   return {
     type: 'insurance',
     partner: 'World Nomads',
-    label: `Travel insurance for ${dest}`,
+    label: 'Travel insurance',
     sublabel: 'via World Nomads',
     emoji: '🛡️',
-    url: `https://www.worldnomads.com/travel-insurance/?${p}`,
+    url: CJ_WORLD_NOMADS,
+  };
+}
+
+/** Carla's evergreen link opens the rentcarla.com homepage. No deep link. */
+export function carlaRentalLink(): AffiliateLink {
+  return {
+    type: 'cars',
+    partner: 'Carla',
+    label: 'Rent a car',
+    sublabel: 'via Carla',
+    emoji: '🚗',
+    url: CJ_CARLA,
   };
 }
 
@@ -415,9 +434,7 @@ export function insuranceLink(
   startDate: string,
   endDate: string
 ): AffiliateLink {
-  return IDS.worldnomads
-    ? worldNomadsLink(dest, startDate, endDate)
-    : expediaInsuranceLink(dest);
+  return worldNomadsLink(dest, startDate, endDate);
 }
 
 /**
@@ -460,19 +477,23 @@ export function linkForBookPartner(
     startDate?: string;
     endDate?: string;
     adults?: number;
+    children?: number;
     origin?: string;
   }
 ): AffiliateLink | null {
   const dest = args.destination.trim();
-  if (!dest) return null;
+  if (!dest && !(args.type === 'cars' && slug === 'carla') && !(args.type === 'insurance' && slug === 'worldnomads')) {
+    return null;
+  }
   const adults = args.adults ?? 2;
+  const children = args.children ?? 0;
   const start = args.startDate ?? '';
   const end = args.endDate ?? '';
   switch (`${args.type}:${slug}`) {
     case 'hotels:expedia':
       return expediaHotelLink(dest, start, end, adults);
     case 'hotels:booking':
-      return bookingHotelLink(dest, start, end, adults);
+      return bookingHotelLink(dest, start, end, adults, children);
     case 'tours:viator':
       return viatorLink(dest);
     case 'tours:klook':
@@ -485,6 +506,8 @@ export function linkForBookPartner(
       return gygLink(dest);
     case 'experiences:expedia':
       return expediaActivityLink(dest);
+    case 'cars:carla':
+      return carlaRentalLink();
     case 'cars:expedia':
       return expediaCarLink(dest, start, end);
     case 'cars:rentalcars':

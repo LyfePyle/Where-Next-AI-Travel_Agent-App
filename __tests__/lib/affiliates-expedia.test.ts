@@ -1,12 +1,15 @@
 import {
   bookingHotelLink,
+  carlaRentalLink,
   expediaCarLink,
   expediaFlightLink,
   expediaHotelLink,
   expediaTourLink,
   skyscannerFlightLink,
   viatorLink,
+  worldNomadsLink,
 } from '@/lib/affiliates';
+import { cjTrackedClick } from '@/lib/cj';
 
 /** CJ wraps the expedia.ca page in ?url=. Tests assert on that inner page. */
 function expediaPage(url: string): URL {
@@ -115,8 +118,11 @@ describe('expediaTourLink / expediaCarLink', () => {
 describe('other partners are unchanged', () => {
   it('Booking.com still uses ss=, Viator still uses searchResults?text=, Skyscanner still uses path slugs', () => {
     const booking = bookingHotelLink('Bali', '2026-10-01', '2026-10-08', 2);
-    expect(booking.url).toContain('booking.com/search.html');
+    expect(booking.url).toContain('https://www.jdoqocy.com/click-101760865-15734754?url=');
     expect(destParam(booking.url, 'ss')).toBe('Bali');
+    expect(new URL(decodeURIComponent(new URL(booking.url).searchParams.get('url') || '')).pathname).toBe(
+      '/searchresults.html'
+    );
 
     const viator = viatorLink('Bali');
     expect(viator.url).toContain('viator.com/searchResults/all');
@@ -130,5 +136,36 @@ describe('other partners are unchanged', () => {
       2
     );
     expect(sky.url).toContain('skyscanner.net/transport/flights/vancouver/bangkok/');
+  });
+
+  it('wraps a dated Booking.com search and leaves dates off when they are missing', () => {
+    const dated = bookingHotelLink('Budapest, Hungary', '2027-09-17', '2027-09-26', 2, 0);
+    const outer = new URL(dated.url);
+    expect(`${outer.origin}${outer.pathname}`).toBe('https://www.jdoqocy.com/click-101760865-15734754');
+    expect(destParam(dated.url, 'ss')).toBe('Budapest, Hungary');
+    expect(destParam(dated.url, 'checkin')).toBe('2027-09-17');
+    expect(destParam(dated.url, 'checkout')).toBe('2027-09-26');
+    expect(destParam(dated.url, 'group_adults')).toBe('2');
+    expect(destParam(dated.url, 'group_children')).toBe('0');
+    expect(destParam(dated.url, 'no_rooms')).toBeNull();
+
+    const cityOnly = bookingHotelLink('Budapest, Hungary', '', '', 2, 0);
+    expect(destParam(cityOnly.url, 'ss')).toBe('Budapest, Hungary');
+    expect(destParam(cityOnly.url, 'checkin')).toBeNull();
+    expect(destParam(cityOnly.url, 'checkout')).toBeNull();
+  });
+
+  it('sends World Nomads and Carla to their click URLs with no deep-link url', () => {
+    const insurance = new URL(worldNomadsLink('Budapest', '2027-09-17', '2027-09-26').url);
+    expect(`${insurance.origin}${insurance.pathname}`).toBe('https://www.jdoqocy.com/click-101760865-15736546');
+    expect(insurance.searchParams.get('url')).toBeNull();
+
+    const car = new URL(carlaRentalLink().url);
+    expect(`${car.origin}${car.pathname}`).toBe('https://www.jdoqocy.com/click-101760865-17094338');
+    expect(car.searchParams.get('url')).toBeNull();
+
+    const tracked = new URL(cjTrackedClick(insurance.toString(), 'cb1dae68-31c1-4f12-9826-c6cbfc86d298'));
+    expect(tracked.searchParams.get('sid')).toBe('cb1dae68-31c1-4f12-9826-c6cbfc86d298');
+    expect(tracked.searchParams.get('url')).toBeNull();
   });
 });

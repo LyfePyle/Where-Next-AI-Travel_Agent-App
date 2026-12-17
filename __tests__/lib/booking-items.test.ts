@@ -79,7 +79,7 @@ describe('booking rows', () => {
       ],
     });
 
-    expect(rows.map((row) => row.kind)).toEqual(['stay', 'flights', 'flights', 'activity']);
+    expect(rows.map((row) => row.kind)).toEqual(['stay', 'flights', 'flights', 'insurance', 'activity']);
     expect(rows[0].title).toBe('Stay in Lucerne, Switzerland');
     expect(rows[0].subtitle).toContain('3 nights');
     expect(rows[0].subtitle).toContain('2 adults');
@@ -114,7 +114,8 @@ describe('booking rows', () => {
       stayLocal: 'in-town',
       days: [],
     });
-    expect(local.map((row) => row.kind)).toEqual([]);
+    expect(local.map((row) => row.kind)).toEqual(['insurance']);
+    expect(local.some((row) => row.kind === 'stay')).toBe(false);
 
     const unknownHome = deriveBookingItems({
       stops: [swissStop()],
@@ -122,10 +123,10 @@ describe('booking rows', () => {
       kids: 0,
       days: [],
     });
-    expect(unknownHome.map((row) => row.kind)).toEqual(['stay']);
+    expect(unknownHome.map((row) => row.kind)).toEqual(['stay', 'insurance']);
   });
 
-  it('books a ferry, skips a drive, and flies only through the gateway airport', () => {
+  it('books a ferry, a drive as a car rental, and flies only through the gateway airport', () => {
     const island = deriveBookingItems({
       stops: [
         {
@@ -168,7 +169,9 @@ describe('booking rows', () => {
         },
       ],
     });
-    expect(island.map((row) => row.kind)).toEqual(['stay', 'stay', 'ferry', 'ferry', 'activity']);
+    expect(island.map((row) => row.kind)).toEqual(['stay', 'stay', 'ferry', 'car', 'ferry', 'insurance', 'activity']);
+    expect(island.find((row) => row.kind === 'car')?.title).toBe('Rent a car');
+    expect(island.find((row) => row.kind === 'car')?.link).toBe('cars');
     expect(island.some((row) => row.kind === 'flights')).toBe(false);
     expect(island.filter((row) => row.kind === 'ferry').map((row) => row.title)).toEqual([
       'BC Ferries Tsawwassen→Swartz Bay',
@@ -226,7 +229,55 @@ describe('booking rows', () => {
     expect(flights[0].title).toBe('Flights from Calgary (YYC)');
     expect(flights[0].destination).toBe('Calgary');
     expect(flights[0].title).not.toMatch(/National Park/);
+    expect(banff.filter((row) => row.kind === 'car')).toHaveLength(0);
+    expect(banff.filter((row) => row.kind === 'insurance')).toHaveLength(1);
     expect(banff.find((row) => row.kind === 'activity')?.title).toBe('Banff Upper Hot Springs');
+  });
+
+  it('rents a car between stops and skips a drive that starts at home', () => {
+    const stops = [
+      {
+        id: 'bud',
+        destination: 'Budapest, Hungary',
+        city: 'Budapest',
+        country: 'Hungary',
+        startDate: '2027-09-17',
+        endDate: '2027-09-26',
+      },
+      {
+        id: 'bra',
+        destination: 'Bratislava, Slovensko',
+        city: 'Bratislava',
+        country: 'Slovakia',
+        startDate: '2027-09-26',
+        endDate: '2027-10-05',
+      },
+      {
+        id: 'vie',
+        destination: 'Vienna, Austria',
+        city: 'Vienna',
+        country: 'Austria',
+        startDate: '2027-10-05',
+        endDate: '2027-10-15',
+      },
+    ];
+    const context = resolveTripContext({
+      originLabel: 'Vancouver, British Columbia, Canada',
+      stops,
+    });
+    const rows = deriveBookingItems({
+      stops,
+      adults: 2,
+      kids: 0,
+      origin: 'Vancouver, British Columbia, Canada',
+      days: [],
+      storedLegs: context.legs,
+    });
+    const cars = rows.filter((row) => row.kind === 'car');
+    expect(context.legs[0]?.fromLabel.startsWith('Vancouver')).toBe(true);
+    expect(context.legs[0]?.mode).toBe('drive');
+    expect(cars.map((row) => row.destination)).toEqual(['Bratislava', 'Vienna']);
+    expect(cars.every((row) => row.link === 'cars' && row.title === 'Rent a car')).toBe(true);
   });
 
   it('keeps a custom row and a booked stay with its file', () => {
@@ -277,7 +328,7 @@ describe('booking rows', () => {
       },
     ]);
     expect(rows.some((row) => row.itemKey.startsWith('prep:'))).toBe(false);
-    expect(rows.map((row) => row.kind)).toEqual(['stay', 'custom']);
+    expect(rows.map((row) => row.kind)).toEqual(['stay', 'insurance', 'custom']);
     expect(rows.filter((row) => row.status === 'booked')).toHaveLength(2);
   });
 
@@ -288,6 +339,8 @@ describe('booking rows', () => {
     expect(isAllowedItemKey('flights:banff-home')).toBe(true);
     expect(isAllowedItemKey('ferry:home→vic')).toBe(false);
     expect(isAllowedItemKey('prep:passport')).toBe(true);
+    expect(isAllowedItemKey('insurance')).toBe(true);
+    expect(isAllowedItemKey('car:home-banff')).toBe(true);
     expect(isAllowedItemKey('custom:not-a-uuid')).toBe(false);
   });
 });

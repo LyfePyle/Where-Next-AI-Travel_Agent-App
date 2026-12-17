@@ -2,7 +2,9 @@
  * Rows for the Bookings tab.
  *
  * Travel rows follow each leg: a flight only when that leg is Fly, a plain
- * BC Ferries link when it is Ferry, and nothing when it is Drive. A local
+ * BC Ferries link when it is Ferry, and a Carla car row when a Drive starts
+ * at a stop. A drive that starts at home is their own car.
+ * Travel insurance is one World Nomads row per trip. A local
  * trip has no hotel row. A block becomes an activity row only when it is
  * marked book_ahead. Plans written before that flag use a small rule: a hike,
  * walk, viewpoint, or park stays off the list, and a tour, garden, or hot
@@ -31,15 +33,15 @@ const UUID =
   '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
 const ITEM_KEY = new RegExp(
-  `^(stay:[A-Za-z0-9_-]{1,80}|flights(?::[A-Za-z0-9_-]{1,80})?|ferry:[A-Za-z0-9_-]{1,80}|activity:[A-Za-z0-9_-]{1,80}:[A-Za-z0-9_-]{1,80}|prep:[a-z0-9-]{1,40}|custom:${UUID})$`
+  `^(stay:[A-Za-z0-9_-]{1,80}|flights(?::[A-Za-z0-9_-]{1,80})?|ferry:[A-Za-z0-9_-]{1,80}|car:[A-Za-z0-9_-]{1,80}|activity:[A-Za-z0-9_-]{1,80}:[A-Za-z0-9_-]{1,80}|insurance|prep:[a-z0-9-]{1,40}|custom:${UUID})$`
 );
 
 /** Schedule lookup only. Where Next does not earn a commission on this link. */
 export const BC_FERRIES_URL = 'https://www.bcferries.com/';
 
 export type BookingStatus = 'to_book' | 'booked' | 'done';
-export type BookingKind = 'stay' | 'flights' | 'ferry' | 'activity' | 'custom';
-export type BookingLink = 'hotels' | 'flights' | 'tours' | 'ferry';
+export type BookingKind = 'stay' | 'flights' | 'ferry' | 'car' | 'insurance' | 'activity' | 'custom';
+export type BookingLink = 'hotels' | 'flights' | 'tours' | 'ferry' | 'cars' | 'insurance';
 
 export interface ItineraryDayInput {
   id: string;
@@ -175,6 +177,13 @@ function shortPlace(label: string): string {
   return label.split(',')[0]?.trim() || label.trim();
 }
 
+/** A drive out of the home city uses the traveller's own car. */
+function driveStartsAtHome(fromLabel: string, origin?: string): boolean {
+  const home = shortPlace(origin ?? '').toLowerCase();
+  const from = shortPlace(fromLabel).toLowerCase();
+  return Boolean(home && from && home === from);
+}
+
 function flightCopy(leg: TripLeg): { title: string; destination: string } {
   const to = recognizePlace(leg.toLabel);
   const from = recognizePlace(leg.fromLabel);
@@ -273,6 +282,25 @@ export function deriveBookingItems(input: {
       flyCount += 1;
       continue;
     }
+    if (leg.mode === 'drive') {
+      if (driveStartsAtHome(leg.fromLabel, input.origin)) continue;
+      const place = shortPlace(leg.toLabel) || shortPlace(leg.fromLabel);
+      items.push(
+        blankItem({
+          itemKey: `car:${safeLegToken(leg.id)}`,
+          kind: 'car',
+          title: 'Rent a car',
+          subtitle: [leg.note, tripDates, who].filter(Boolean).join(' · '),
+          destination: place || 'your trip',
+          startDate: first?.startDate || undefined,
+          endDate: (last?.endDate || first?.endDate) || undefined,
+          adults,
+          origin: input.origin,
+          link: 'cars',
+        })
+      );
+      continue;
+    }
     if (leg.mode !== 'ferry') continue;
     const route =
       leg.note.trim() || `Ferry from ${shortPlace(leg.fromLabel)} to ${shortPlace(leg.toLabel)}`;
@@ -289,6 +317,23 @@ export function deriveBookingItems(input: {
         origin: input.origin,
         link: 'ferry',
         href: BC_FERRIES_URL,
+      })
+    );
+  }
+
+  if (first) {
+    items.push(
+      blankItem({
+        itemKey: 'insurance',
+        kind: 'insurance',
+        title: 'Travel insurance',
+        subtitle: [tripDates, who].filter(Boolean).join(' · '),
+        destination: displayPlaceName(first),
+        startDate: first.startDate || undefined,
+        endDate: (last?.endDate || first.endDate) || undefined,
+        adults,
+        origin: input.origin,
+        link: 'insurance',
       })
     );
   }

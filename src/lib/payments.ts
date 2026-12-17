@@ -20,6 +20,7 @@ export interface AffiliateRedirectParams {
   startDate?: string;
   endDate?: string;
   adults?: number;
+  kids?: number;
   origin?: string;
   tripId?: string;
   /** Optional. Hotels: expedia | booking. Tours: viator | klook. Flights: aviasales. eSIM: airalo. */
@@ -47,6 +48,7 @@ export function buildAffiliateRedirectUrl(
   if (params.startDate) sp.set('startDate', params.startDate);
   if (params.endDate) sp.set('endDate', params.endDate);
   if (params.adults != null) sp.set('adults', String(params.adults));
+  if (params.kids != null) sp.set('kids', String(params.kids));
   if (params.origin) sp.set('origin', params.origin);
   if (params.tripId) sp.set('tripId', params.tripId);
   if (params.partner) sp.set('partner', params.partner);

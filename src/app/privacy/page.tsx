@@ -133,8 +133,9 @@ export default function PrivacyPage() {
       <LegalSection heading="5. Affiliate links">
         <p>
           Where Next may earn a commission when you book through partner links. The partners we link to are Expedia
-          (including Expedia Canada through Commission Junction), Viator, and, through Travelpayouts, Klook, Airalo
-          and Aviasales. Hotel links can also open Booking.com. We log that a booking link was clicked (partner,
+          (including Expedia Canada through Commission Junction), Booking.com, World Nomads, and Carla through
+          Commission Junction, Viator, and, through Travelpayouts, Klook, Airalo and Aviasales. We log that a
+          booking link was clicked (partner,
           page and trip) so we can see what&apos;s useful; we don&apos;t receive your payment or booking details.
           When you click a partner link, that site may use cookies to record that you came from Where Next. Anything
           you book is governed by that site&apos;s own terms and privacy policy.

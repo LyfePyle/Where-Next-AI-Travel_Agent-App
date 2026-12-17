@@ -11,6 +11,7 @@ import {
   linkForBookPartner,
   type AffiliateType,
 } from '@/lib/affiliates';
+import { cjTrackedClick } from '@/lib/cj';
 import { resolveBookableDestination } from '@/lib/bookable-place';
 import { airaloLink, aviasalesTrackedLink, DEFAULT_FLIGHT_ORIGIN } from '@/lib/travelpayouts';
 import {
@@ -21,6 +22,16 @@ import {
 } from '@/lib/affiliate-clicks';
 
 export const dynamic = 'force-dynamic';
+
+function cjClickSid(url: string, tripId: string | null, page: string | null): string {
+  try {
+    const host = new URL(url).hostname;
+    if (host !== 'www.jdoqocy.com' && host !== 'jdoqocy.com') return url;
+  } catch {
+    return url;
+  }
+  return cjTrackedClick(url, tripId || page || 'where-next');
+}
 
 async function logClick(params: {
   tripId: string | null;
@@ -73,6 +84,7 @@ export async function GET(req: NextRequest) {
   const startDate = sp.get('startDate') ?? '';
   const endDate = sp.get('endDate') ?? startDate;
   const adults = parseInt(sp.get('adults') ?? '2', 10);
+  const children = parseInt(sp.get('kids') ?? '0', 10);
   const origin = sp.get('origin') ?? DEFAULT_FLIGHT_ORIGIN;
   const tripIdRaw = sp.get('tripId');
   const tripId = isValidTripId(tripIdRaw) ? tripIdRaw : null;
@@ -111,6 +123,7 @@ export async function GET(req: NextRequest) {
         startDate,
         endDate,
         adults,
+        children: Number.isFinite(children) ? children : 0,
         origin,
       });
       link = specific ?? undefined;
@@ -144,16 +157,18 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'unknown partner' }, { status: 400 });
   }
 
+  const partnerUrl = cjClickSid(link.url, tripId, page);
+
   // A failed log must not stop the partner redirect.
   await logClick({
     tripId,
     itemType: toItemType(type),
     partner: link.partner,
-    url: link.url,
+    url: partnerUrl,
     tripType,
     page,
     destination: destinationStored,
   });
 
-  return NextResponse.redirect(link.url);
+  return NextResponse.redirect(partnerUrl);
 }

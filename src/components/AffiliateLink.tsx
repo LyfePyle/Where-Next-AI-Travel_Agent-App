@@ -17,6 +17,7 @@ export interface AffiliateLinkProps {
   startDate?: string;
   endDate?: string;
   adults?: number;
+  kids?: number;
   origin?: string;
   tripId?: string;
   /** single | multi-city | multi-country | stay-local */
@@ -39,6 +40,7 @@ export default function AffiliateLink({
   startDate,
   endDate,
   adults,
+  kids,
   origin,
   tripId,
   tripType,
@@ -56,6 +58,7 @@ export default function AffiliateLink({
     startDate,
     endDate,
     adults,
+    kids,
     origin,
     tripId,
     partner,

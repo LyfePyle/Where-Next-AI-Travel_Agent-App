@@ -755,7 +755,7 @@ export default function NewHomePage() {
               </div>
               <h3 className="font-serif font-medium text-2xl lg:text-3xl text-ink mb-4 lg:mb-6">Book when you&apos;re ready</h3>
               <p className="text-base lg:text-lg text-body leading-relaxed mb-6 lg:mb-8 flex-grow">
-                We link out to Expedia, Booking.com, Viator, and Klook — we don&apos;t sell tickets or rooms ourselves.
+                We link out to Expedia, Booking.com, Viator, Klook, World Nomads, and Carla — we don&apos;t sell tickets or rooms ourselves.
               </p>
               <div className="flex justify-center mt-auto">
                 <Link href="/plan-trip" className="wn-btn min-h-[44px] inline-flex items-center justify-center w-48 h-12 px-6 py-3">

@@ -62,8 +62,9 @@ export default function TermsPage() {
 
       <LegalSection heading="4. Bookings and affiliate links">
         <p>
-          Where Next links to Expedia (including Expedia Canada through Commission Junction), Viator, and, through
-          Travelpayouts, Klook, Airalo and Aviasales. Hotel links can also open Booking.com. We may earn a
+          Where Next links to Expedia (including Expedia Canada through Commission Junction), Booking.com, World
+          Nomads, and Carla through Commission Junction, Viator, and, through Travelpayouts, Klook, Airalo and
+          Aviasales. We may earn a
           commission when you book through these links, at no extra cost to you. Any booking you make is a contract
           between you and that provider, under its terms, prices and cancellation rules. We aren&apos;t responsible
           for their products, services, availability or customer support.

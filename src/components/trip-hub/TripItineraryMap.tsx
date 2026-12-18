@@ -96,10 +96,8 @@ export default function TripItineraryMap({
 
   const selectedNumber = selectedDay ? dayNumber.get(selectedDay.id) : null;
   const subtitle = selectedDay
-    ? `${shortStopLabel(selectedStop ?? { destination: '' })} · Day ${selectedNumber ?? selectedDay.day_index}`
-    : selectedStop
-      ? shortStopLabel(selectedStop)
-      : '';
+    ? `Day ${selectedNumber ?? selectedDay.day_index}`
+    : '';
 
   return (
     <div className="wn-card" style={{ marginBottom: 20, padding: 0, overflow: 'hidden' }}>

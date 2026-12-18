@@ -107,7 +107,7 @@ export default function TripGettingThere({
           <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
             {legs.map((leg) => (
               <li key={leg.id} style={{ borderTop: '1px solid #EAE3D5', paddingTop: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                <div className="wn-leg-row">
                   <div style={{ fontSize: 14, fontWeight: 600, color: '#1C1917' }}>
                     {leg.fromLabel.split(',')[0]} → {leg.toLabel.split(',')[0]}
                   </div>
@@ -134,7 +134,6 @@ export default function TripGettingThere({
                     </select>
                   </label>
                 </div>
-                <p style={{ margin: '6px 0 0', fontSize: 13, color: '#57534E' }}>{leg.note}</p>
               </li>
             ))}
           </ul>

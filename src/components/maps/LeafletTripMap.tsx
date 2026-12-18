@@ -221,12 +221,13 @@ export default function LeafletTripMap({
   if (!isPoints && visiblePins.length === 0) return null;
 
   return (
+    <div style={{ position: 'relative' }}>
     <MapContainer
       center={center}
       zoom={isPoints ? 13 : mode === 'single' ? 11 : 5}
       style={{ height, width: '100%', borderRadius: 8, zIndex: 0 }}
       scrollWheelZoom={false}
-      attributionControl
+      attributionControl={false}
     >
       <TileLayer url={ENGLISH_TILES} attribution={OSM_ATTRIBUTION} />
       <MapViewport positions={positions} mode={isPoints ? 'points' : mode === 'single' ? 'single' : 'route'} />
@@ -299,5 +300,49 @@ export default function LeafletTripMap({
         />
       )}
     </MapContainer>
+    <MapCredit />
+    </div>
+  );
+}
+
+function MapCredit() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ position: 'absolute', right: 8, bottom: 8, zIndex: 500, maxWidth: 'calc(100% - 16px)' }}>
+      {open && (
+        <p
+          style={{
+            margin: '0 0 6px',
+            padding: '8px 10px',
+            background: 'rgba(255,255,255,.95)',
+            borderRadius: 8,
+            fontSize: 11,
+            lineHeight: 1.4,
+            color: '#44403C',
+          }}
+        >
+          Tiles © Esri — Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCAN, Esri Japan, METI,
+          Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, © OpenStreetMap contributors
+        </p>
+      )}
+      <button
+        type="button"
+        aria-label="Map credits"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        style={{
+          float: 'right',
+          width: 28,
+          height: 28,
+          borderRadius: 14,
+          border: '1px solid #E7E0D4',
+          background: '#fff',
+          cursor: 'pointer',
+          fontSize: 14,
+        }}
+      >
+        ⓘ
+      </button>
+    </div>
   );
 }

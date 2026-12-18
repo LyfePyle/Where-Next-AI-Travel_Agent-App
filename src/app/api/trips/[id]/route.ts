@@ -55,7 +55,7 @@ export async function PATCH(
 
   const { data: existing, error: fetchError } = await supabase
     .from("trips")
-    .select("id, user_id, adults, kids, stops, suggestions, vibe, budget_amount")
+    .select("id, user_id, adults, kids, stops, suggestions, vibe, budget_amount, destination, start_date, end_date, legs")
     .eq("id", id)
     .single();
 
@@ -79,6 +79,7 @@ export async function PATCH(
     origin_country?: unknown;
     travel_scope?: unknown;
     legs?: unknown;
+    recordUndo?: unknown;
   };
   try {
     body = await request.json();
@@ -136,6 +137,18 @@ export async function PATCH(
     }
     updates.start_date = tripStartDate(serialized) || null;
     updates.end_date = tripEndDate(serialized) || null;
+    if (body.recordUndo === true) {
+      updates.undo_snapshot = {
+        source: "manual",
+        stops: normalizeTripStopsFromRow({ stops: existing.stops }),
+        suggestions: existing.suggestions,
+        destination: existing.destination ?? null,
+        start_date: existing.start_date ?? null,
+        end_date: existing.end_date ?? null,
+        legs: existing.legs ?? null,
+      };
+      updates.undo_expires_at = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    }
   }
 
   if (body.adults !== undefined) {
@@ -237,6 +250,8 @@ export async function PATCH(
 
   return NextResponse.json({
     trip: normalizeFromTrips(updated),
+    undoAvailable: body.recordUndo === true,
+    undoExpiresAt: updates.undo_expires_at ?? null,
   });
 }
 

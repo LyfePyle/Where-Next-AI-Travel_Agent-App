@@ -153,6 +153,113 @@ export function adjustStopNights(
   return applyStopNights(stops, nights, tripStart);
 }
 
+export type NightGift = { stopId: string; nights: number };
+
+/**
+ * How to keep the trip the same length when one stop gains or loses nights.
+ * A positive delta takes nights from other stops. A negative delta gives nights away.
+ * Later stops are used first. Returns null when other stops cannot spare the nights,
+ * or when this is the only stop.
+ */
+export function planKeptNights(
+  stops: TripStop[],
+  stopId: string,
+  delta: number
+): NightGift[] | null {
+  const index = stops.findIndex((stop) => stop.id === stopId);
+  if (index < 0 || delta === 0) return null;
+  const others = [...stops.slice(index + 1), ...stops.slice(0, index).reverse()];
+  if (others.length === 0) return null;
+  const amount = Math.abs(delta);
+  if (delta < 0) return [{ stopId: others[0].id, nights: amount }];
+
+  const gifts: NightGift[] = [];
+  let left = amount;
+  for (const stop of others) {
+    const spare = Math.max(0, nightsOnStop(stop) - 1);
+    if (spare <= 0) continue;
+    const take = Math.min(spare, left);
+    gifts.push({ stopId: stop.id, nights: take });
+    left -= take;
+    if (left === 0) return gifts;
+  }
+  return null;
+}
+
+/**
+ * Set one stop to an exact night count.
+ * Extend moves the days after it and the trip end.
+ * Keep holds the end date by moving those nights to or from other stops.
+ */
+export function applyPendingNights(
+  stops: TripStop[],
+  stopId: string,
+  targetNights: number,
+  choice: { mode: 'extend' } | { mode: 'keep'; gifts: NightGift[] },
+  tripStart: string
+): TripStop[] | null {
+  const index = stops.findIndex((stop) => stop.id === stopId);
+  if (index < 0) return null;
+  const target = Math.round(targetNights);
+  if (target < 1) return null;
+  const current = nightsArray(stops);
+  const delta = target - current[index];
+  if (delta === 0) return applyStopNights(stops, current, tripStart);
+
+  const nights = current.slice();
+  nights[index] = target;
+  if (choice.mode === 'extend') return applyStopNights(stops, nights, tripStart);
+
+  let moved = 0;
+  for (const gift of choice.gifts) {
+    const other = stops.findIndex((stop) => stop.id === gift.stopId);
+    const give = Math.round(gift.nights);
+    if (other < 0 || other === index || give < 0) return null;
+    moved += give;
+    nights[other] = delta > 0 ? current[other] - give : current[other] + give;
+    if (nights[other] < 1) return null;
+  }
+  if (moved !== Math.abs(delta)) return null;
+  return applyStopNights(stops, nights, tripStart);
+}
+
+/** Drop a stop and shift the later dates earlier. */
+export function removeStopShorten(
+  stops: TripStop[],
+  stopId: string,
+  tripStart: string
+): TripStop[] | null {
+  if (stops.length < 2) return null;
+  const next = stops.filter((stop) => stop.id !== stopId);
+  if (next.length === stops.length) return null;
+  return applyStopNights(next, nightsArray(next), tripStart);
+}
+
+/** Drop a stop and give its nights to the stops that remain, so the end date stays. */
+export function removeStopKeepEnd(
+  stops: TripStop[],
+  stopId: string,
+  gifts: NightGift[],
+  tripStart: string
+): TripStop[] | null {
+  if (stops.length < 2) return null;
+  const removed = stops.find((stop) => stop.id === stopId);
+  if (!removed) return null;
+  const released = nightsOnStop(removed);
+  const nights = nightsArray(stops.filter((stop) => stop.id !== stopId));
+  const remaining = stops.filter((stop) => stop.id !== stopId);
+  let moved = 0;
+  for (const gift of gifts) {
+    const other = remaining.findIndex((stop) => stop.id === gift.stopId);
+    const give = Math.round(gift.nights);
+    if (other < 0 || give < 0) return null;
+    moved += give;
+    nights[other] += give;
+  }
+  if (moved !== released) return null;
+  return applyStopNights(remaining, nights, tripStart);
+}
+
 export function nightsFingerprint(stops: TripStop[]): string {
   return stops.map((s) => `${s.id}:${nightsOnStop(s)}:${s.startDate}:${s.endDate}`).join('|');
 }

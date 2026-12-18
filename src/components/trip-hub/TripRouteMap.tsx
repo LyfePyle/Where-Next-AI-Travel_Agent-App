@@ -59,7 +59,7 @@ export default function TripRouteMap({ tripId, stops, embedded = false }: TripRo
           borderBottom: '1px solid #EAE3D5',
         }}
       >
-        {single ? mapLabelForCity(sorted[0].city) : 'Trip route'}
+        {single ? 'Map' : 'Trip route'}
       </div>
 
       <div style={{ padding: '12px 14px 8px' }}>

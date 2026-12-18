@@ -22,11 +22,13 @@ async function supabaseServer() {
 }
 
 interface UndoSnapshot {
+  source?: string;
   stops: TripStop[];
   suggestions?: unknown;
   destination?: string;
   start_date?: string | null;
   end_date?: string | null;
+  legs?: unknown;
   itinerary_days?: import('@/types/itinerary').TripItineraryDay[];
 }
 
@@ -82,6 +84,7 @@ export async function POST(
       destination: snapshot.destination ?? tripDestinationSummary(serialized),
       start_date: snapshot.start_date ?? tripStartDate(serialized) ?? null,
       end_date: snapshot.end_date ?? tripEndDate(serialized) ?? null,
+      ...(snapshot.source === 'manual' ? { legs: snapshot.legs ?? null } : {}),
       undo_snapshot: null,
       undo_expires_at: null,
     })
@@ -111,12 +114,14 @@ export async function POST(
     }
   }
 
-  await supabase.from('trip_chat_messages').insert({
-    trip_id: id,
-    role: 'assistant',
-    content: 'Reverted that change.',
-    metadata: { undo_reversal: true },
-  });
+  if (snapshot.source !== 'manual') {
+    await supabase.from('trip_chat_messages').insert({
+      trip_id: id,
+      role: 'assistant',
+      content: 'Reverted that change.',
+      metadata: { undo_reversal: true },
+    });
+  }
 
   return NextResponse.json({
     trip: normalizeFromTrips(updated),

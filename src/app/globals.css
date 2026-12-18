@@ -1226,6 +1226,21 @@ button.wn-stop-selected {
   }
 }
 
+.wn-leg-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1023px) {
+  .wn-leg-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 @media (max-width: 639px) {
   button.wn-chat-fab {
     width: 44px;
@@ -1244,6 +1259,12 @@ button.wn-stop-selected {
 
 .trip-hub-page {
   padding-bottom: 6rem;
+}
+
+@media (max-width: 1023px) {
+  .wn-hotel-note {
+    padding-right: 4rem;
+  }
 }
 
 button.wn-hub-tab {

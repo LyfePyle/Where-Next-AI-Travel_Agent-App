@@ -24,6 +24,7 @@ import TripBudgetTab from '@/components/trip-hub/TripBudgetTab';
 import TripRouteMap from '@/components/trip-hub/TripRouteMap';
 import TripWhatsNext, { TripMonthWeather } from '@/components/trip-hub/TripWhatsNext';
 import { hotelBudgetNote, hotelsAloneUsd } from '@/lib/hotel-budget-note';
+import { forgetStops, rememberedStops, rememberStops, stopsFingerprint } from '@/lib/remember-stops';
 import TripGettingThere from '@/components/trip-hub/TripGettingThere';
 import { legWithMode, resolveTripContext, type HomePlace, type TravelMode, type TripContext } from '@/lib/trip-context';
 import { useTripEditState } from '@/components/trip-hub/useTripEditState';
@@ -145,15 +146,39 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
   const [confirmingStopId, setConfirmingStopId] = useState<string | null>(null);
   const [travelContext, setTravelContext] = useState<TripContext | null>(null);
   const [travelSaving, setTravelSaving] = useState(false);
+  const [canUndo, setCanUndo] = useState(undoAvailable);
   const inferredRef = useRef(false);
 
-  const stops: TripStop[] = normalizeTripStopsFromRow({
+  const serverStops: TripStop[] = normalizeTripStopsFromRow({
     destination: trip.destination,
     title: trip.title,
     start_date: trip.start_date,
     end_date: trip.end_date,
     stops: trip.stops,
   });
+  const [stopsOverride, setStopsOverride] = useState<TripStop[] | null>(null);
+  const [restoredLegs, setRestoredLegs] = useState<unknown[] | null>(null);
+  const serverKey = stopsFingerprint(serverStops);
+  useEffect(() => {
+    if (stopsOverride) {
+      if (stopsFingerprint(stopsOverride) === serverKey) {
+        forgetStops(trip.id);
+        setStopsOverride(null);
+      }
+      return;
+    }
+    const remembered = rememberedStops(trip.id, serverKey);
+    if (remembered) {
+      setStopsOverride(remembered);
+      setCanUndo(true);
+    }
+  }, [serverKey, stopsOverride, trip.id]);
+  const stops = stopsOverride ?? serverStops;
+  useEffect(() => {
+    if (restoredLegs == null) return;
+    const serverLegs = Array.isArray(trip.legs) ? trip.legs : [];
+    if (JSON.stringify(serverLegs) === JSON.stringify(restoredLegs)) setRestoredLegs(null);
+  }, [trip.legs, restoredLegs]);
   const stopsRef = useRef(stops);
   stopsRef.current = stops;
 
@@ -351,8 +376,26 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
     setSaveError,
   ]);
 
+  const undoChange = useCallback(async () => {
+    const response = await fetch(`/api/trips/${trip.id}/chat/undo`, { method: 'POST' });
+    const body = (await response.json().catch(() => null)) as {
+      trip?: { stops?: TripStop[]; legs?: unknown };
+    } | null;
+    if (!response.ok) {
+      addToast('Could not undo that.', { variant: 'error' });
+      return;
+    }
+    if (body?.trip?.stops?.length) {
+      setStopsOverride(body.trip.stops);
+      rememberStops(trip.id, body.trip.stops);
+      setRestoredLegs(Array.isArray(body.trip.legs) ? body.trip.legs : []);
+    }
+    setCanUndo(false);
+    router.refresh();
+  }, [addToast, router, trip.id]);
+
   const saveStopsOnly = useCallback(
-    async (nextStops: TripStop[], options?: { quiet?: boolean }) => {
+    async (nextStops: TripStop[], options?: { quiet?: boolean; recordUndo?: boolean; recalculateLegs?: boolean }) => {
       const validation = validateStopsForSave(nextStops);
       if (!validation.ok) {
         throw new Error(validation.errors._form || 'Could not save this stop.');
@@ -362,11 +405,29 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
         throw new Error('Could not save this stop.');
       }
       setSaveError(null);
-      await patchTrip({ stops: serialized });
-      if (!options?.quiet) addToast('Trip updated', { variant: 'success' });
+      await patchTrip({
+        stops: serialized,
+        ...(options?.recordUndo ? { recordUndo: true } : {}),
+        ...(options?.recalculateLegs ? { legs: [] } : {}),
+      });
+      setStopsOverride(nextStops);
+      rememberStops(trip.id, nextStops);
+      if (options?.recordUndo) {
+        setCanUndo(true);
+        addToast('Trip updated', {
+          variant: 'success',
+          durationMs: 10000,
+          actionLabel: 'Undo',
+          onAction: () => {
+            void undoChange();
+          },
+        });
+      } else if (!options?.quiet) {
+        addToast('Trip updated', { variant: 'success' });
+      }
       router.refresh();
     },
-    [addToast, patchTrip, router, setSaveError]
+    [addToast, patchTrip, router, setSaveError, trip.id, undoChange]
   );
 
   useEffect(() => {
@@ -407,7 +468,12 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
         originLng: trip.origin_lng,
         stops: stopsRef.current,
         localRange: travelLocalRange,
-        storedLegs: trip.legs,
+        storedLegs:
+          restoredLegs ??
+          (stopsOverride &&
+          stopsOverride.map((stop) => stop.id).join('|') !== serverStops.map((stop) => stop.id).join('|')
+            ? []
+            : trip.legs),
       })
     );
   }, [
@@ -421,6 +487,8 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
     tripOverview.originCountry,
     travelLocalRange,
     stopsIdentity,
+    stopsOverride,
+    restoredLegs,
   ]);
 
   const saveTravel = useCallback(
@@ -485,10 +553,10 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
 
   const displayStops = isEditing ? draftStops : stops;
   const displayTitle = isEditing ? draftTitle : trip.title || trip.destination;
-  const displayStart = isEditing ? draftTripStart || trip.start_date : trip.start_date;
+  const displayStart = isEditing ? draftTripStart || trip.start_date : stops[0]?.startDate || trip.start_date;
   const displayEnd = isEditing
     ? draftStops[draftStops.length - 1]?.endDate || trip.end_date
-    : trip.end_date;
+    : stops[stops.length - 1]?.endDate || trip.end_date;
 
   const calendarNights = nightsBetween(displayStart, displayEnd);
   const storedNights = tripKnownNights(displayStops);
@@ -695,7 +763,12 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                 stopPreviews={stopPreviews}
                 tripId={trip.id}
                 confirmingStopId={confirmingStopId}
-                onAdjustNights={saveStopsOnly}
+                onAdjustNights={(next) => saveStopsOnly(next, { recordUndo: true })}
+                onSaveRoute={(next) => saveStopsOnly(next, { recordUndo: true, recalculateLegs: true })}
+                undoVisible={canUndo}
+                onUndo={() => {
+                  void undoChange();
+                }}
                 onConfirmCity={async (nextStops) => {
                   const changed = nextStops.find((stop, i) => stop.city !== stops[i]?.city);
                   setConfirmingStopId(changed?.id ?? null);
@@ -711,7 +784,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
             )}
 
             {hotelNote && (
-              <p className="mb-6 text-sm text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-3 py-2.5">
+              <p className="wn-hotel-note mb-6 text-sm text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-3 py-2.5">
                 {hotelNote}
               </p>
             )}

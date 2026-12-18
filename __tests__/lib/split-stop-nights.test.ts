@@ -1,9 +1,13 @@
 import {
   adjustStopNights,
+  applyPendingNights,
   applyStopNights,
   evenSplitNights,
   moveNightBetweenStops,
   nightsArray,
+  planKeptNights,
+  removeStopKeepEnd,
+  removeStopShorten,
   reconcileStopNights,
 } from '@/lib/split-stop-nights';
 import { assignDatesAcrossStops, nightsBetween } from '@/lib/trip-stops';
@@ -113,6 +117,82 @@ describe('adjustStopNights', () => {
   it('does not drop a stop below one night', () => {
     const stops = applyStopNights([stop('a'), stop('b')], [2, 1], '2027-04-02');
     expect(adjustStopNights(stops, 'a', 1, { mode: 'keep', otherStopId: 'b' }, '2027-04-02')).toBeNull();
+  });
+});
+
+describe('applyPendingNights', () => {
+  const dated = () =>
+    applyStopNights(
+      [stop('bangkok'), stop('bratislava'), stop('vienna')],
+      [9, 9, 10],
+      '2027-09-17'
+    );
+
+  it('extends once for several nights', () => {
+    const next = applyPendingNights(dated(), 'bangkok', 12, { mode: 'extend' }, '2027-09-17');
+    expect(nightsArray(next!)).toEqual([12, 9, 10]);
+    expect(next![2].endDate).toBe('2027-10-18');
+  });
+
+  it('splits extra nights across later stops and keeps the end date', () => {
+    const gifts = planKeptNights(dated(), 'bangkok', 3);
+    expect(gifts).toEqual([
+      { stopId: 'bratislava', nights: 3 },
+    ]);
+    const next = applyPendingNights(
+      dated(),
+      'bangkok',
+      12,
+      { mode: 'keep', gifts: gifts! },
+      '2027-09-17'
+    );
+    expect(nightsArray(next!)).toEqual([12, 6, 10]);
+    expect(next![2].endDate).toBe(dated()[2].endDate);
+  });
+
+  it('lets the last stop borrow from an earlier one', () => {
+    const gifts = planKeptNights(dated(), 'vienna', 2);
+    const next = applyPendingNights(
+      dated(),
+      'vienna',
+      12,
+      { mode: 'keep', gifts: gifts! },
+      '2027-09-17'
+    );
+    expect(nightsArray(next!)).toEqual([9, 7, 12]);
+    expect(next![2].endDate).toBe(dated()[2].endDate);
+  });
+
+  it('returns null for keep when this is the only stop', () => {
+    const only = applyStopNights([stop('vienna')], [10], '2027-09-17');
+    expect(planKeptNights(only, 'vienna', 1)).toBeNull();
+  });
+});
+
+describe('removeStop', () => {
+  const dated = () =>
+    applyStopNights(
+      [stop('bangkok'), stop('bratislava'), stop('vienna')],
+      [9, 9, 10],
+      '2027-09-17'
+    );
+
+  it('shortens the trip when a stop is removed', () => {
+    const next = removeStopShorten(dated(), 'bratislava', '2027-09-17');
+    expect(next!.map((item) => item.id)).toEqual(['bangkok', 'vienna']);
+    expect(nightsArray(next!)).toEqual([9, 10]);
+    expect(next![1].endDate).toBe('2027-10-06');
+  });
+
+  it('gives the removed nights to another stop', () => {
+    const next = removeStopKeepEnd(
+      dated(),
+      'bratislava',
+      [{ stopId: 'vienna', nights: 9 }],
+      '2027-09-17'
+    );
+    expect(nightsArray(next!)).toEqual([9, 19]);
+    expect(next![1].endDate).toBe(dated()[2].endDate);
   });
 });
 

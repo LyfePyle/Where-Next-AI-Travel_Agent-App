@@ -8,11 +8,15 @@ export type Toast = {
   id: string;
   message: string;
   variant?: ToastVariant;
+  actionLabel?: string;
+  onAction?: () => void;
 };
 
 type AddToastOptions = {
   variant?: ToastVariant;
   durationMs?: number;
+  actionLabel?: string;
+  onAction?: () => void;
 };
 
 type ToastTimerMap = Map<string, number>;
@@ -37,6 +41,8 @@ export function useToast() {
       id,
       message,
       variant: options.variant ?? 'info',
+      actionLabel: options.actionLabel,
+      onAction: options.onAction,
     };
 
     setToasts((prev) => [...prev, toast]);
@@ -69,7 +75,7 @@ export function ToastContainer({
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
+    <div className="fixed top-[3.75rem] left-3 right-3 z-[60] flex flex-col gap-2 sm:left-auto sm:right-4 sm:max-w-sm">
       {toasts.map((toast) => (
         <div
           key={toast.id}
@@ -77,6 +83,18 @@ export function ToastContainer({
         >
           <div className="flex items-start gap-2">
             <span className="flex-1">{toast.message}</span>
+            {toast.actionLabel && toast.onAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.onAction?.();
+                  onDismiss(toast.id);
+                }}
+                className="text-sm font-semibold underline"
+              >
+                {toast.actionLabel}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onDismiss(toast.id)}

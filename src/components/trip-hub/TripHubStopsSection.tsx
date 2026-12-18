@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import RouteEditor from '@/components/trip-hub/RouteEditor';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ChainedStopsEditor from '@/components/trip-hub/ChainedStopsEditor';
@@ -13,6 +14,7 @@ import { geocodeContextForStop } from '@/lib/trip-stops';
 import { getStopPreviewForDestination, type StopPreview } from '@/lib/trip-preview';
 import { nightsLabel } from '@/lib/trip-day-count';
 import { nightsBetween } from '@/lib/trip-stops';
+import { nightsOnStop } from '@/lib/split-stop-nights';
 import type { TripStop } from '@/types/trip';
 
 function fmt(d: string, opts?: Intl.DateTimeFormatOptions) {
@@ -55,6 +57,9 @@ interface TripHubStopsSectionProps {
   onConfirmCity?: (stops: TripStop[]) => Promise<void>;
   confirmingStopId?: string | null;
   onAdjustNights?: (stops: TripStop[]) => Promise<void>;
+  onSaveRoute?: (stops: TripStop[]) => Promise<void>;
+  undoVisible?: boolean;
+  onUndo?: () => void;
 }
 
 export default function TripHubStopsSection({
@@ -73,8 +78,12 @@ export default function TripHubStopsSection({
   onConfirmCity,
   confirmingStopId,
   onAdjustNights,
+  onSaveRoute,
+  undoVisible,
+  onUndo,
 }: TripHubStopsSectionProps) {
   const router = useRouter();
+  const [editingRoute, setEditingRoute] = useState(false);
   const displayStops = isEditing ? draftStops : stops;
   const sectionLabel = displayStops.length > 1 ? 'Your stops' : 'Destination';
 
@@ -146,7 +155,31 @@ export default function TripHubStopsSection({
 
   return (
     <div style={{ marginBottom: '1.75rem' }}>
+      {((!isEditing && onSaveRoute && !editingRoute) || (undoVisible && onUndo)) && (
+        <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+          {!isEditing && onSaveRoute && !editingRoute && (
+            <button type="button" onClick={() => setEditingRoute(true)} className="wn-btn-outline">
+              Edit route
+            </button>
+          )}
+          {undoVisible && onUndo && (
+            <button type="button" onClick={onUndo} className="wn-btn-outline">
+              Undo
+            </button>
+          )}
+        </div>
+      )}
       <SectionTitle>{sectionLabel}</SectionTitle>
+      {editingRoute && onSaveRoute && (
+        <RouteEditor
+          stops={stops}
+          tripStart={tripStartDate}
+          onClose={() => setEditingRoute(false)}
+          onSave={onSaveRoute}
+        />
+      )}
+      {!editingRoute && (
+      <>
       {stops.length > 1 && tripOverviewDescription && (
         <p
           style={{
@@ -169,9 +202,7 @@ export default function TripHubStopsSection({
           stop.destination,
           i
         );
-        const stopNights =
-          stop.nights ??
-          (stop.startDate && stop.endDate ? nightsBetween(stop.startDate, stop.endDate) : 0);
+        const stopNights = nightsOnStop(stop);
 
         return (
           <div
@@ -213,7 +244,7 @@ export default function TripHubStopsSection({
                 {tripId && !isEditing ? (
                   <Link
                     href={`/my-trip/${tripId}/stop/${stop.id}`}
-                    style={{ color: 'inherit', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    style={{ color: 'inherit', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}
                   >
                     {stop.destination}
                     <span aria-hidden="true" style={{ color: '#A8A29E', fontSize: 18, lineHeight: 1 }}>›</span>
@@ -248,6 +279,14 @@ export default function TripHubStopsSection({
                     : `${fmtShort(tripStartDate)} – ${fmt(tripEndDate, { day: 'numeric', month: 'short', year: 'numeric' })}`}
                 </div>
               ) : null}
+              {stopNights > 0 && onAdjustNights && !isEditing ? (
+                <StopNightsControl
+                  stops={stops}
+                  stopId={stop.id}
+                  tripStart={tripStartDate}
+                  onSave={onAdjustNights}
+                />
+              ) : null}
               {stopPreview?.description && (
                 <p style={{ fontSize: 13, color: '#57534E', marginTop: 8, lineHeight: 1.45 }}>
                   {stopPreview.description}
@@ -279,14 +318,7 @@ export default function TripHubStopsSection({
                 />
               )}
             </div>
-            {stopNights > 0 && onAdjustNights && !isEditing ? (
-              <StopNightsControl
-                stops={stops}
-                stopId={stop.id}
-                tripStart={tripStartDate}
-                onSave={onAdjustNights}
-              />
-            ) : stopNights > 0 ? (
+            {stopNights > 0 && !(onAdjustNights && !isEditing) ? (
               <div
                 className="wn-meta"
                 style={{
@@ -303,6 +335,8 @@ export default function TripHubStopsSection({
           </div>
         );
       })}
+      </>
+      )}
     </div>
   );
 }

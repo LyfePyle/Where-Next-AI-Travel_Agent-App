@@ -67,7 +67,7 @@ export const sampleItineraries: SampleItinerary[] = [
         nights: 4,
         summary: 'A small island off Bali with clear water, mangroves and manta rays.',
         highlights: ['Manta Point dive or snorkel off Nusa Penida', 'Devil\'s Tear at sunset', 'Mangrove forest by kayak', 'Yellow Bridge to Nusa Ceningan'],
-        tip: 'A good place to get dive certified, before the bigger dives later on this route.',
+        tip: 'A great place to learn to dive. We got our Open Water certification in Bali on this trip, then saved the bigger dives for Bunaken.',
       },
       {
         name: 'Canggu',

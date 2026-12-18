@@ -199,6 +199,18 @@ describe('removeStop', () => {
 describe('reconcileStopNights', () => {
   const londonParisBerlin = () => [stop('london'), stop('paris'), stop('berlin')];
 
+  it('keeps a prefilled route when its nights already add up', () => {
+    const next = reconcileStopNights({
+      stops: [stop('oaxaca', 5), stop('puerto', 4), stop('zipolite', 4)],
+      prevIds: [],
+      prevNights: [],
+      totalNights: 13,
+      userAdjusted: false,
+      tripStart: '2027-01-10',
+    });
+    expect(nightsArray(next)).toEqual([5, 4, 4]);
+  });
+
   it('even-splits on first run', () => {
     const next = reconcileStopNights({
       stops: londonParisBerlin(),

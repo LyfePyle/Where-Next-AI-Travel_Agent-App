@@ -870,6 +870,7 @@ export default function NewHomePage() {
               <h3 className="font-serif font-medium text-lg mb-3 text-ink">Resources</h3>
               <ul className="space-y-3 list-none p-0 m-0">
                 <li><Link href="/tools" className="text-muted hover:text-ink transition-colors text-base block">Travel Tools</Link></li>
+                <li><Link href="/itineraries" className="text-muted hover:text-ink transition-colors text-base block">Itineraries</Link></li>
                 <li><Link href="/walking-tour" className="text-muted hover:text-ink transition-colors text-base block">Walking Tours</Link></li>
                 <li><Link href="/dashboard" className="text-muted hover:text-ink transition-colors text-base block">My trips</Link></li>
               </ul>

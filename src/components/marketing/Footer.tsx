@@ -33,6 +33,7 @@ const footerSections = [
     title: 'Resources',
     links: [
       { label: 'Travel Tools', href: '/tools' },
+      { label: 'Itineraries', href: '/itineraries' },
       { label: 'Walking Tours', href: '/walking-tour' },
       { label: 'My trips', href: '/dashboard' },
     ]

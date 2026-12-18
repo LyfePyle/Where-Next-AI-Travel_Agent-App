@@ -289,6 +289,13 @@ export function reconcileStopNights(opts: {
   const membershipChanged = !firstRun && !sameIdSet(ids, prevIds);
 
   if (!userAdjusted && (firstRun || membershipChanged || totalChanged)) {
+    if (firstRun) {
+      const existing = nightsArray(stops);
+      const sum = existing.reduce((total, nights) => total + nights, 0);
+      if (sum === Math.round(totalNights) && existing.every((nights) => nights > 0)) {
+        return applyStopNights(stops, existing, tripStart);
+      }
+    }
     return applyStopNights(stops, evenSplitNights(totalNights, stops.length), tripStart);
   }
 

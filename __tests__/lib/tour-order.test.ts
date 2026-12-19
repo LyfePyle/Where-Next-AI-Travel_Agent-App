@@ -38,4 +38,11 @@ describe('hotelBudgetNote', () => {
     expect(hotelBudgetNote(estimate, 2000)).toMatch(/Hotels alone are about \$3,050 at mid-range prices, more than your \$2,000 budget/);
     expect(hotelBudgetNote(estimate, 4000)).toBeNull();
   });
+
+  it('counts flights for the whole party, so hotels under the budget can still warn', () => {
+    expect(hotelBudgetNote(2735, 3000)).toBeNull();
+    expect(hotelBudgetNote(2735, 3000, 2000)).toBe(
+      'Hotels and flights are about $4,735, more than your $3,000 budget. Consider raising it.'
+    );
+  });
 });

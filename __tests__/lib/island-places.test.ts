@@ -1,0 +1,136 @@
+import { airportForLabel, applyIslandStopFixes, islandHop } from '@/lib/island-places';
+import { deriveBookingItems } from '@/lib/booking-items';
+import { flightsForPartyUsd } from '@/lib/hotel-budget-note';
+import { breakdownWithEstimates } from '@/lib/trip-budget';
+import { resolveTripContext } from '@/lib/trip-context';
+import type { TripStop } from '@/types/trip';
+
+function stop(id: string, city: string, country = 'Indonesia', extra: Partial<TripStop> = {}): TripStop {
+  return {
+    id,
+    city,
+    country,
+    destination: `${city}, ${country}`,
+    startDate: '2027-05-01',
+    endDate: '2027-05-05',
+    ...extra,
+  };
+}
+
+describe('island hops', () => {
+  const stops = [
+    stop('lovina', 'Buleleng'),
+    stop('bali', 'Pulau Bali'),
+    stop('ubud', 'Ubud'),
+    stop('lembongan', 'Nusa Lembongan'),
+    stop('penida', 'Nusa Penida'),
+    stop('gili', 'Gili Air'),
+    stop('bajo', 'Labuan Bajo', 'Indonesia', { lat: 1.2, lng: 124.5 }),
+  ];
+
+  it('turns regencies into towns, drops the whole island, and pins Labuan Bajo on Flores', () => {
+    const fixed = applyIslandStopFixes(stops);
+    expect(fixed.map((item) => item.city)).toEqual([
+      'Lovina',
+      'Ubud',
+      'Nusa Lembongan',
+      'Nusa Penida',
+      'Gili Air',
+      'Labuan Bajo',
+    ]);
+    const bajo = fixed.find((item) => item.city === 'Labuan Bajo');
+    const gili = fixed.find((item) => item.city === 'Gili Air');
+    expect(bajo?.lat).toBeCloseTo(-8.5, 1);
+    expect(bajo?.lng).toBeCloseTo(119.89, 1);
+    expect(gili?.lat).toBeCloseTo(-8.36, 1);
+    expect(gili?.lng).toBeCloseTo(116.08, 1);
+  });
+
+  it('uses a fast boat between nearby islands and a flight to Labuan Bajo', () => {
+    const fixed = applyIslandStopFixes(stops);
+    const context = resolveTripContext({
+      originLabel: 'Vancouver, Canada',
+      originLat: 49.28,
+      originLng: -123.12,
+      stops: fixed,
+    });
+    expect(context.legs.map((leg) => [leg.fromLabel.split(',')[0], leg.toLabel.split(',')[0], leg.mode])).toEqual([
+      ['Vancouver', 'Lovina', 'fly'],
+      ['Lovina', 'Ubud', 'drive'],
+      ['Ubud', 'Nusa Lembongan', 'ferry'],
+      ['Nusa Lembongan', 'Nusa Penida', 'ferry'],
+      ['Nusa Penida', 'Gili Air', 'ferry'],
+      ['Gili Air', 'Labuan Bajo', 'fly'],
+      ['Labuan Bajo', 'Vancouver', 'fly'],
+    ]);
+    expect(context.legs[0].gateway).toBe('DPS');
+    expect(context.legs[5].gateway).toBe('LBJ');
+    expect(context.legs[5].note).toContain('LOP→LBJ');
+    expect(airportForLabel('Gili Air')?.code).toBe('LOP');
+  });
+
+  it('does not book a car or name Buleleng as the airport', () => {
+    const fixed = applyIslandStopFixes(stops);
+    const items = deriveBookingItems({
+      stops: fixed,
+      days: [],
+      adults: 2,
+      kids: 0,
+      origin: 'Vancouver, Canada',
+      originLat: 49.28,
+      originLng: -123.12,
+    });
+    const titles = items.map((item) => item.title);
+    expect(titles.some((title) => /buleleng/i.test(title))).toBe(false);
+    expect(titles.some((title) => title === 'Rent a car' && /lembongan|penida|gili/i.test(items.find((item) => item.title === title)?.subtitle ?? ''))).toBe(false);
+    expect(titles).toContain('Fast boat');
+    expect(titles.some((title) => title.includes('Denpasar (DPS)'))).toBe(true);
+    expect(titles.some((title) => title.includes('Labuan Bajo (LBJ)') || title.includes('LOP→LBJ'))).toBe(true);
+    expect(items.filter((item) => item.kind === 'ferry').every((item) => !item.href)).toBe(true);
+  });
+
+  it('uses the hotel estimate in the breakdown instead of 30 percent', () => {
+    const rows = breakdownWithEstimates(3000, { hotel: 3435, flights: 1200 });
+    expect(rows.hotel).toBe(3435);
+    expect(rows.flights).toBe(1200);
+    expect(rows.hotel).not.toBe(900);
+  });
+
+  it('keeps a short mainland drive', () => {
+    expect(islandHop('Ubud, Indonesia', 'Lovina, Indonesia')).toBeNull();
+  });
+
+  it('gives a removed stop its nights to the next town and keeps the end date', () => {
+    const dated = [
+      stop('lovina', 'Lovina', 'Indonesia', { nights: 4, startDate: '2027-05-20', endDate: '2027-05-24' }),
+      stop('bali', 'Pulau Bali', 'Indonesia', { nights: 4, startDate: '2027-05-24', endDate: '2027-05-28' }),
+      stop('ubud', 'Ubud', 'Indonesia', { nights: 4, startDate: '2027-05-28', endDate: '2027-06-01' }),
+      stop('lembongan', 'Nusa Lembongan', 'Indonesia', { nights: 4, startDate: '2027-06-01', endDate: '2027-06-05' }),
+      stop('penida', 'Nusa Penida', 'Indonesia', { nights: 4, startDate: '2027-06-05', endDate: '2027-06-09' }),
+      stop('gili', 'Gili Air', 'Indonesia', { nights: 4, startDate: '2027-06-09', endDate: '2027-06-13' }),
+      stop('bajo', 'Labuan Bajo', 'Indonesia', { nights: 3, startDate: '2027-06-13', endDate: '2027-06-16' }),
+    ];
+    const fixed = applyIslandStopFixes(dated);
+    const ubud = fixed.find((item) => item.city === 'Ubud');
+    expect(ubud?.nights).toBe(8);
+    expect(ubud?.startDate).toBe('2027-05-24');
+    expect(ubud?.endDate).toBe('2027-06-01');
+    expect(fixed[fixed.length - 1].endDate).toBe('2027-06-16');
+    expect(fixed.reduce((sum, item) => sum + (item.nights ?? 0), 0)).toBe(27);
+  });
+
+  it('keeps a one-stop island trip instead of blanking it', () => {
+    expect(applyIslandStopFixes([stop('bali', 'Pulau Bali')])).toHaveLength(1);
+  });
+
+  it('uses an English town name without the island prefix', () => {
+    const fixed = applyIslandStopFixes([stop('weh', 'Pulau Weh')]);
+    expect(fixed[0].city).toBe('Weh');
+    expect(fixed[0].destination).toBe('Weh, Indonesia');
+  });
+
+  it('turns the per-person flight band into a total for both travelers', () => {
+    const total = flightsForPartyUsd({ flightBand: { min: 800, max: 1200 } }, 2);
+    expect(total).toBe(2000);
+  });
+});

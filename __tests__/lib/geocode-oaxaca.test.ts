@@ -183,6 +183,54 @@ describe('resolvePlace prominence', () => {
     expect(String(result!.countryCode)).toMatch(/id/i);
   });
 
+  it('pins Labuan Bajo on Flores when OpenWeather lists Southeast Sulawesi first', async () => {
+    mockGeocoders(
+      [
+        { name: 'Labuan Bajo', country: 'ID', state: 'Southeast Sulawesi', lat: -4.4727281, lon: 122.9057697 },
+        { name: 'Labuan Bajo', country: 'ID', state: 'East Nusa Tenggara', lat: -8.4944201, lon: 119.8855688 },
+        { name: 'Labuan Bajo', country: 'ID', state: 'Central Sulawesi', lat: -0.661036, lon: 119.7325885 },
+      ],
+      [
+        {
+          lat: '-8.4899350',
+          lon: '119.8764650',
+          name: 'Labuan Bajo',
+          importance: 0.2975,
+          place_rank: 19,
+          class: 'place',
+          type: 'suburb',
+          address: { suburb: 'Labuan Bajo', state: 'East Nusa Tenggara', country: 'Indonesia', country_code: 'id' },
+        },
+        {
+          lat: '-8.4959535',
+          lon: '119.8935638',
+          name: 'Labuan Bajo',
+          importance: 0.1867,
+          place_rank: 16,
+          class: 'place',
+          type: 'city',
+          address: { city: 'Labuan Bajo', state: 'East Nusa Tenggara', country: 'Indonesia', country_code: 'id' },
+        },
+        {
+          lat: '-4.4743394',
+          lon: '122.9209623',
+          name: 'Labuan Bajo',
+          importance: 0.1867,
+          place_rank: 16,
+          class: 'boundary',
+          type: 'administrative',
+          address: { village: 'Labuan Bajo', state: 'Southeast Sulawesi', country: 'Indonesia', country_code: 'id' },
+        },
+      ]
+    );
+
+    const result = await resolvePlace('Labuan Bajo', 'Indonesia');
+    expect(result).not.toBeNull();
+    expect(result!.lat).toBeCloseTo(-8.49, 1);
+    expect(result!.lon).toBeCloseTo(119.89, 1);
+    expect(result!.lat).not.toBeCloseTo(-4.47, 1);
+  });
+
   it('keeps Berlin on the German capital when OpenWeather lists it first', async () => {
     mockGeocoders([
       { name: 'Berlin', country: 'DE', lat: 52.511, lon: 13.399 },

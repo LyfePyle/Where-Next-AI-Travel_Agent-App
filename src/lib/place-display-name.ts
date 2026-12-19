@@ -11,6 +11,7 @@ const VIBE_PREFIX =
 
 export function cleanCityName(raw: string): string {
   let name = raw.trim().replace(VIBE_PREFIX, '');
+  name = name.replace(/^(pulau|isla|ilha|île|ile)\s+/i, '');
   name = name.replace(/\s+(city\s+municipality|municipality)$/i, '').trim();
   if (/^(ko|koh)\s+lanta(\s+(noi|yai))?$/i.test(name)) return 'Koh Lanta';
   return name;

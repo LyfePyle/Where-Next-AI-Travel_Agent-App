@@ -12,6 +12,7 @@ import {
   resolveGeocodeCountry,
 } from '@/lib/geocode-disambiguation';
 import { englishCountryName, englishPlaceLabel } from '@/lib/english-country';
+import { applyIslandStopFixes } from '@/lib/island-places';
 
 export interface TripRowLike {
   destination?: string | null;
@@ -170,15 +171,17 @@ export function normalizeTripStopsFromRow(row: TripRowLike): TripStop[] {
       .map((s, i) => normalizeStop(s, i, fallbackDates))
       .filter((s): s is TripStop => s !== null);
     if (normalized.length > 0) {
-      return enrichStopCountries(
-        normalized
-          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-          .map((s, i) => ({ ...s, order: s.order ?? i }))
+      return applyIslandStopFixes(
+        enrichStopCountries(
+          normalized
+            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+            .map((s, i) => ({ ...s, order: s.order ?? i }))
+        )
       );
     }
   }
 
-  return enrichStopCountries([legacyStopFromRow(row)]);
+  return applyIslandStopFixes(enrichStopCountries([legacyStopFromRow(row)]));
 }
 
 /** Prepare stops for trips.stops JSONB on insert/update. Returns null when empty. */
@@ -188,7 +191,8 @@ export function serializeStopsForDb(stops: TripStop[]): TripStop[] | null {
     .map((s, i) => normalizeStop(s, i))
     .filter((s): s is TripStop => s !== null);
   if (normalized.length === 0) return null;
-  return normalized.map((s, i) => ({ ...s, order: s.order ?? i }));
+  const fixed = applyIslandStopFixes(normalized.map((s, i) => ({ ...s, order: s.order ?? i })));
+  return fixed.length > 0 ? fixed : null;
 }
 
 /** Stable key for duplicate detection: ordered city|country pairs. */

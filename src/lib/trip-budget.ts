@@ -103,6 +103,17 @@ export function mapPlanningPercentagesToCanonical(
   return result;
 }
 
+/** Hotel and flights use the same estimates as the budget warning. Other rows stay a share of the saved budget. */
+export function breakdownWithEstimates(
+  budgetAmount: number | null | undefined,
+  estimates?: { hotel?: number | null; flights?: number | null }
+): CategoryAmounts {
+  const budgeted = budgetedByCategory(budgetAmount);
+  if (estimates?.hotel != null && estimates.hotel > 0) budgeted.hotel = Math.round(estimates.hotel);
+  if (estimates?.flights != null && estimates.flights > 0) budgeted.flights = Math.round(estimates.flights);
+  return budgeted;
+}
+
 export function budgetedByCategory(
   budgetAmount: number | null | undefined,
   percents: Record<string, number> = TRIP_DETAILS_BUDGET_PERCENTAGES

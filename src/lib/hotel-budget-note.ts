@@ -35,9 +35,46 @@ export function hotelsAloneUsd(stops: TripStop[], suggestions: unknown): number 
   return any ? Math.round(total) : null;
 }
 
-export function hotelBudgetNote(estimate: number | null, budget: number | null | undefined): string | null {
-  if (estimate == null || budget == null || budget <= 0) return null;
-  if (estimate <= budget) return null;
+/**
+ * Midpoint of the saved flightBand. The suggestions prompt asks for this
+ * as a per-person round-trip guess for the whole trip, not a live fare
+ * and not a separate price for each domestic hop.
+ */
+export function flightsEstimateUsd(suggestions: unknown): number | null {
+  const { overview } = parseStoredSuggestions(suggestions);
+  const mid = bandMid(overview.flightBand);
+  return mid != null ? Math.round(mid) : null;
+}
+
+/** Per-person flight midpoint times the party size. */
+export function flightsForPartyUsd(suggestions: unknown, travelers: number): number | null {
+  const perPerson = flightsEstimateUsd(suggestions);
+  if (perPerson == null) return null;
+  const count = Math.max(1, Math.round(travelers) || 1);
+  return perPerson * count;
+}
+
+/**
+ * Warn when hotels plus the party flight estimate are over the saved budget.
+ * Flights are omitted when this trip has no flight range, so a hotel-only
+ * trip still warns on hotels alone.
+ */
+export function hotelBudgetNote(
+  hotels: number | null,
+  budget: number | null | undefined,
+  flights?: number | null
+): string | null {
+  if (budget == null || budget <= 0) return null;
+  const hotel = hotels != null && hotels > 0 ? Math.round(hotels) : 0;
+  const flight = flights != null && flights > 0 ? Math.round(flights) : 0;
+  const total = hotel + flight;
+  if (total <= 0 || total <= budget) return null;
   const money = (amount: number) => `$${amount.toLocaleString('en-US')}`;
-  return `Hotels alone are about ${money(estimate)} at mid-range prices, more than your ${money(budget)} budget — consider raising it.`;
+  if (hotel > 0 && flight > 0) {
+    return `Hotels and flights are about ${money(total)}, more than your ${money(budget)} budget. Consider raising it.`;
+  }
+  if (hotel > 0) {
+    return `Hotels alone are about ${money(hotel)} at mid-range prices, more than your ${money(budget)} budget — consider raising it.`;
+  }
+  return `Flights are about ${money(flight)}, more than your ${money(budget)} budget. Consider raising it.`;
 }

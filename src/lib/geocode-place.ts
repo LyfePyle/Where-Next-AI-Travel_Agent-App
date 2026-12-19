@@ -180,7 +180,7 @@ export function isSettlementRow(row: { class?: string; type?: string; place_rank
   const type = (row.type || '').toLowerCase();
   if (REJECTED_CLASSES.has(kind)) return false;
   if (kind === 'place') {
-    return ['city', 'town', 'village', 'municipality', 'hamlet', 'island', 'archipelago', 'borough'].includes(type);
+    return ['city', 'town', 'village', 'suburb', 'municipality', 'hamlet', 'island', 'archipelago', 'borough'].includes(type);
   }
   if (kind === 'boundary') {
     const rank = row.place_rank ?? 30;
@@ -224,12 +224,45 @@ function nominatimScore(row: NominatimRow, city: string, country?: string): numb
   return score;
 }
 
+/** Same country, different region. Oaxaca City vs Sonora, Labuan Bajo vs Sulawesi. */
+const NAMESAKE_FAR_KM = 150;
+/** A real town. A hamlet namesake (Oaxaca, Sonora) stays under this. */
+const PROMINENT_PLACE_IMPORTANCE = 0.25;
+
 function pickBestNominatimRow(rows: NominatimRow[], city: string, country?: string): NominatimRow {
   const settlements = rows.filter((row) => isSettlementRow(row));
   const pool = settlements.length > 0 ? settlements : rows;
-  return pool.reduce((best, row) =>
+  const scored = pool.reduce((best, row) =>
     nominatimScore(row, city, country) > nominatimScore(best, city, country) ? row : best
   );
+  return preferProminentNamesakeRow(pool, city, scored);
+}
+
+/**
+ * OpenWeather lists Labuan Bajo, Southeast Sulawesi first and the Flores town
+ * second. Both names match, so the first hit is not enough. When a same-name
+ * place is far away, keep the one Nominatim ranks as the real town.
+ */
+function preferProminentNamesakeRow(
+  rows: NominatimRow[],
+  city: string,
+  picked: NominatimRow
+): NominatimRow {
+  const places = rows.filter(
+    (row) =>
+      (row.class || '').toLowerCase() === 'place' &&
+      ['city', 'town', 'village', 'suburb', 'municipality'].includes((row.type || '').toLowerCase()) &&
+      (namesMatch(city, row.name ?? '') || namesMatch(city, nameFromNominatim(row, city)))
+  );
+  const prominent = [...places].sort((a, b) => (b.importance ?? 0) - (a.importance ?? 0))[0];
+  if (!prominent || (prominent.importance ?? 0) < PROMINENT_PLACE_IMPORTANCE) return picked;
+  if ((prominent.importance ?? 0) <= (picked.importance ?? 0) && picked.class === 'place') return picked;
+  const apart = distanceKm(
+    { lat: parseFloat(picked.lat), lon: parseFloat(picked.lon) },
+    { lat: parseFloat(prominent.lat), lon: parseFloat(prominent.lon) }
+  );
+  if (apart < NAMESAKE_FAR_KM) return picked;
+  return prominent;
 }
 
 /**
@@ -451,6 +484,35 @@ function openWeatherAgrees(
 }
 
 /**
+ * First exact OpenWeather hit can be the wrong same-named place
+ * (Labuan Bajo, Southeast Sulawesi ahead of Flores). Nominatim's prominent
+ * town wins when it lines up with a later hit. A low-importance hamlet
+ * (Oaxaca, Sonora) does not override the first hit.
+ */
+async function prominentNamesake(
+  place: string,
+  resolvedCountry: string | undefined,
+  ow: OpenWeatherChoice
+): Promise<RankedPlace | null> {
+  const far = ow.hits.some(
+    (hit) => namesMatch(place, hit.name) && distanceKm(hit, ow.picked) >= NAMESAKE_FAR_KM
+  );
+  if (!far) return null;
+  const nomi = await geocodeNominatim(place, resolvedCountry);
+  if (!nomi?.settlement || nomi.importance < PROMINENT_PLACE_IMPORTANCE) return null;
+  if (distanceKm(ow.picked, nomi) < NAMESAKE_FAR_KM) return null;
+  const aligned = ow.hits
+    .filter((hit) => namesMatch(place, hit.name) && distanceKm(hit, nomi) <= SAME_PLACE_KM)
+    .sort((a, b) => distanceKm(a, nomi) - distanceKm(b, nomi))[0];
+  if (!aligned) return null;
+  return {
+    ...toOpenWeatherResult(aligned, resolvedCountry),
+    importance: Math.max(nomi.importance, 0.35),
+    settlement: true,
+  };
+}
+
+/**
  * OpenWeather first, Nominatim when OpenWeather misses.
  * If our scorer's pick is not OpenWeather's own first hit, cross-check
  * Nominatim and prefer the prominent place when the two disagree.
@@ -465,7 +527,10 @@ async function resolvePlaceOnce(
     return geocodeNominatim(place, resolvedCountry);
   }
 
-  if (ow.pickedIndex === 0 && namesMatch(place, ow.picked.name)) return ow.picked;
+  if (ow.pickedIndex === 0 && namesMatch(place, ow.picked.name)) {
+    const prominent = await prominentNamesake(place, resolvedCountry, ow);
+    return prominent ?? ow.picked;
+  }
 
   const nomi = await geocodeNominatim(place, resolvedCountry);
   if (

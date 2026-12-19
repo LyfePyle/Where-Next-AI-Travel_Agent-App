@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   EXPENSE_CATEGORY_LABELS,
-  budgetedByCategory,
+  breakdownWithEstimates,
   getBudgetMode,
 } from '@/lib/trip-budget';
 import { nightsLabel } from '@/lib/trip-day-count';
@@ -16,6 +16,8 @@ import type { TripStop } from '@/types/trip';
 interface TripBudgetTabProps {
   tripId: string;
   budgetAmount?: number | null;
+  hotelEstimate?: number | null;
+  flightEstimate?: number | null;
   hotelNote?: string | null;
   startDate?: string | null;
   stops: TripStop[];
@@ -30,6 +32,8 @@ function formatUsd(n: number) {
 export default function TripBudgetTab({
   tripId,
   budgetAmount,
+  hotelEstimate,
+  flightEstimate,
   hotelNote,
   startDate,
   stops,
@@ -50,7 +54,10 @@ export default function TripBudgetTab({
     );
   }
 
-  const budgeted = budgetedByCategory(budgetAmount);
+  const budgeted = breakdownWithEstimates(budgetAmount, {
+    hotel: hotelEstimate,
+    flights: flightEstimate,
+  });
   const hasBudget = typeof budgetAmount === 'number' && budgetAmount > 0;
 
   return (
@@ -83,10 +90,16 @@ export default function TripBudgetTab({
             {EXPENSE_CATEGORIES.map((cat) => {
               const amount = budgeted[cat];
               const pct = budgetAmount > 0 ? (amount / budgetAmount) * 100 : 0;
+              const bar = Math.min(100, Math.max(0, pct));
+              const travelers = Math.max(1, adults + kids);
+              const label =
+                cat === 'flights' && flightEstimate != null && flightEstimate > 0
+                  ? `Flights for ${travelers}, est.`
+                  : EXPENSE_CATEGORY_LABELS[cat];
               return (
                 <div key={cat}>
                   <div className="mb-1 flex items-center justify-between text-sm">
-                    <span className="font-medium">{EXPENSE_CATEGORY_LABELS[cat]}</span>
+                    <span className="font-medium">{label}</span>
                     <span className="wn-meta">
                       {formatUsd(amount)} · {Math.round(pct)}%
                     </span>
@@ -94,7 +107,7 @@ export default function TripBudgetTab({
                   <div className="h-2 w-full overflow-hidden rounded-full bg-[#F5F0E8]">
                     <div
                       className="h-2 rounded-full bg-[#1C1917]"
-                      style={{ width: `${pct}%` }}
+                      style={{ width: `${bar}%` }}
                     />
                   </div>
                 </div>

@@ -23,7 +23,7 @@ import TripItineraryTab from '@/components/trip-hub/TripItineraryTab';
 import TripBudgetTab from '@/components/trip-hub/TripBudgetTab';
 import TripRouteMap from '@/components/trip-hub/TripRouteMap';
 import TripWhatsNext, { TripMonthWeather } from '@/components/trip-hub/TripWhatsNext';
-import { hotelBudgetNote, hotelsAloneUsd } from '@/lib/hotel-budget-note';
+import { flightsForPartyUsd, hotelBudgetNote, hotelsAloneUsd } from '@/lib/hotel-budget-note';
 import { forgetStops, rememberedStops, rememberStops, stopsFingerprint } from '@/lib/remember-stops';
 import TripGettingThere from '@/components/trip-hub/TripGettingThere';
 import { legWithMode, resolveTripContext, type HomePlace, type TravelMode, type TripContext } from '@/lib/trip-context';
@@ -571,7 +571,9 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
       startDate: stop.startDate || trip.start_date,
     }))
     .filter((place) => place.city);
-  const hotelNote = hotelBudgetNote(hotelsAloneUsd(displayStops, trip.suggestions), trip.budget_amount);
+  const hotelEstimate = hotelsAloneUsd(displayStops, trip.suggestions);
+  const flightEstimate = flightsForPartyUsd(trip.suggestions, adults + kids);
+  const hotelNote = hotelBudgetNote(hotelEstimate, trip.budget_amount, flightEstimate);
   const metaLine = [
     headerDateSpan(displayStart, displayEnd),
     totalNights > 0 ? `${totalNights} night${totalNights === 1 ? '' : 's'}` : null,
@@ -839,6 +841,8 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
           <TripBudgetTab
             tripId={trip.id}
             budgetAmount={trip.budget_amount}
+            hotelEstimate={hotelEstimate}
+            flightEstimate={flightEstimate}
             hotelNote={hotelNote}
             startDate={trip.start_date}
             stops={stops}

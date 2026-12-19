@@ -8,6 +8,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import PlaceSuggestInput from '@/components/PlaceSuggestInput';
+import VibeIcon from '@/components/VibeIcon';
 import type { PlaceSuggestion } from '@/lib/place-suggest';
 import type { HomePlace } from '@/lib/trip-context';
 import StopsBuilder, { makeEmptyStop } from '@/components/StopsBuilder';
@@ -36,22 +37,22 @@ type ConfirmGate = {
 };
 
 const VIBES = [
-  { value: 'adventure', label: '🏔 Adventure' },
-  { value: 'relaxing', label: '🌊 Relaxing' },
-  { value: 'cultural', label: '🏛 Cultural' },
-  { value: 'foodie', label: '🍜 Foodie' },
-  { value: 'romantic', label: '💕 Romantic' },
-  { value: 'family', label: '👨‍👩‍👧 Family' },
-  { value: 'budget', label: '💰 Budget' },
-  { value: 'luxury', label: '✨ Luxury' },
-  { value: 'nightlife', label: '🍸 Nightlife' },
-  { value: 'nature', label: '🌿 Nature' },
-  { value: 'beach', label: '🏖 Beach' },
-  { value: 'city', label: '🌆 City breaks' },
-  { value: 'spiritual', label: '🧘 Spiritual' },
-  { value: 'photography', label: '📷 Photography' },
-  { value: 'hiking', label: '🥾 Hiking' },
-  { value: 'wellness', label: '💆 Wellness' },
+  { value: 'adventure', label: 'Adventure' },
+  { value: 'relaxing', label: 'Relaxing' },
+  { value: 'cultural', label: 'Cultural' },
+  { value: 'foodie', label: 'Foodie' },
+  { value: 'romantic', label: 'Romantic' },
+  { value: 'family', label: 'Family' },
+  { value: 'budget', label: 'Budget' },
+  { value: 'luxury', label: 'Luxury' },
+  { value: 'nightlife', label: 'Nightlife' },
+  { value: 'nature', label: 'Nature' },
+  { value: 'beach', label: 'Beach' },
+  { value: 'city', label: 'City breaks' },
+  { value: 'spiritual', label: 'Spiritual' },
+  { value: 'photography', label: 'Photography' },
+  { value: 'hiking', label: 'Hiking' },
+  { value: 'wellness', label: 'Wellness' },
 ];
 
 const MAX_VIBES = 3;
@@ -851,7 +852,10 @@ export default function PlanTripPage() {
                       color: !selected && disabled ? 'var(--wn-muted)' : undefined,
                     }}
                   >
-                    {v.label}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <VibeIcon name={v.value} />
+                      {v.label}
+                    </span>
                   </button>
                 );
               })}

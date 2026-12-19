@@ -10,7 +10,6 @@ import {
 } from '@/lib/booking-items';
 import type { LocalRange } from '@/lib/stay-local';
 import { typicalWeatherForMonth, type TypicalWeather } from '@/lib/typical-weather';
-import { formatTripDate } from '@/lib/trip-stops';
 import type { TripStop } from '@/types/trip';
 
 interface TripWhatsNextProps {
@@ -216,31 +215,27 @@ export function TripMonthWeather({
     };
   }, [placeKey]);
 
-  if (places.length === 0) return null;
+  const known = places
+    .map((place, index) => ({ place, weather: rows[index] }))
+    .filter((row): row is { place: (typeof places)[number]; weather: TypicalWeather } =>
+      !!row.weather && row.weather.temp != null
+    );
+  if (known.length === 0) return null;
 
   return (
     <section style={{ marginBottom: '1.75rem' }}>
       <div className="wn-kicker mb-[0.65rem]">Weather</div>
       <div className="grid gap-3">
-        {places.map((place, index) => {
-          const weather = rows[index];
-          const month = place.startDate
-            ? formatTripDate(place.startDate, { month: 'long' }, 'en-US')
-            : '';
-          const summary =
-            weather?.summary ||
-            (month ? `Typical weather for ${month}` : 'Typical weather for your travel month');
-          return (
-            <div key={`${place.city}-${place.startDate ?? index}`} className="wn-card">
-              <div className="font-serif" style={{ fontSize: 16, fontWeight: 500 }}>
-                {place.city}
-              </div>
-              <p style={{ margin: '6px 0 0', fontSize: 14, color: '#44403C' }}>
-                {weather === undefined ? 'Looking up typical conditions…' : summary}
-              </p>
+        {known.map(({ place, weather }) => (
+          <div key={`${place.city}-${place.startDate ?? place.city}`} className="wn-card">
+            <div className="font-serif" style={{ fontSize: 16, fontWeight: 500 }}>
+              {place.city}
             </div>
-          );
-        })}
+            <p style={{ margin: '6px 0 0', fontSize: 14, color: '#44403C' }}>
+              {weather.summary}
+            </p>
+          </div>
+        ))}
       </div>
     </section>
   );

@@ -12,6 +12,7 @@
  */
 
 import { displayPlaceName } from '@/lib/book-offers';
+import { airportForLabel } from '@/lib/island-places';
 import { stayLocalChecklist, type LocalRange } from '@/lib/stay-local';
 import { recognizePlace, resolveTripContext, type TripLeg } from '@/lib/trip-context';
 import { formatTripDate, nightsBetween } from '@/lib/trip-stops';
@@ -267,8 +268,9 @@ function legRoute(leg: TripLeg, stops: TripStop[]): string {
 function flightCopy(leg: TripLeg): { title: string; destination: string } {
   const to = recognizePlace(leg.toLabel);
   const from = recognizePlace(leg.fromLabel);
-  const code = leg.gateway;
-  const city = leg.gatewayName;
+  const known = airportForLabel(leg.toLabel);
+  const code = leg.gateway || known?.code || null;
+  const city = leg.gatewayName || known?.name || null;
   const toName = shortPlace(leg.toLabel);
   const airport = city && code ? `${city} (${code})` : city || code || '';
   if (airport && to && !to.airport) {
@@ -377,6 +379,7 @@ export function deriveBookingItems(input: {
     const route =
       leg.note.trim() || `Ferry from ${shortPlace(leg.fromLabel)} to ${shortPlace(leg.toLabel)}`;
     const travelDay = legTravelRaw(leg, input.stops) || undefined;
+    const bcFerry = /bc ferries/i.test(route);
     items.push(
       blankItem({
         itemKey: `ferry:${safeLegToken(leg.id)}`,
@@ -388,8 +391,8 @@ export function deriveBookingItems(input: {
         endDate: travelDay || (last?.endDate || first?.endDate) || undefined,
         adults,
         origin: input.origin,
-        link: 'ferry',
-        href: BC_FERRIES_URL,
+        link: bcFerry ? 'ferry' : null,
+        href: bcFerry ? BC_FERRIES_URL : undefined,
         legFromId,
         legToId,
       })

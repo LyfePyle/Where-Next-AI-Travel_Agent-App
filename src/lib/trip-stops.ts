@@ -112,7 +112,8 @@ export function normalizeStop(
       ? Math.round(nightsRaw)
       : undefined;
 
-  const stop: TripStop = { id, destination, startDate, endDate, order };
+  const label = city && country ? `${city}, ${country}` : destination;
+  const stop: TripStop = { id, destination: label, startDate, endDate, order };
   if (country) stop.country = country;
   if (city) stop.city = city;
   if (notes) stop.notes = notes;
@@ -445,6 +446,54 @@ export interface StopsValidationResult {
   warnings: string[];
 }
 
+/**
+ * Older trips can have stop nights that do not add up to the dates.
+ * Put the difference on the last stop and rebuild the dates.
+ * If that would make the last stop negative, the caller shows the error.
+ */
+export function repairStopNightsForSave(stops: TripStop[]): {
+  stops: TripStop[];
+  error: string | null;
+} {
+  const serialized = serializeStopsForDb(stops);
+  if (!serialized?.length) return { stops, error: 'Could not validate stops.' };
+  const first = serialized[0];
+  const last = serialized[serialized.length - 1];
+  if (!first?.startDate || !last?.endDate) return { stops: serialized, error: null };
+
+  const tripNights = nightsBetween(first.startDate, last.endDate);
+  const nightsList = serialized.map((stop) =>
+    typeof stop.nights === 'number' ? stop.nights : nightsBetween(stop.startDate, stop.endDate)
+  );
+  const stopNights = nightsList.reduce((sum, nights) => sum + nights, 0);
+  if (tripNights > 0 && stopNights !== tripNights) {
+    const nextLast = nightsList[nightsList.length - 1] + (tripNights - stopNights);
+    if (nextLast < 0) {
+      return {
+        stops: serialized,
+        error: `Stop nights add up to ${stopNights}, and the trip is ${tripNights} nights. Change the last stop so the nights match.`,
+      };
+    }
+    nightsList[nightsList.length - 1] = nextLast;
+  }
+
+  const chained = chainStopsFromNights(
+    serialized.map((stop, index) => ({ ...stop, nights: nightsList[index] })),
+    first.startDate
+  );
+  return { stops: chained ?? serialized, error: null };
+}
+
+/** Repair nights, then check the stops. Save paths use this so an old mismatch does not block. */
+export function prepareStopsForSave(stops: TripStop[]): StopsValidationResult & { stops: TripStop[] | null } {
+  const repaired = repairStopNightsForSave(stops);
+  if (repaired.error) {
+    return { ok: false, errors: { _form: repaired.error }, warnings: [], stops: repaired.stops };
+  }
+  const validation = validateStopsForSave(repaired.stops);
+  return { ...validation, stops: repaired.stops };
+}
+
 /** Client/server validation before persisting edited stops. */
 export function validateStopsForSave(stops: TripStop[]): StopsValidationResult {
   const errors: Record<string, string> = {};
@@ -471,6 +520,12 @@ export function validateStopsForSave(stops: TripStop[]): StopsValidationResult {
     if (stop.startDate > stop.endDate) {
       errors[stop.id] = 'End date must be on or after start date.';
     }
+    if (typeof stop.nights === 'number' && stop.startDate && stop.endDate) {
+      const span = nightsBetween(stop.startDate, stop.endDate);
+      if (span !== stop.nights) {
+        errors[stop.id] = 'Nights must match the dates on this stop.';
+      }
+    }
     if (i > 0) {
       const prev = stops[i - 1];
       if (prev.endDate && stop.startDate && stop.startDate < prev.endDate) {
@@ -488,6 +543,24 @@ export function validateStopsForSave(stops: TripStop[]): StopsValidationResult {
   const serialized = serializeStopsForDb(stops);
   if (!serialized) {
     return { ok: false, errors: { _form: 'Could not validate stops.' }, warnings };
+  }
+
+  for (let i = 1; i < serialized.length; i += 1) {
+    const prev = (serialized[i - 1].city || serialized[i - 1].destination).split(',')[0].trim().toLowerCase();
+    const here = (serialized[i].city || serialized[i].destination).split(',')[0].trim().toLowerCase();
+    if (prev && prev === here) {
+      errors._form = `${serialized[i].city || 'That city'} is already the stop before this one.`;
+    }
+  }
+
+  const first = serialized[0];
+  const last = serialized[serialized.length - 1];
+  if (first?.startDate && last?.endDate) {
+    const tripNights = nightsBetween(first.startDate, last.endDate);
+    const stopNights = serialized.reduce((sum, stop) => sum + (typeof stop.nights === 'number' ? stop.nights : 0), 0);
+    if (tripNights > 0 && stopNights !== tripNights) {
+      errors._form = `Stop nights add up to ${stopNights}, and the trip is ${tripNights} nights.`;
+    }
   }
 
   return { ok: Object.keys(errors).length === 0, errors, warnings };

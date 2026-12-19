@@ -8,7 +8,9 @@ import {
   attachSuggestionPlaceToStops,
   serializeStopsForDb,
   suggestionPlaceFields,
+  prepareStopsForSave,
 } from '@/lib/trip-stops';
+import { namedReturnCity, parseReturnCity, settleReturnStop } from '@/lib/return-city';
 
 /**
  * POST /api/trips/save — writes to `trips` (must match /saved page query).
@@ -78,12 +80,26 @@ export async function POST(req: NextRequest) {
       suggestionPlaceFields(body.suggestion)
     );
     const confirmedStops = await confirmUnpinnedStops(placedStops).catch(() => placedStops);
-    const stopsForDb = serializeStopsForDb(confirmedStops) ?? confirmedStops;
+    const startGuess = tripStartDate(confirmedStops);
+    const settled = settleReturnStop(confirmedStops, startGuess || '');
+    const serializedStops = serializeStopsForDb(settled.stops) ?? settled.stops;
+    const prepared = prepareStopsForSave(serializedStops);
+    if (!prepared.ok || !prepared.stops) {
+      return NextResponse.json(
+        { error: prepared.errors._form ?? 'Invalid stops' },
+        { status: 400 }
+      );
+    }
+    const stopsForDb = prepared.stops;
 
-    const destination = body.title ?? tripDestinationSummary(stops);
-    const startDate = tripStartDate(stops);
-    const endDate = tripEndDate(stops);
+    const destination = body.title ?? tripDestinationSummary(stopsForDb);
+    const startDate = tripStartDate(stopsForDb);
+    const endDate = tripEndDate(stopsForDb);
     const prefs = body.preferences ?? body;
+    const detailsText = String(prefs?.additionalDetails ?? body.additionalDetails ?? '').trim();
+    const parsedReturn = parseReturnCity(detailsText);
+    const returnFrom =
+      settled.returnFrom ?? (parsedReturn ? namedReturnCity(parsedReturn, stopsForDb) : null);
 
     const insertPayload: Record<string, unknown> = {
       title: destination,
@@ -98,6 +114,14 @@ export async function POST(req: NextRequest) {
       stops: stopsForDb,
       status: 'saved',
       user_id: userId,
+      preferences:
+        detailsText || returnFrom
+          ? {
+              ...(typeof prefs === 'object' && prefs ? prefs : {}),
+              ...(detailsText ? { additionalDetails: detailsText } : {}),
+              ...(returnFrom ? { returnFrom } : {}),
+            }
+          : prefs ?? null,
     };
 
     const { data, error } = await supabase

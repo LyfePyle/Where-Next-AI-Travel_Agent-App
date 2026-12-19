@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
-import { serializeStopsForDb, validateStopsForSave } from '@/lib/trip-stops';
+import { prepareStopsForSave, serializeStopsForDb } from '@/lib/trip-stops';
 import { tripDestinationSummary, tripEndDate, tripStartDate } from '@/types/trip';
 import type { TripStop } from '@/types/trip';
 import { normalizeFromTrips } from '@/lib/trip-normalize';
@@ -66,15 +66,19 @@ export async function POST(
     return NextResponse.json({ error: 'Undo window expired' }, { status: 400 });
   }
 
-  const serialized = serializeStopsForDb(snapshot.stops);
-  if (!serialized) {
+  const serializedSnapshot = serializeStopsForDb(snapshot.stops);
+  if (!serializedSnapshot) {
     return NextResponse.json({ error: 'Invalid undo snapshot' }, { status: 500 });
   }
 
-  const validation = validateStopsForSave(serialized);
-  if (!validation.ok) {
-    return NextResponse.json({ error: 'Undo snapshot failed validation' }, { status: 500 });
+  const prepared = prepareStopsForSave(serializedSnapshot);
+  if (!prepared.ok || !prepared.stops) {
+    return NextResponse.json(
+      { error: prepared.errors._form ?? 'Undo snapshot failed validation' },
+      { status: 400 }
+    );
   }
+  const serialized = prepared.stops;
 
   const { data: updated, error: updateError } = await supabase
     .from('trips')

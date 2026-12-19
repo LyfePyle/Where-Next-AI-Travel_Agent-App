@@ -9,6 +9,7 @@ import {
   fingerprintFromStopsJson,
   suggestionPlaceFields,
   assignDatesAcrossStops,
+  prepareStopsForSave,
 } from '@/lib/trip-stops';
 import { buildMultiStopSuggestionsBlobAsync, isMultiStopBlob, isStoredSuggestionsEmpty } from '@/lib/trip-preview';
 import { rememberExploreStyles } from '@/lib/explore-remember';
@@ -16,6 +17,8 @@ import { confirmUnpinnedStops } from '@/lib/confirm-stops-at-save';
 import { orderCitiesByRoute } from '@/lib/city-route';
 import { insertTripRow, tripContextColumns, type HomePlace } from '@/lib/trip-context';
 import { isStayLocalTripType, parseLocalRange } from '@/lib/stay-local';
+import { namedReturnCity, parseReturnCity, settleReturnStop } from '@/lib/return-city';
+import { tripEndDate, tripStartDate } from '@/types/trip';
 
 interface SavedTrip {
   id: string;
@@ -260,8 +263,16 @@ export async function POST(request: NextRequest) {
     );
     const localRange = isStayLocalTripType(body.tripType) ? parseLocalRange(body.localRange) ?? null : null;
     const confirmed = await confirmUnpinnedStops(placedStops).catch(() => placedStops);
+    const repeatsCity = confirmed.some((stop, index) =>
+      confirmed.some(
+        (other, otherIndex) =>
+          otherIndex !== index &&
+          (stop.city || stop.destination).split(',')[0].trim().toLowerCase() ===
+            (other.city || other.destination).split(',')[0].trim().toLowerCase()
+      )
+    );
     const stops =
-      body.orderLocked === true || localRange || confirmed.length < 2
+      body.orderLocked === true || localRange || confirmed.length < 2 || repeatsCity
         ? confirmed
         : assignDatesAcrossStops(
             orderCitiesByRoute(confirmed),
@@ -269,18 +280,30 @@ export async function POST(request: NextRequest) {
             endDate || ''
           );
 
-    const stopsForDb = serializeStopsForDb(stops);
+    const settled = settleReturnStop(stops, startDate || '');
+    const serializedStops = serializeStopsForDb(settled.stops);
+    if (!serializedStops?.length) {
+      return NextResponse.json({ error: 'Could not save those stops.' }, { status: 400 });
+    }
+    const prepared = prepareStopsForSave(serializedStops);
+    if (!prepared.ok || !prepared.stops) {
+      return NextResponse.json(
+        { error: prepared.errors._form ?? 'Invalid stops', details: prepared.errors },
+        { status: 400 }
+      );
+    }
+    const stopsForDb = prepared.stops;
 
     // Persist AI preview content (including per-stop previews for multi-city trips)
     // so trip hub / trip-details render fully when reopened by ID.
     const suggestionsBlob = await buildMultiStopSuggestionsBlobAsync(
       body.suggestion ?? {},
-      stops,
+      settled.stops,
       body
     );
     if (isMultiStopBlob(suggestionsBlob)) {
       await rememberExploreStyles(
-        stops.map((stop, index) => ({
+        settled.stops.map((stop, index) => ({
           city: stop.city,
           country: stop.country,
           style: suggestionsBlob.stopPreviews[index]?.exploreStyle,
@@ -288,11 +311,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const detailsText = String(
+      body.additionalDetails ?? body.additional_details ?? body.details ?? ''
+    ).trim();
+    const parsedReturn = parseReturnCity(detailsText);
+    const returnFrom =
+      settled.returnFrom ?? (parsedReturn ? namedReturnCity(parsedReturn, settled.stops) : null);
     const preferences =
-      body.additionalDetails || body.additional_details || body.details
+      detailsText || returnFrom
         ? {
-            additionalDetails:
-              body.additionalDetails ?? body.additional_details ?? body.details,
+            ...(detailsText ? { additionalDetails: detailsText } : {}),
+            ...(returnFrom ? { returnFrom } : {}),
           }
         : null;
 
@@ -330,8 +359,8 @@ export async function POST(request: NextRequest) {
         user_id: user.id,
         title,
         destination,
-        start_date: startDate,
-        end_date: endDate,
+        start_date: tripStartDate(stopsForDb) || startDate,
+        end_date: tripEndDate(stopsForDb) || endDate,
         budget_amount: Number.isFinite(budgetCents) ? budgetCents / 100 : Number(budgetToPersist),
         adults: adultsCount,
         kids: kidsCount,
@@ -345,6 +374,7 @@ export async function POST(request: NextRequest) {
           origin,
           stops: stopsForDb ?? [],
           localRange,
+          returnFrom,
         }),
       });
 

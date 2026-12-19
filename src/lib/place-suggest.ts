@@ -174,9 +174,10 @@ export function mergePlaceSuggestions(
 
   const catalog = travelPlaceSuggestions(q);
   const catalogNames = new Set(catalog.map((item) => item.city.toLowerCase()));
+  const prefixes = q.startsWith('koh ') ? [q, `ko ${q.slice(4)}`] : [q];
   const matched = photon.filter(
     (item) =>
-      item.city.toLowerCase().startsWith(q) &&
+      prefixes.some((prefix) => item.city.toLowerCase().startsWith(prefix)) &&
       !catalogNames.has(item.city.toLowerCase()) &&
       item.country.trim() &&
       Number.isFinite(item.lat) &&
@@ -234,15 +235,9 @@ function isShoppingBuilding(name: string): boolean {
   return /\b(mall|shopping centre|shopping center|outlet)\b/i.test(name);
 }
 
-/**
- * A tourism=attraction stays only when its name is a landscape or a landmark.
- * Museums, shops, and fuel sites use the same OSM value, so the name is the
- * only signal Photon gives us.
- */
-function isNamedLandmark(name: string): boolean {
-  return /\b(national park|nature reserve|park|beach|bay|volcano|waterfall|falls|canyon|cave|reef|ruins|temple|palace|fortress|monument|citadel|pyramid|archaeological)\b/i.test(
-    name
-  );
+/** Zoos and gardens are visits, not stays. A nature reserve named as a park still is. */
+export function isZooOrGarden(name: string): boolean {
+  return /\bzoo\b/i.test(name) || /\bbotanical gardens?\b/i.test(name) || /\bgardens\b/i.test(name);
 }
 
 /**
@@ -270,9 +265,16 @@ export function placeKindFromOsm(
     if (level == null || level < LOCAL_ADMIN_LEVEL) return null;
     return 'District';
   }
+  // Parks, reserves, and islands are stays. Zoos, gardens, heritage sites, and attractions are not.
   if (key === 'boundary' && value === 'national_park') return 'National park';
-  if (key === 'boundary' && value === 'protected_area') return 'Protected area';
-  if (key === 'leisure' && value === 'nature_reserve') return 'Nature reserve';
+  if (key === 'boundary' && value === 'nature_reserve') {
+    return isZooOrGarden(name) ? null : 'Nature reserve';
+  }
+  if (key === 'boundary' && value === 'protected_area') return null;
+  if (key === 'leisure' && value === 'nature_reserve') {
+    return isZooOrGarden(name) ? null : 'Nature reserve';
+  }
+  if (key === 'leisure' && value === 'park') return null;
   if (key === 'natural' && value === 'beach') return 'Beach';
   if (key === 'natural' && value === 'bay') return 'Bay';
   if (key === 'natural' && value === 'peninsula') return 'Peninsula';
@@ -280,7 +282,7 @@ export function placeKindFromOsm(
   if (key === 'natural' && (value === 'island' || value === 'islet' || value === 'archipelago')) {
     return 'Island';
   }
-  if (key === 'tourism' && value === 'attraction' && isNamedLandmark(name)) return 'Landmark';
+  if (key === 'tourism' && value === 'attraction') return null;
   return null;
 }
 

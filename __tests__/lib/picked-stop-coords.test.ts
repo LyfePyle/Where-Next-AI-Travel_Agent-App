@@ -52,16 +52,23 @@ function placeFields(stops: TripStop[]) {
 }
 
 describe('picked coordinates through the suggestions save', () => {
-  it('keeps lat, lng, and the region-bearing name on every stop of a three-country trip', () => {
+  it('keeps lat, lng, and a city-and-country name on every stop of a three-country trip', () => {
     const view = buildDrillDownView(picked, [], null, '');
     expect(view).not.toBeNull();
     const ids = new Set(view!.countryGroups.flatMap((group) => group.stops.map((stop) => stop.id)));
     const rebuilt = buildStopsFromSelection(view!.countryGroups, ids, null, '2026-12-04', '2026-12-22');
     const saved = serializeStopsForDb(rebuilt);
 
-    expect(placeFields(saved ?? [])).toEqual(placeFields(picked));
+    expect(placeFields(saved ?? [])).toEqual(
+      placeFields(
+        picked.map((stop) => ({
+          ...stop,
+          destination: `${stop.city}, ${stop.country}`,
+        }))
+      )
+    );
     for (const stop of saved ?? []) {
-      expect(stop.destination.split(',').length).toBeGreaterThanOrEqual(3);
+      expect(stop.destination).toBe(`${stop.city}, ${stop.country}`);
     }
   });
 

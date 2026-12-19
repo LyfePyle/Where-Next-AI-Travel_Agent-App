@@ -25,6 +25,9 @@ interface TripGettingThereProps {
   saving: boolean;
   onOrigin: (place: HomePlace) => void;
   onMode: (legId: string, mode: TravelMode) => void;
+  returnFrom?: string;
+  returnNote?: string | null;
+  onReturnFrom?: (place: HomePlace) => void;
 }
 
 export default function TripGettingThere({
@@ -34,9 +37,14 @@ export default function TripGettingThere({
   saving,
   onOrigin,
   onMode,
+  returnFrom,
+  returnNote,
+  onReturnFrom,
 }: TripGettingThereProps) {
   const [editingHome, setEditingHome] = useState(false);
   const [draft, setDraft] = useState(originLabel);
+  const [editingReturn, setEditingReturn] = useState(false);
+  const [returnDraft, setReturnDraft] = useState(returnFrom ?? '');
 
   return (
     <section style={{ marginBottom: '1.75rem' }} aria-label="Getting there">
@@ -90,6 +98,47 @@ export default function TripGettingThere({
             </button>
           )}
         </div>
+
+        {onReturnFrom && (
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #EAE3D5' }}>
+            <div className="wn-kicker">Fly home from</div>
+            {editingReturn ? (
+              <div style={{ marginTop: 6, minWidth: 220 }}>
+                <PlaceSuggestInput
+                  aria-label="City you fly home from"
+                  value={returnDraft}
+                  onChange={setReturnDraft}
+                  onPick={(suggestion: PlaceSuggestion) => {
+                    setEditingReturn(false);
+                    onReturnFrom({
+                      city: suggestion.city || suggestion.label,
+                      lat: suggestion.lat,
+                      lng: suggestion.lng,
+                      country: suggestion.country,
+                    });
+                  }}
+                />
+              </div>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 2 }}>
+                <div style={{ fontSize: 15, color: '#1C1917' }}>{returnFrom || 'Last stop'}</div>
+                <button
+                  type="button"
+                  className="wn-btn-outline"
+                  onClick={() => {
+                    setReturnDraft(returnFrom ?? '');
+                    setEditingReturn(true);
+                  }}
+                >
+                  Change
+                </button>
+              </div>
+            )}
+            {returnNote && (
+              <p style={{ margin: '8px 0 0', fontSize: 14, color: '#57534E' }}>{returnNote}</p>
+            )}
+          </div>
+        )}
 
         {scope === 'local' && (
           <p style={{ margin: '12px 0 0', fontSize: 14, color: '#57534E' }}>

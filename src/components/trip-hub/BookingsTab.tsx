@@ -26,6 +26,7 @@ interface BookingsTabProps {
   stops: TripStop[];
   stayLocal?: LocalRange | null;
   storedLegs?: unknown;
+  returnFrom?: { city: string; country?: string | null; lat?: number | null; lng?: number | null } | null;
   originCountry?: string | null;
   destinationCountry?: string | null;
   tripType?: string;
@@ -141,6 +142,7 @@ export default function BookingsTab({
   stops,
   stayLocal,
   storedLegs,
+  returnFrom,
   originCountry,
   destinationCountry,
   tripType,
@@ -198,7 +200,7 @@ export default function BookingsTab({
   const items = useMemo(
     () =>
       listBookingItems(
-        deriveBookingItems({ stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs }),
+        deriveBookingItems({ stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, returnFrom }),
         saved
       ),
     [stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, saved]

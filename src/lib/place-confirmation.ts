@@ -122,14 +122,8 @@ export function applyConfirmedPlace(stop: TripStop, place: ValidatedPlace): Trip
   const resolved = (place.name || place.place).split(',')[0]?.trim() || place.place;
   const traveler = (stop.city || stop.destination.split(',')[0] || '').trim();
   const city = chooseDisplayCity(traveler, resolved);
-  const region =
-    place.state?.trim() &&
-    place.state.trim().toLowerCase() !== city.toLowerCase() &&
-    !/municipality/i.test(place.state)
-      ? place.state.trim()
-      : undefined;
   const country = englishCountryName(place.country.trim());
-  const destination = [city, region, country].filter(Boolean).join(', ');
+  const destination = [city, country].filter(Boolean).join(', ');
   return {
     ...stop,
     city,

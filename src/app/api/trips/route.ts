@@ -10,11 +10,13 @@ import {
   attachSuggestionPlaceToStops,
   serializeStopsForDb,
   suggestionPlaceFields,
+  prepareStopsForSave,
 } from '@/lib/trip-stops';
 import { confirmUnpinnedStops } from '@/lib/confirm-stops-at-save';
 import { insertTripRow, tripContextColumns } from '@/lib/trip-context';
+import { namedReturnCity, parseReturnCity, settleReturnStop } from '@/lib/return-city';
 import { isStayLocalTripType, parseLocalRange } from '@/lib/stay-local';
-import type { TripStop } from '@/types/trip';
+import { tripEndDate, tripStartDate, type TripStop } from '@/types/trip';
 
 type TripPayload = {
   title?: string;
@@ -37,6 +39,7 @@ type TripPayload = {
   originCountry?: string | null;
   tripType?: string;
   localRange?: string | null;
+  additionalDetails?: string | null;
 };
 
 function strField(v: unknown): string | undefined {
@@ -150,12 +153,26 @@ export async function POST(req: NextRequest) {
       suggestionPlaceFields(suggestion)
     );
     const resolvedStops = await confirmUnpinnedStops(placedStops).catch(() => placedStops);
-
-    const stopsForDb = serializeStopsForDb(resolvedStops);
+    const settled = settleReturnStop(resolvedStops, startDate || '');
+    let stopsForDb = serializeStopsForDb(settled.stops);
+    if (stopsForDb?.length) {
+      const prepared = prepareStopsForSave(stopsForDb);
+      if (!prepared.ok || !prepared.stops) {
+        return NextResponse.json(
+          { error: prepared.errors._form ?? 'Invalid stops' },
+          { status: 400 }
+        );
+      }
+      stopsForDb = prepared.stops;
+    }
+    const detailsText = String(body.additionalDetails ?? '').trim();
+    const parsedReturn = parseReturnCity(detailsText);
+    const returnFrom =
+      settled.returnFrom ?? (parsedReturn && stopsForDb ? namedReturnCity(parsedReturn, stopsForDb) : null);
 
     // Persist AI preview content (including per-stop previews for multi-city trips)
     // into trips.suggestions so reopening by ID shows full content — not URL-only.
-    const suggestionsBlob = await buildMultiStopSuggestionsBlobAsync(suggestion, resolvedStops, {
+    const suggestionsBlob = await buildMultiStopSuggestionsBlobAsync(suggestion, settled.stops, {
       from: body.from,
       reason: suggestion.whyItFits,
       bestTime: suggestion.seasonality,
@@ -169,8 +186,8 @@ export async function POST(req: NextRequest) {
         user_id: user.id,
         title,
         destination,
-        start_date: startDate,
-        end_date: endDate,
+        start_date: (stopsForDb && tripStartDate(stopsForDb)) || startDate,
+        end_date: (stopsForDb && tripEndDate(stopsForDb)) || endDate,
         travelers: travelersCount,
         budget_cents: budgetCents,
         budget_amount: budgetDollars,
@@ -180,6 +197,13 @@ export async function POST(req: NextRequest) {
         stops: stopsForDb,
         status: 'saved',
         suggestions: isStoredSuggestionsEmpty(suggestionsBlob) ? {} : suggestionsBlob,
+        preferences:
+          detailsText || returnFrom
+            ? {
+                ...(detailsText ? { additionalDetails: detailsText } : {}),
+                ...(returnFrom ? { returnFrom } : {}),
+              }
+            : null,
         ...tripContextColumns({
           origin: originCity
             ? {
@@ -191,6 +215,7 @@ export async function POST(req: NextRequest) {
             : null,
           stops: stopsForDb ?? [],
           localRange,
+          returnFrom,
         }),
       });
 

@@ -18,6 +18,7 @@ export type NormalizedTrip = {
   origin_country?: string | null;
   travel_scope?: string | null;
   legs?: unknown;
+  preferences?: unknown;
 };
 
 export function normalizeFromTrips(row: Record<string, unknown>): NormalizedTrip {
@@ -50,6 +51,7 @@ export function normalizeFromTrips(row: Record<string, unknown>): NormalizedTrip
     origin_country: typeof row.origin_country === 'string' ? row.origin_country : null,
     travel_scope: typeof row.travel_scope === 'string' ? row.travel_scope : null,
     legs: row.legs ?? null,
+    preferences: row.preferences ?? null,
   };
 }
 

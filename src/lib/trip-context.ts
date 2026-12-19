@@ -368,6 +368,7 @@ export function suggestTripLegs(input: {
   originLng?: number | null;
   stops: Pick<TripStop, 'id' | 'city' | 'country' | 'destination' | 'lat' | 'lng'>[];
   scope: TravelScope | null;
+  returnFrom?: { city: string; country?: string | null; lat?: number | null; lng?: number | null } | null;
 }): TripLeg[] {
   // Null means the home city or countries were unknown. It is not a local trip.
   // Phase 2 must call deriveTravelScope again for old rows whose column is still empty.
@@ -376,9 +377,21 @@ export function suggestTripLegs(input: {
   const stops = input.stops.filter((stop) => stopPlaceLabel(stop));
   if (!origin || stops.length === 0) return [];
 
+  const last = stops[stops.length - 1];
+  const returnCity = input.returnFrom?.city?.trim() ?? '';
+  const returnDiffers =
+    Boolean(returnCity) &&
+    foldPlace(primaryName(returnCity)) !== foldPlace(primaryName(stopPlaceLabel(last)));
+  const returnLabel = returnDiffers
+    ? [returnCity, input.returnFrom?.country?.trim()].filter(Boolean).join(', ')
+    : '';
+
   const points: LegPoint[] = [
     { id: null, label: origin, lat: input.originLat, lng: input.originLng },
     ...stops.map((stop) => ({ id: stop.id, label: stopPlaceLabel(stop), lat: stop.lat, lng: stop.lng })),
+    ...(returnDiffers
+      ? [{ id: 'return', label: returnLabel, lat: input.returnFrom?.lat, lng: input.returnFrom?.lng }]
+      : []),
     { id: null, label: origin, lat: input.originLat, lng: input.originLng },
   ];
 
@@ -498,6 +511,7 @@ export function resolveTripContext(input: {
   stops: Pick<TripStop, 'id' | 'city' | 'country' | 'destination' | 'lat' | 'lng'>[];
   localRange?: 'in-town' | 'day' | 'weekend' | null;
   storedLegs?: unknown;
+  returnFrom?: { city: string; country?: string | null; lat?: number | null; lng?: number | null } | null;
 }): TripContext {
   const originLabel = input.originLabel?.trim() ?? '';
   const scope = deriveTravelScope({
@@ -511,7 +525,14 @@ export function resolveTripContext(input: {
     originLng: input.originLng,
     stops: input.stops,
     scope,
+    returnFrom: input.returnFrom,
   });
+  const lastStop = input.stops[input.stops.length - 1];
+  const returnCity = input.returnFrom?.city?.trim() ?? '';
+  const returnDiffers =
+    Boolean(returnCity) &&
+    lastStop &&
+    foldPlace(primaryName(returnCity)) !== foldPlace(primaryName(stopPlaceLabel(lastStop)));
   const points: LegPoint[] = [
     { id: null, label: originLabel, lat: input.originLat, lng: input.originLng },
     ...input.stops.map((stop) => ({
@@ -520,6 +541,14 @@ export function resolveTripContext(input: {
       lat: stop.lat,
       lng: stop.lng,
     })),
+    ...(returnDiffers
+      ? [{
+          id: 'return',
+          label: [returnCity, input.returnFrom?.country?.trim()].filter(Boolean).join(', '),
+          lat: input.returnFrom?.lat,
+          lng: input.returnFrom?.lng,
+        }]
+      : []),
   ];
   return {
     scope,
@@ -533,6 +562,7 @@ export function tripContextColumns(input: {
   origin: HomePlace | null;
   stops: Pick<TripStop, 'id' | 'city' | 'country' | 'destination' | 'lat' | 'lng'>[];
   localRange?: 'in-town' | 'day' | 'weekend' | null;
+  returnFrom?: { city: string; country?: string | null; lat?: number | null; lng?: number | null } | null;
 }): Record<string, unknown> {
   const originLabel = input.origin?.city?.trim() ?? '';
   const context = resolveTripContext({
@@ -542,6 +572,7 @@ export function tripContextColumns(input: {
     originLng: input.origin?.lng,
     stops: input.stops,
     localRange: input.localRange,
+    returnFrom: input.returnFrom,
   });
   return {
     origin_city: originLabel || null,

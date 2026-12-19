@@ -83,7 +83,7 @@ describe('applyConfirmedPlace', () => {
     expect(next.country).toBe('Mexico');
     expect(next.lat).toBeCloseTo(15.86, 2);
     expect(next.lng).toBeCloseTo(-97.07, 2);
-    expect(next.destination).toBe('Puerto Escondido, Oaxaca, Mexico');
+    expect(next.destination).toBe('Puerto Escondido, Mexico');
     expect(bookableDestinationFromStop(next)).toBe('Puerto Escondido, Mexico');
   });
 });
@@ -133,7 +133,7 @@ describe('stopFromPickedSuggestion', () => {
     expect(saved).toMatchObject({
       city: 'Zipolite',
       country: 'Mexico',
-      destination: 'Zipolite, Oaxaca, Mexico',
+      destination: 'Zipolite, Mexico',
       lat: 15.66,
       lng: -96.52,
     });

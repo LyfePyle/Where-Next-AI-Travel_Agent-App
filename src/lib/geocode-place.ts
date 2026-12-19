@@ -10,6 +10,8 @@ import {
   normalizePlaceKey,
 } from '@/lib/geocode-disambiguation';
 import { englishCountryName } from '@/lib/english-country';
+import { geocodeQueryForCity } from '@/lib/place-display-name';
+import { isZooOrGarden } from '@/lib/place-suggest';
 
 export interface GeocodeResult {
   name: string;
@@ -174,10 +176,20 @@ const REJECTED_CLASSES = new Set([
   'aeroway',
 ]);
 
-/** City, town, or region. Schools, buildings, and other institutions are dropped. */
-export function isSettlementRow(row: { class?: string; type?: string; place_rank?: number }): boolean {
+/** City, town, park, island, or region. Schools, zoos, buildings, and attractions are dropped. */
+export function isSettlementRow(row: {
+  class?: string;
+  type?: string;
+  place_rank?: number;
+  name?: string;
+}): boolean {
   const kind = (row.class || '').toLowerCase();
   const type = (row.type || '').toLowerCase();
+  const name = row.name ?? '';
+  if (kind === 'boundary' && (type === 'national_park' || type === 'nature_reserve')) {
+    return !isZooOrGarden(name);
+  }
+  if (kind === 'leisure' && type === 'nature_reserve') return !isZooOrGarden(name);
   if (REJECTED_CLASSES.has(kind)) return false;
   if (kind === 'place') {
     return ['city', 'town', 'village', 'suburb', 'municipality', 'hamlet', 'island', 'archipelago', 'borough'].includes(type);
@@ -186,7 +198,7 @@ export function isSettlementRow(row: { class?: string; type?: string; place_rank
     const rank = row.place_rank ?? 30;
     return (type === 'administrative' || type === 'state') && rank >= 8 && rank <= 18;
   }
-  if (kind === 'natural' && (type === 'island' || type === 'archipelago')) return true;
+  if (kind === 'natural' && (type === 'island' || type === 'islet' || type === 'archipelago')) return true;
   return false;
 }
 
@@ -450,6 +462,7 @@ export async function geocodeNominatim(
         : data;
 
     const candidates = filtered.length > 0 ? filtered : data;
+    if (!candidates.some((row) => isSettlementRow(row))) return null;
     const match = pickBestNominatimRow(candidates, city, countryTrimmed);
 
     const addr = match.address;
@@ -581,11 +594,12 @@ export async function resolvePlace(
   place: string,
   country?: string
 ): Promise<GeocodeResult | null> {
-  const hard = disambiguatedCountry(place.trim());
+  const lookup = geocodeQueryForCity(place.trim());
+  const hard = disambiguatedCountry(lookup);
   const scopedCountry = hard || country?.trim() || undefined;
-  const scoped = await resolvePlaceOnce(place, scopedCountry);
+  const scoped = await resolvePlaceOnce(lookup, scopedCountry);
   if (hard || !country?.trim()) return scoped;
-  const bare = await resolvePlaceOnce(place, undefined);
+  const bare = await resolvePlaceOnce(lookup, undefined);
   return preferProminentPlace(scoped, bare);
 }
 
@@ -709,7 +723,7 @@ export async function searchPlaceCandidates(
   place: string,
   country?: string
 ): Promise<PlaceCandidate[]> {
-  const city = place.trim();
+  const city = geocodeQueryForCity(place.trim());
   if (!city) return [];
 
   const resolvedCountry = country?.trim() || disambiguatedCountry(city);

@@ -10,6 +10,7 @@ import {
   type PlaceBias,
   type PlaceSuggestion,
 } from '@/lib/place-suggest';
+import { geocodeQueryForCity } from '@/lib/place-display-name';
 
 export const dynamic = 'force-dynamic';
 
@@ -100,7 +101,7 @@ export async function GET(req: NextRequest) {
   try {
     const suggestions = mergePlaceSuggestions(
       query,
-      suggestionsFromPhoton(await searchPhoton(query)),
+      suggestionsFromPhoton(await searchPhoton(geocodeQueryForCity(query))),
       bias
     );
     writeCache(key, suggestions);

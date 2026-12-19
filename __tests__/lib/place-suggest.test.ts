@@ -106,7 +106,7 @@ describe('orderSuggestionsByBias', () => {
 });
 
 describe('suggestionsFromPhoton', () => {
-  it('keeps a town and a national park, and drops a house', () => {
+  it('keeps a town and a national park and drops a house', () => {
     const hits = suggestionsFromPhoton([
       {
         geometry: { coordinates: [-96.52, 15.66] },
@@ -138,8 +138,111 @@ describe('suggestionsFromPhoton', () => {
     expect(hits.map((h) => h.city)).toEqual(['Zipolite', 'Khao Sok National Park']);
     expect(hits[0].type).toBe('Hamlet');
     expect(hits[1].type).toBe('National park');
-    expect(hits[1].label).toBe('Khao Sok National Park, Surat Thani, Thailand');
     expect(hits.every((h) => h.storable)).toBe(true);
+  });
+
+  it('keeps parks, reserves, and islands and drops zoos, gardens, and buildings', () => {
+    const hits = suggestionsFromPhoton([
+      {
+        geometry: { coordinates: [111.9, -2.8] },
+        properties: {
+          name: 'Tanjung Puting National Park',
+          country: 'Indonesia',
+          osm_key: 'boundary',
+          osm_value: 'national_park',
+        },
+      },
+      {
+        geometry: { coordinates: [125.2, 1.5] },
+        properties: {
+          name: 'Tangkoko Nature Reserve',
+          country: 'Indonesia',
+          osm_key: 'boundary',
+          osm_value: 'nature_reserve',
+        },
+      },
+      {
+        geometry: { coordinates: [115.5, -8.7] },
+        properties: {
+          name: 'Nusa Penida',
+          country: 'Indonesia',
+          osm_key: 'place',
+          osm_value: 'town',
+        },
+      },
+      {
+        geometry: { coordinates: [116.04, -8.35] },
+        properties: {
+          name: 'Gili Air',
+          country: 'Indonesia',
+          osm_key: 'place',
+          osm_value: 'island',
+        },
+      },
+      {
+        geometry: { coordinates: [124.76, 1.62] },
+        properties: {
+          name: 'Bunaken National Park',
+          country: 'Indonesia',
+          osm_key: 'boundary',
+          osm_value: 'national_park',
+        },
+      },
+      {
+        geometry: { coordinates: [119.5, -8.55] },
+        properties: {
+          name: 'Komodo Island',
+          country: 'Indonesia',
+          osm_key: 'place',
+          osm_value: 'island',
+        },
+      },
+      {
+        geometry: { coordinates: [99.08, 7.5] },
+        properties: {
+          name: 'Ko Lanta Yai',
+          country: 'Thailand',
+          osm_key: 'place',
+          osm_value: 'island',
+        },
+      },
+      {
+        geometry: { coordinates: [19.08, 47.52] },
+        properties: {
+          name: 'Budapest Zoo & Botanical Garden',
+          country: 'Hungary',
+          osm_key: 'leisure',
+          osm_value: 'nature_reserve',
+        },
+      },
+      {
+        geometry: { coordinates: [19.04, 47.5] },
+        properties: {
+          name: 'Hungarian Parliament Building',
+          country: 'Hungary',
+          osm_key: 'building',
+          osm_value: 'yes',
+        },
+      },
+      {
+        geometry: { coordinates: [19.04, 47.5] },
+        properties: {
+          name: 'Fisherman\'s Bastion',
+          country: 'Hungary',
+          osm_key: 'tourism',
+          osm_value: 'attraction',
+        },
+      },
+    ]);
+    expect(hits.map((h) => h.city)).toEqual([
+      'Tanjung Puting National Park',
+      'Tangkoko Nature Reserve',
+      'Nusa Penida',
+      'Gili Air',
+      'Bunaken National Park',
+      'Komodo Island',
+      'Ko Lanta Yai',
+    ]);
   });
 
   it('keeps both Vancouvers and drops facilities that used the locality layer', () => {

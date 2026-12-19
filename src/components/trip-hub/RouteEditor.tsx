@@ -144,8 +144,9 @@ export default function RouteEditor({
             onPick={(suggestion) => {
               const added = stopFromOwnPlace(suggestion, draft.length);
               if (!added) return;
-              if (draft.some((stop) => shortStopLabel(stop).toLowerCase() === added.city?.toLowerCase())) {
-                setError(`${added.city} is already on this trip.`);
+              const last = draft[draft.length - 1];
+              if (last && shortStopLabel(last).toLowerCase() === added.city?.toLowerCase()) {
+                setError(`${added.city} is already the last stop.`);
                 return;
               }
               setDraft([

@@ -507,7 +507,13 @@ function SuggestionsContent() {
     });
 
     setSelectedOrder((prev) => {
-      const next = orderLocked
+      const repeatsCity = withKnown.some((stop, index) =>
+        withKnown.some(
+          (other, otherIndex) =>
+            otherIndex !== index && cityLabel(stop).toLowerCase() === cityLabel(other).toLowerCase()
+        )
+      );
+      const next = orderLocked || repeatsCity
         ? orderWithLock(prev, withKnown)
         : orderCitiesByRoute(withKnown).map((stop) => stop.id);
       if (next.length === prev.length && next.every((id, index) => id === prev[index])) return prev;
@@ -747,10 +753,16 @@ function SuggestionsContent() {
       setCityNote('Pick a city or town.');
       return;
     }
+    const lastId = selectedOrder[selectedOrder.length - 1];
+    const last = board.find((stop) => stop.id === lastId);
+    if (last && cityLabel(last).toLowerCase() === ownCity.toLowerCase()) {
+      setCityNote(`${ownCity} is already the last stop.`);
+      return;
+    }
     const existing = board.find(
       (stop) => cityLabel(stop).toLowerCase() === ownCity.toLowerCase()
     );
-      if (existing) {
+      if (existing && !selectedCityIds.has(existing.id)) {
         setSelectedCityIds((prev) => {
           if (prev.has(existing.id)) return prev;
           if (prev.size >= MAX_SELECTED_CITIES) {
@@ -782,10 +794,12 @@ function SuggestionsContent() {
         next.add(card.id);
         return next;
       });
+      setSelectedOrder((prev) => [...prev.filter((id) => id !== card.id), card.id]);
+      setOrderLocked(true);
       setCityReasons((prev) => ({ ...prev, [card.id]: 'You added this' }));
       setCityNote('');
     },
-    [board, selectedCityIds]
+    [board, selectedCityIds, selectedOrder]
   );
 
   const buildTripDetailsParams = useCallback(

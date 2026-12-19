@@ -6,7 +6,7 @@ import OpenAI from 'openai';
 import {
   normalizeTripStopsFromRow,
   serializeStopsForDb,
-  validateStopsForSave,
+  prepareStopsForSave,
 } from '@/lib/trip-stops';
 import { applyToolCalls, type ToolCallInput } from '@/lib/trip-mutations';
 import { buildTripBudgetContextForPrompt, buildTripChatSystemPrompt, TRIP_CHAT_TOOLS, withFocusedItineraryDay } from '@/lib/trip-chat-tools';
@@ -26,6 +26,8 @@ import {
 import { tripDestinationSummary, tripEndDate, tripStartDate } from '@/types/trip';
 import type { TripStop } from '@/types/trip';
 import { validatePlace } from '@/lib/validate-place';
+import { namedReturnCity, parseReturnCity, settleReturnStop } from '@/lib/return-city';
+import { tripContextColumns } from '@/lib/trip-context';
 import type { TripItineraryDay } from '@/types/itinerary';
 import { normalizeFromTrips } from '@/lib/trip-normalize';
 import { applyReorderFromIntent } from '@/lib/trip-chat-reorder';
@@ -365,9 +367,35 @@ export async function POST(
   });
 
   if (rawToolCalls.length === 0) {
+    const spoken = parseReturnCity(message);
+    let appliedTrip = trip;
+    if (spoken) {
+      const returnFrom = namedReturnCity(spoken, stops);
+      const prefs =
+        trip.preferences && typeof trip.preferences === 'object'
+          ? { ...(trip.preferences as Record<string, unknown>) }
+          : {};
+      const context = tripContextColumns({
+        origin: {
+          city: String(trip.origin_city ?? ''),
+          lat: typeof trip.origin_lat === 'number' ? trip.origin_lat : null,
+          lng: typeof trip.origin_lng === 'number' ? trip.origin_lng : null,
+          country: typeof trip.origin_country === 'string' ? trip.origin_country : null,
+        },
+        stops,
+        returnFrom,
+      });
+      const { data: updated } = await supabase
+        .from('trips')
+        .update({ preferences: { ...prefs, returnFrom }, ...context })
+        .eq('id', id)
+        .select('*')
+        .single();
+      if (updated) appliedTrip = updated;
+    }
     const reply =
       assistantMsg?.content?.trim() ||
-      "I couldn't make that change — can you be more specific?";
+      (spoken ? `We'll fly you home from ${spoken}.` : "I couldn't make that change — can you be more specific?");
     const { data: inserted } = await supabase
       .from('trip_chat_messages')
       .insert({ trip_id: id, role: 'assistant', content: reply })
@@ -375,9 +403,9 @@ export async function POST(
       .single();
 
     return NextResponse.json({
-      trip: normalizeFromTrips(trip),
+      trip: normalizeFromTrips(appliedTrip),
       message: inserted,
-      applied: false,
+      applied: Boolean(spoken),
     });
   }
 
@@ -453,18 +481,33 @@ export async function POST(
     serialized = serializeStopsForDb(nextStops);
   }
 
+  const spokenReturn = parseReturnCity(message);
+  const settled = settleReturnStop(nextStops, tripStart);
+  if (settled.returnFrom) {
+    nextStops = settled.stops;
+    serialized = serializeStopsForDb(nextStops);
+    if (settled.note) stopSummaries.push(settled.note);
+    if (stopCallsForSync.length === 0) {
+      stopCallsForSync.push({ name: 'remove_stop', arguments: {} });
+    }
+  }
+  const returnFrom =
+    settled.returnFrom ?? (spokenReturn ? namedReturnCity(spokenReturn, nextStops) : null);
+
   if (stopCallsForSync.length > 0) {
     if (!serialized) {
       return NextResponse.json({ error: 'Could not serialize stops' }, { status: 500 });
     }
 
-    const validation = validateStopsForSave(serialized);
-    if (!validation.ok) {
+    const prepared = prepareStopsForSave(serialized);
+    if (!prepared.ok || !prepared.stops) {
       return NextResponse.json(
-        { error: validation.errors._form ?? 'Invalid stops after edit' },
+        { error: prepared.errors._form ?? 'Invalid stops after edit' },
         { status: 400 }
       );
     }
+    serialized = prepared.stops;
+    nextStops = prepared.stops;
   }
 
   const allCalls = [...stopCallsForSync, ...itineraryCalls];
@@ -536,6 +579,27 @@ export async function POST(
     tripUpdates.destination = tripDestinationSummary(serialized);
     tripUpdates.start_date = tripStartDate(serialized) || null;
     tripUpdates.end_date = tripEndDate(serialized) || null;
+  }
+
+  if (returnFrom) {
+    const prefs =
+      trip.preferences && typeof trip.preferences === 'object'
+        ? { ...(trip.preferences as Record<string, unknown>) }
+        : {};
+    tripUpdates.preferences = { ...prefs, returnFrom };
+    Object.assign(
+      tripUpdates,
+      tripContextColumns({
+        origin: {
+          city: String(trip.origin_city ?? ''),
+          lat: typeof trip.origin_lat === 'number' ? trip.origin_lat : null,
+          lng: typeof trip.origin_lng === 'number' ? trip.origin_lng : null,
+          country: typeof trip.origin_country === 'string' ? trip.origin_country : null,
+        },
+        stops: serialized ?? nextStops,
+        returnFrom,
+      })
+    );
   }
 
   const { data: updated, error: updateError } = await supabase

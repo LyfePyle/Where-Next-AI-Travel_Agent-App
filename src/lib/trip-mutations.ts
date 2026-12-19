@@ -117,6 +117,15 @@ export function insertStop(
 
   const n = Math.max(1, Math.round(nights));
   const pos = Math.max(0, Math.min(Math.round(position), stops.length));
+  const before = stops[pos - 1];
+  const after = stops[pos];
+  const city = place.trim().toLowerCase();
+  const beside = [before, after].some(
+    (stop) => stop && (stop.city || stop.destination).split(',')[0].trim().toLowerCase() === city
+  );
+  if (beside) {
+    return { ok: false, error: `${place.trim()} is already the stop next to this one.` };
+  }
   const destination = formatStopDestination(place, country);
   const newStop: TripStop = {
     id: newStopId(),

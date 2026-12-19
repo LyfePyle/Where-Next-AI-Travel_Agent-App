@@ -96,6 +96,7 @@ export default async function MyTripPage({
     origin_country: trip.origin_country ?? null,
     travel_scope: trip.travel_scope ?? null,
     legs: trip.legs ?? null,
+    preferences: trip.preferences ?? null,
     status: trip.status ?? 'saved',
     created_at: trip.created_at,
     user_id: trip.user_id ?? undefined,

@@ -3,6 +3,7 @@
  */
 
 import { parseDestinationParts } from '@/lib/parse-destination';
+import { chooseDisplayCity, geocodeQueryForCity } from '@/lib/place-display-name';
 import {
   ambiguousCityDefaultCountry,
   disambiguatedCountry,
@@ -134,7 +135,8 @@ export async function validatePlace(
     return { ok: false, error: 'Place and country are required.' };
   }
 
-  const resolved = await resolvePlace(city, countryName);
+  const lookup = geocodeQueryForCity(city);
+  const resolved = await resolvePlace(lookup, countryName);
   if (!resolved) {
     return {
       ok: false,
@@ -142,11 +144,12 @@ export async function validatePlace(
     };
   }
 
+  const display = chooseDisplayCity(city, resolved.name);
   return {
     ok: true,
     validated: {
-      place: resolved.name,
-      name: resolved.name,
+      place: display,
+      name: display,
       country: resolved.country || countryName,
       countryCode: resolved.countryCode,
       lat: resolved.lat,
@@ -173,18 +176,24 @@ export async function validateDestinationInput(
     return validatePlace(city, country);
   }
 
-  const candidates = await searchPlaceCandidates(city);
+  const lookup = geocodeQueryForCity(city);
+  const candidates = await searchPlaceCandidates(lookup);
   const relevant = candidates.filter(
     (c) =>
+      normalizePlaceKey(c.name) === normalizePlaceKey(lookup) ||
+      normalizePlaceKey(c.name).includes(normalizePlaceKey(lookup)) ||
+      normalizePlaceKey(lookup).includes(normalizePlaceKey(c.name)) ||
       normalizePlaceKey(c.name) === normalizePlaceKey(city) ||
       normalizePlaceKey(c.name).includes(normalizePlaceKey(city)) ||
       normalizePlaceKey(city).includes(normalizePlaceKey(c.name))
   );
   const pool = relevant.length > 0 ? relevant : candidates;
 
-  const picked = pickConfidentMatch(city, pool);
+  const picked = pickConfidentMatch(lookup, pool);
   if (picked.type === 'single') {
-    return { ok: true, validated: toValidated(picked.candidate) };
+    const validated = toValidated(picked.candidate);
+    const display = chooseDisplayCity(city, validated.name);
+    return { ok: true, validated: { ...validated, place: display, name: display } };
   }
   if (picked.type === 'ambiguous') {
     return {

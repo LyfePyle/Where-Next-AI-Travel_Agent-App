@@ -379,8 +379,22 @@ export default function PlanTripPage() {
     }
     setOriginError('');
     setPlaceGate(null);
+    const planned = typedStops();
+    for (let i = 1; i < planned.length; i += 1) {
+      const prev = (planned[i - 1].city || planned[i - 1].destination).split(',')[0].trim().toLowerCase();
+      const here = (planned[i].city || planned[i].destination).split(',')[0].trim().toLowerCase();
+      if (prev && prev === here) {
+        setPlaceGate({
+          kind: 'edit',
+          stopId: planned[i].id,
+          label: planned[i].destination,
+          message: `${planned[i].city || planned[i].destination} is already the stop before this one.`,
+        });
+        return;
+      }
+    }
     setSubmitting(true);
-    void continueWith(typedStops()).catch(() => {
+    void continueWith(planned).catch(() => {
       setSubmitting(false);
       setPlaceGate({
         kind: 'edit',

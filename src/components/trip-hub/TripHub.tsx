@@ -12,7 +12,7 @@ import {
   parseStoredSuggestions,
 } from '@/lib/trip-preview';
 import { itineraryDaysForStop } from '@/lib/trip-day-count';
-import { chainStopsFromNights, daysUntilTrip, deriveNightsFromStop, formatTripDate, nightsBetween, normalizeTripStopsFromRow, serializeStopsForDb, tripKnownNights, validateStopsForSave } from '@/lib/trip-stops';
+import { chainStopsFromNights, daysUntilTrip, deriveNightsFromStop, formatTripDate, nightsBetween, normalizeTripStopsFromRow, prepareStopsForSave, serializeStopsForDb, tripKnownNights } from '@/lib/trip-stops';
 import { applyDurationNights, applyStopNights, applyTypedTripDays, evenSplitNights } from '@/lib/split-stop-nights';
 import DateRangePicker from '@/components/DateRangePicker';
 import type { AppliedDates, FlexibleLength } from '@/lib/date-range';
@@ -27,6 +27,7 @@ import { flightsForPartyUsd, hotelBudgetNote, hotelsAloneUsd } from '@/lib/hotel
 import { forgetStops, rememberedStops, rememberStops, stopsFingerprint } from '@/lib/remember-stops';
 import TripGettingThere from '@/components/trip-hub/TripGettingThere';
 import { legWithMode, resolveTripContext, type HomePlace, type TravelMode, type TripContext } from '@/lib/trip-context';
+import { flyHomeNote, returnCityFromTrip } from '@/lib/return-city';
 import { useTripEditState } from '@/components/trip-hub/useTripEditState';
 import type { ChatMessageRow } from '@/app/api/trips/[id]/chat/route';
 import type { TripStop } from '@/types/trip';
@@ -52,6 +53,7 @@ export interface Trip {
   origin_country?: string | null;
   travel_scope?: string | null;
   legs?: unknown;
+  preferences?: unknown;
   status: string;
   created_at: string;
   user_id?: string;
@@ -217,7 +219,8 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
   );
 
   const openDetails = useCallback(() => {
-    const known = tripKnownNights(stops);
+    const prepared = prepareStopsForSave(stops);
+    const known = tripKnownNights(prepared.ok && prepared.stops ? prepared.stops : stops);
     setNightsInput(known != null && known > 0 ? String(known) : '');
     setDraftFlexibleMonths([]);
     setDraftFlexibleLength(null);
@@ -287,7 +290,12 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
     }
 
     const typedNights = parseInt(nightsInput, 10);
-    let working = draftStops;
+    const repairedDraft = prepareStopsForSave(draftStops);
+    if (!repairedDraft.ok || !repairedDraft.stops) {
+      setValidationErrors(repairedDraft.errors);
+      return;
+    }
+    let working = repairedDraft.stops;
     if (Number.isFinite(typedNights) && typedNights >= 1) {
       const current = working.reduce((sum, stop) => sum + (stop.nights ?? 0), 0);
       if (current !== typedNights) {
@@ -308,18 +316,18 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
     }
 
     const stopsToSave = chained ?? working;
-    const validation = validateStopsForSave(stopsToSave);
-    setValidationErrors(validation.errors);
-    if (!validation.ok) return;
+    const prepared = prepareStopsForSave(stopsToSave);
+    setValidationErrors(prepared.errors);
+    if (!prepared.ok || !prepared.stops) return;
 
-    const serialized = serializeStopsForDb(stopsToSave);
+    const serialized = serializeStopsForDb(prepared.stops);
     if (!serialized) {
       setValidationErrors({ _form: 'Could not save stops — check each destination.' });
       return;
     }
 
     const previousNights = tripKnownNights(stops);
-    const nextNights = tripKnownNights(stopsToSave);
+    const nextNights = tripKnownNights(prepared.stops);
 
     setIsSaving(true);
     setSaveError(null);
@@ -396,11 +404,11 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
 
   const saveStopsOnly = useCallback(
     async (nextStops: TripStop[], options?: { quiet?: boolean; recordUndo?: boolean; recalculateLegs?: boolean }) => {
-      const validation = validateStopsForSave(nextStops);
-      if (!validation.ok) {
-        throw new Error(validation.errors._form || 'Could not save this stop.');
+      const prepared = prepareStopsForSave(nextStops);
+      if (!prepared.ok || !prepared.stops) {
+        throw new Error(prepared.errors._form || 'Could not save this stop.');
       }
-      const serialized = serializeStopsForDb(nextStops);
+      const serialized = serializeStopsForDb(prepared.stops);
       if (!serialized) {
         throw new Error('Could not save this stop.');
       }
@@ -474,6 +482,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
           stopsOverride.map((stop) => stop.id).join('|') !== serverStops.map((stop) => stop.id).join('|')
             ? []
             : trip.legs),
+        returnFrom: returnCityFromTrip({ preferences: trip.preferences, stops }),
       })
     );
   }, [
@@ -498,6 +507,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
       setTravelSaving(true);
       try {
         await patchTrip(body);
+        router.refresh();
       } catch (err) {
         if (previous) setTravelContext(previous);
         addToast(err instanceof Error ? err.message : 'Could not save how you get there.', { variant: 'error' });
@@ -505,7 +515,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
         setTravelSaving(false);
       }
     },
-    [addToast, patchTrip, travelContext]
+    [addToast, patchTrip, router, travelContext]
   );
 
   const changeTravelMode = useCallback(
@@ -535,6 +545,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
         stops: stopsRef.current,
         localRange: travelLocalRange,
         storedLegs: travelContext?.legs,
+        returnFrom: returnCityFromTrip({ preferences: trip.preferences, stops: stopsRef.current }),
       });
       void saveTravel(
         {
@@ -734,6 +745,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                 tripOverview.tripType === 'stay-local' ? tripOverview.localRange : null
               }
               storedLegs={trip.legs}
+              returnFrom={returnCityFromTrip({ preferences: trip.preferences, stops })}
               startDate={trip.start_date}
               onOpenBookings={() => setActiveTab('bookings')}
               onOpenItinerary={() => setActiveTab('itinerary')}
@@ -747,6 +759,41 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                 saving={travelSaving}
                 onOrigin={changeTravelOrigin}
                 onMode={changeTravelMode}
+                returnFrom={returnCityFromTrip({ preferences: trip.preferences, stops })?.city || stops[stops.length - 1]?.city || ''}
+                returnNote={flyHomeNote(
+                  returnCityFromTrip({ preferences: trip.preferences, stops }),
+                  stops[stops.length - 1]?.city
+                )}
+                onReturnFrom={(place) => {
+                  const prefs =
+                    trip.preferences && typeof trip.preferences === 'object'
+                      ? { ...(trip.preferences as Record<string, unknown>) }
+                      : {};
+                  const returnFrom = {
+                    city: place.city.split(',')[0].trim(),
+                    country: place.country ?? '',
+                    lat: place.lat,
+                    lng: place.lng,
+                  };
+                  const next = resolveTripContext({
+                    originLabel: travelContext?.originLabel || trip.origin_city || '',
+                    originCountry: trip.origin_country,
+                    originLat: trip.origin_lat,
+                    originLng: trip.origin_lng,
+                    stops,
+                    localRange: travelLocalRange,
+                    storedLegs: [],
+                    returnFrom,
+                  });
+                  void saveTravel(
+                    {
+                      preferences: { ...prefs, returnFrom },
+                      legs: next.legs,
+                      travel_scope: next.scope,
+                    },
+                    next
+                  );
+                }}
               />
             )}
 
@@ -814,6 +861,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
               tripOverview.tripType === 'stay-local' ? tripOverview.localRange : null
             }
             storedLegs={trip.legs}
+            returnFrom={returnCityFromTrip({ preferences: trip.preferences, stops: displayStops })}
             originCountry={tripOverview.originCountry}
             destinationCountry={tripOverview.destinationCountry}
             tripType={

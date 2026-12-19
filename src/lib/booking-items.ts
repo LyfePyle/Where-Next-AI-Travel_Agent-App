@@ -249,6 +249,8 @@ function legTravelRaw(leg: TripLeg, stops: TripStop[]): string {
   const parts = leg.id.split('→');
   const to = stopById(stops, parts[1] ?? null);
   const from = stopById(stops, parts[0] ?? null);
+  if (parts[1] === 'return') return from?.endDate || '';
+  if (parts[0] === 'return') return stops[stops.length - 1]?.endDate || '';
   return to?.startDate || from?.endDate || '';
 }
 
@@ -302,6 +304,7 @@ export function deriveBookingItems(input: {
   stayLocal?: LocalRange | null;
   /** Saved leg overrides. A blank travel scope is derived here, not treated as local. */
   storedLegs?: unknown;
+  returnFrom?: { city: string; country?: string | null; lat?: number | null; lng?: number | null } | null;
 }): BookingListItem[] {
   const adults = Math.max(1, input.adults || 1);
   const kids = Math.max(0, input.kids || 0);
@@ -314,6 +317,7 @@ export function deriveBookingItems(input: {
     stops: input.stops,
     localRange: input.stayLocal ?? null,
     storedLegs: input.storedLegs,
+    returnFrom: input.returnFrom,
   });
   const local = context.scope === 'local';
   const first = input.stops[0];

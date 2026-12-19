@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import {
   chainStopsFromNights,
   deriveNightsFromStop,
+  prepareStopsForSave,
 } from '@/lib/trip-stops';
 import type { TripStop } from '@/types/trip';
 
@@ -46,7 +47,9 @@ export function useTripEditState(
 
   const enterEdit = useCallback(() => {
     const tripStart = tripStartDate || initialStops[0]?.startDate || '';
-    const chained = applyChain(initialStops, tripStart);
+    const prepared = prepareStopsForSave(initialStops);
+    const source = prepared.ok && prepared.stops ? prepared.stops : initialStops;
+    const chained = applyChain(source, tripStart);
 
     snapshotRef.current = {
       title: initialTitle,

@@ -40,7 +40,7 @@ describe('confirmUnpinnedStops', () => {
     expect(saved).toMatchObject({
       city: 'Ubud',
       country: 'Indonesia',
-      destination: 'Ubud, Bali, Indonesia',
+      destination: 'Ubud, Indonesia',
       lat: -8.506,
       lng: 115.262,
     });

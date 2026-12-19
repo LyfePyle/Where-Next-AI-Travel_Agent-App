@@ -4,13 +4,14 @@ import { createServerClient } from "@supabase/ssr";
 import {
   normalizeTripStopsFromRow,
   serializeStopsForDb,
-  validateStopsForSave,
+  prepareStopsForSave,
 } from "@/lib/trip-stops";
 import { refreshChangedStopPreviews } from "@/lib/refresh-stop-preview";
 import { normalizeFromSavedTrips, normalizeFromTrips } from "@/lib/trip-normalize";
 import { tripDestinationSummary, tripEndDate, tripStartDate } from "@/types/trip";
 import type { TripStop } from "@/types/trip";
-import { isMissingColumnError, isTravelScope, parseStoredLegs } from "@/lib/trip-context";
+import { isMissingColumnError, isTravelScope, parseStoredLegs, tripContextColumns } from "@/lib/trip-context";
+import { settleReturnStop } from "@/lib/return-city";
 
 /** @deprecated import from @/lib/trip-normalize */
 export type { NormalizedTrip } from "@/lib/trip-normalize";
@@ -55,7 +56,7 @@ export async function PATCH(
 
   const { data: existing, error: fetchError } = await supabase
     .from("trips")
-    .select("id, user_id, adults, kids, stops, suggestions, vibe, budget_amount, destination, start_date, end_date, legs")
+    .select("id, user_id, adults, kids, stops, suggestions, vibe, budget_amount, destination, start_date, end_date, legs, preferences, origin_city, origin_lat, origin_lng, origin_country")
     .eq("id", id)
     .single();
 
@@ -79,6 +80,7 @@ export async function PATCH(
     origin_country?: unknown;
     travel_scope?: unknown;
     legs?: unknown;
+    preferences?: unknown;
     recordUndo?: unknown;
   };
   try {
@@ -102,7 +104,19 @@ export async function PATCH(
       return NextResponse.json({ error: "stops must be an array" }, { status: 400 });
     }
 
-    const serialized = serializeStopsForDb(body.stops as TripStop[]);
+    const incoming = serializeStopsForDb(body.stops as TripStop[]);
+    if (!incoming?.length) {
+      return NextResponse.json(
+        { error: "At least one valid stop is required" },
+        { status: 400 }
+      );
+    }
+
+    const settled = settleReturnStop(
+      incoming,
+      tripStartDate(incoming) || String(existing.start_date ?? "")
+    );
+    const serialized = serializeStopsForDb(settled.stops);
     if (!serialized?.length) {
       return NextResponse.json(
         { error: "At least one valid stop is required" },
@@ -110,20 +124,42 @@ export async function PATCH(
       );
     }
 
-    const validation = validateStopsForSave(serialized);
-    if (!validation.ok) {
+    const prepared = prepareStopsForSave(serialized);
+    if (!prepared.ok || !prepared.stops) {
       return NextResponse.json(
-        { error: validation.errors._form ?? "Invalid stops", details: validation.errors },
+        { error: prepared.errors._form ?? "Invalid stops", details: prepared.errors },
         { status: 400 }
       );
     }
 
-    updates.stops = serialized;
-    updates.destination = tripDestinationSummary(serialized);
+    updates.stops = prepared.stops;
+    if (settled.returnFrom) {
+      const prefs =
+        existing.preferences && typeof existing.preferences === "object"
+          ? { ...(existing.preferences as Record<string, unknown>) }
+          : {};
+      updates.preferences = { ...prefs, returnFrom: settled.returnFrom };
+      Object.assign(
+        updates,
+        tripContextColumns({
+          origin: existing.origin_city
+            ? {
+                city: String(existing.origin_city),
+                lat: typeof existing.origin_lat === "number" ? existing.origin_lat : null,
+                lng: typeof existing.origin_lng === "number" ? existing.origin_lng : null,
+                country: typeof existing.origin_country === "string" ? existing.origin_country : null,
+              }
+            : null,
+          stops: prepared.stops,
+          returnFrom: settled.returnFrom,
+        })
+      );
+    }
+    updates.destination = tripDestinationSummary(prepared.stops);
     try {
       const refreshed = await refreshChangedStopPreviews(
         normalizeTripStopsFromRow({ stops: existing.stops }),
-        serialized,
+        prepared.stops,
         existing.suggestions,
         {
           vibe: typeof existing.vibe === "string" ? existing.vibe : undefined,
@@ -135,8 +171,8 @@ export async function PATCH(
     } catch (err) {
       console.error("stop preview refresh failed:", err);
     }
-    updates.start_date = tripStartDate(serialized) || null;
-    updates.end_date = tripEndDate(serialized) || null;
+    updates.start_date = tripStartDate(prepared.stops) || null;
+    updates.end_date = tripEndDate(prepared.stops) || null;
     if (body.recordUndo === true) {
       updates.undo_snapshot = {
         source: "manual",
@@ -200,6 +236,13 @@ export async function PATCH(
     if (body.travel_scope === null) updates.travel_scope = null;
     else if (isTravelScope(body.travel_scope)) updates.travel_scope = body.travel_scope;
     else return NextResponse.json({ error: "Unknown trip type" }, { status: 400 });
+  }
+
+  if (body.preferences !== undefined) {
+    if (!body.preferences || typeof body.preferences !== "object" || Array.isArray(body.preferences)) {
+      return NextResponse.json({ error: "Preferences must be an object" }, { status: 400 });
+    }
+    updates.preferences = body.preferences;
   }
 
   if (body.legs !== undefined) {

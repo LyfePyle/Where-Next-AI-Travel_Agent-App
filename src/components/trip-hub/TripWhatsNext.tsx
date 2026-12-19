@@ -22,6 +22,7 @@ interface TripWhatsNextProps {
   originLng?: number | null;
   stayLocal?: LocalRange | null;
   storedLegs?: unknown;
+  returnFrom?: { city: string; country?: string | null; lat?: number | null; lng?: number | null } | null;
   startDate?: string | null;
   onOpenBookings: () => void;
   onOpenItinerary?: () => void;
@@ -52,6 +53,7 @@ export default function TripWhatsNext({
   originLng,
   stayLocal,
   storedLegs,
+  returnFrom,
   onOpenBookings,
   onOpenItinerary,
 }: TripWhatsNextProps) {
@@ -96,10 +98,10 @@ export default function TripWhatsNext({
   const items = useMemo(
     () =>
       listBookingItems(
-        deriveBookingItems({ stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs }),
+        deriveBookingItems({ stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, returnFrom }),
         saved
       ),
-    [stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, saved]
+    [stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, returnFrom, saved]
   );
 
   const bookingRows = items.filter((item) => !item.itemKey.startsWith('prep:'));

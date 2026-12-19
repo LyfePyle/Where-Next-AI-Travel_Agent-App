@@ -48,7 +48,8 @@ export const TRIP_CHAT_TOOLS = [
     type: 'function' as const,
     function: {
       name: 'add_stop',
-      description: 'Insert a new stop into the trip at a given position.',
+      description:
+        'Insert a new city or town stop. The same city may appear twice if it is not next to itself. A last stop that repeats an earlier city with 0 or 1 night is the flight home, not a stay.',
       parameters: {
         type: 'object',
         properties: {
@@ -376,6 +377,9 @@ ${tripJson}
 ${budgetSection}${itinerarySection}
 Rules:
 - Use stop tools (swap_stop, resize_stop_nights, add_stop, remove_stop, reorder_stops) for route/date/city changes.
+- Stops are cities or towns. Never add a zoo, park, building, or attraction as a stop.
+- The same city may be visited twice, but not as two stops in a row.
+- "Fly home from X", "return from X", and "flights from X return" set the city the trip flies home from. That city is not a stop unless the traveller is staying there for 2 or more nights.
 - Use itinerary tools (regenerate_day, add_itinerary_block, remove_itinerary_block) for day-by-day plan edits.
 - Walking tours: use propose_walking_tour to suggest a walk. That tool does NOT change the itinerary. Tell the user the suggestion appears on the itinerary day card — they tap "Use this day" to apply it.
 - NEVER use regenerate_day or add_itinerary_block to silently fill a day with a walking tour.

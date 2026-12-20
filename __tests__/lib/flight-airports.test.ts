@@ -1,0 +1,13 @@
+import { knownAirportCode } from '@/lib/flight-airports';
+
+describe('knownAirportCode', () => {
+  it('turns home and stop names into airport codes', () => {
+    expect(knownAirportCode('Vancouver, British Columbia, Canada')).toBe('YVR');
+    expect(knownAirportCode('Budapest, Hungary')).toBe('BUD');
+    expect(knownAirportCode('Vienna, Austria')).toBe('VIE');
+    expect(knownAirportCode('Bali')).toBe('DPS');
+    expect(knownAirportCode('Gili Air')).toBe('LOP');
+    expect(knownAirportCode('Labuan Bajo')).toBe('LBJ');
+    expect(knownAirportCode('YVR')).toBe('YVR');
+  });
+});

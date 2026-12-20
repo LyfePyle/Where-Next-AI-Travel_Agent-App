@@ -12,6 +12,7 @@
  */
 
 import { displayPlaceName } from '@/lib/book-offers';
+import { airportCityName, knownAirportCode } from '@/lib/flight-airports';
 import { airportForLabel } from '@/lib/island-places';
 import { stayLocalChecklist, type LocalRange } from '@/lib/stay-local';
 import { recognizePlace, resolveTripContext, type TripLeg } from '@/lib/trip-context';
@@ -77,6 +78,10 @@ export interface BookingListItem {
   endDate?: string;
   adults: number;
   origin?: string;
+  /** Airport you fly home from on an open-jaw search. */
+  returnFrom?: string;
+  /** roundtrip | openjaw | oneway. Flight rows only. */
+  flightTrip?: 'roundtrip' | 'openjaw' | 'oneway';
   link: BookingLink | null;
   /** Set for a ferry row. This is not an affiliate link. */
   href?: string | null;
@@ -267,30 +272,51 @@ function legRoute(leg: TripLeg, stops: TripStop[]): string {
   return [route, when].filter(Boolean).join(' · ');
 }
 
-function flightCopy(leg: TripLeg): { title: string; destination: string } {
+function airportCodeForLegEnd(label: string, gateway?: string | null): string {
+  return (gateway || knownAirportCode(label) || '').toUpperCase();
+}
+
+function airportLabel(code: string, fallback: string): string {
+  if (!code) return fallback;
+  const city = airportCityName(code);
+  return city && city !== code ? `${city} (${code})` : code;
+}
+
+function flightCopy(leg: TripLeg): { title: string; destination: string; origin: string } {
   const to = recognizePlace(leg.toLabel);
   const from = recognizePlace(leg.fromLabel);
   const known = airportForLabel(leg.toLabel);
-  const code = leg.gateway || known?.code || null;
-  const city = leg.gatewayName || known?.name || null;
+  const code = leg.gateway || known?.code || knownAirportCode(leg.toLabel) || null;
+  const city = leg.gatewayName || known?.name || (code ? airportCityName(code) : null);
   const toName = shortPlace(leg.toLabel);
+  const fromCode = airportCodeForLegEnd(leg.fromLabel, null) || knownAirportCode(leg.fromLabel) || '';
   const airport = city && code ? `${city} (${code})` : city || code || '';
+  const origin = fromCode || shortPlace(leg.fromLabel);
   if (airport && to && !to.airport) {
-    return { title: `Flights to ${airport} for ${toName}`, destination: city || code || '' };
+    return { title: `Flights to ${airport} for ${toName}`, destination: code || city || '', origin };
   }
   if (airport && from && !from.airport) {
-    return { title: `Flights from ${airport}`, destination: city || code || '' };
+    return { title: `Flights from ${airport}`, destination: code || city || '', origin };
   }
   if (airport) {
-    return { title: `Flights to ${airport}`, destination: city || code || '' };
+    return { title: `Flights to ${airport}`, destination: code || city || '', origin };
   }
   if (to?.airportName && to.airport) {
-    return { title: `Flights to ${to.airportName} (${to.airport})`, destination: to.airportName };
+    return {
+      title: `Flights to ${to.airportName} (${to.airport})`,
+      destination: to.airport,
+      origin,
+    };
   }
   if (/park/i.test(toName)) {
-    return { title: `Flights for ${toName}`, destination: '' };
+    return { title: `Flights for ${toName}`, destination: '', origin };
   }
-  return { title: `Flights to ${toName}`, destination: toName };
+  return { title: `Flights to ${toName}`, destination: code || toName, origin };
+}
+
+function homeLeg(leg: TripLeg): boolean {
+  const [from, to] = leg.id.split('→');
+  return from === 'home' || to === 'home' || from === 'return' || to === 'return';
 }
 
 export function deriveBookingItems(input: {
@@ -328,6 +354,99 @@ export function deriveBookingItems(input: {
 
   let flyCount = 0;
   const pushedLegs = new Set<string>();
+  const homeFlights: TripLeg[] = [];
+
+  const flightEnds = (leg: TripLeg): { origin: string; destination: string } => {
+    const [, rawTo] = leg.id.split('→');
+    const goingHome = rawTo === 'home';
+    if (goingHome) {
+      return {
+        origin: (leg.gateway || knownAirportCode(leg.fromLabel) || shortPlace(leg.fromLabel)).toUpperCase(),
+        destination: (knownAirportCode(leg.toLabel) || knownAirportCode(input.origin || '') || shortPlace(leg.toLabel)).toUpperCase(),
+      };
+    }
+    return {
+      origin: (knownAirportCode(leg.fromLabel) || shortPlace(leg.fromLabel)).toUpperCase(),
+      destination: (leg.gateway || knownAirportCode(leg.toLabel) || shortPlace(leg.toLabel)).toUpperCase(),
+    };
+  };
+
+  const pushOneWayFlight = (leg: TripLeg, itemKey?: string) => {
+    const copy = flightCopy(leg);
+    const ends = flightEnds(leg);
+    const travelDay = legTravelRaw(leg, input.stops) || undefined;
+    const [rawFrom, rawTo] = leg.id.split('→');
+    const legFromId = rawFrom && rawFrom !== 'home' && rawFrom !== 'return' ? rawFrom : null;
+    const legToId = rawTo && rawTo !== 'home' && rawTo !== 'return' ? rawTo : null;
+    items.push(
+      blankItem({
+        itemKey: itemKey ?? `flights:${safeLegToken(leg.id)}`,
+        kind: 'flights',
+        title: copy.title,
+        subtitle: legRoute(leg, input.stops),
+        destination: ends.destination,
+        startDate: travelDay,
+        endDate: travelDay,
+        adults,
+        origin: ends.origin,
+        flightTrip: 'oneway',
+        link: ends.destination ? 'flights' : null,
+        legFromId,
+        legToId,
+      })
+    );
+    flyCount += 1;
+  };
+
+  const pushHomeFlights = () => {
+    if (homeFlights.length === 0) return;
+    const inbound = homeFlights.find((leg) => leg.id.startsWith('home→'));
+    const outboundHome = homeFlights.find((leg) => leg.id.endsWith('→home'));
+    if (!inbound || !outboundHome) {
+      for (const leg of homeFlights) {
+        pushOneWayFlight(leg, flyCount === 0 && homeFlights.length === 1 ? 'flights' : undefined);
+      }
+      return;
+    }
+    const arrive = flightEnds(inbound);
+    const leave = flightEnds(outboundHome);
+    const homeCode = arrive.origin || leave.destination;
+    const arriveCode = arrive.destination;
+    const leaveCode = leave.origin;
+    const openJaw = Boolean(arriveCode && leaveCode && arriveCode !== leaveCode);
+    const start = first?.startDate || undefined;
+    const end = (last?.endDate || first?.endDate) || undefined;
+    const arriveName = airportLabel(arriveCode, shortPlace(inbound.toLabel));
+    const leaveName = airportCityName(leaveCode) || shortPlace(outboundHome.fromLabel);
+    const homeName = shortPlace(input.origin || inbound.fromLabel);
+    const outDay = start ? formatTripDate(start, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    const backDay = end ? formatTripDate(end, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    items.unshift(
+      blankItem({
+        itemKey: 'flights',
+        kind: 'flights',
+        title: openJaw
+          ? `Flights to ${arriveName}, home from ${leaveName}`
+          : inbound.gateway && !recognizePlace(inbound.toLabel)?.airport
+            ? `Flights to ${arriveName} for ${shortPlace(inbound.toLabel)}`
+            : `Flights to ${arriveName}`,
+        subtitle: openJaw
+          ? `${homeName} → ${shortPlace(inbound.toLabel)} · ${outDay} · ${shortPlace(outboundHome.fromLabel)} → ${homeName} · ${backDay}`
+          : `${homeName} ⇄ ${shortPlace(inbound.toLabel)} · ${[outDay, backDay].filter(Boolean).join(' – ')}`,
+        destination: arriveCode,
+        startDate: start,
+        endDate: end,
+        adults,
+        origin: homeCode,
+        returnFrom: openJaw ? leaveCode : undefined,
+        flightTrip: openJaw ? 'openjaw' : 'roundtrip',
+        link: arriveCode ? 'flights' : null,
+        legFromId: last?.id ?? null,
+        legToId: first?.id ?? null,
+      })
+    );
+    flyCount += 1;
+  };
 
   const pushLeg = (leg: TripLeg) => {
     if (pushedLegs.has(leg.id)) return;
@@ -336,25 +455,11 @@ export function deriveBookingItems(input: {
     const legFromId = rawFrom && rawFrom !== 'home' ? rawFrom : null;
     const legToId = rawTo && rawTo !== 'home' ? rawTo : null;
     if (leg.mode === 'fly') {
-      const copy = flightCopy(leg);
-      const travelDay = legTravelRaw(leg, input.stops) || undefined;
-      items.push(
-        blankItem({
-          itemKey: flyCount === 0 ? 'flights' : `flights:${safeLegToken(leg.id)}`,
-          kind: 'flights',
-          title: copy.title,
-          subtitle: legRoute(leg, input.stops),
-          destination: copy.destination,
-          startDate: travelDay,
-          endDate: travelDay,
-          adults,
-          origin: input.origin,
-          link: copy.destination ? 'flights' : null,
-          legFromId,
-          legToId,
-        })
-      );
-      flyCount += 1;
+      if (homeLeg(leg)) {
+        homeFlights.push(leg);
+        return;
+      }
+      pushOneWayFlight(leg);
       return;
     }
     if (leg.mode === 'drive') {
@@ -439,6 +544,7 @@ export function deriveBookingItems(input: {
   }
 
   for (const leg of context.legs) pushLeg(leg);
+  pushHomeFlights();
 
   const stopById = new Map(input.stops.map((stop) => [stop.id, stop]));
   const days = [...input.days].sort((a, b) => a.day_index - b.day_index || a.id.localeCompare(b.id));

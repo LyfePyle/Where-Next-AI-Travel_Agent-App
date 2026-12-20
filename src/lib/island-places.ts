@@ -81,6 +81,13 @@ export function airportForLabel(label: string): { code: string; name: string } |
   return { code: place.airport, name: place.airportName };
 }
 
+export function airportNameForCode(code: string): string | null {
+  const want = code.trim().toUpperCase();
+  if (!want) return null;
+  const hit = CATALOG.find((place) => place.airport === want && place.airportName);
+  return hit?.airportName ?? null;
+}
+
 export type WaterHop =
   | { mode: 'ferry'; note: string }
   | { mode: 'fly'; note: string; gateway: string | null; gatewayName: string | null };

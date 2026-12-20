@@ -3,6 +3,7 @@ import {
   TRAVELPAYOUTS_BRANDS,
   airaloCountryUrl,
   airaloLink,
+  aviasalesOpenJawParams,
   aviasalesParams,
   aviasalesTrackedLink,
   countryNameToIso,
@@ -109,6 +110,21 @@ describe('travelpayouts links', () => {
       returnDate: '2027-07-24',
       adults: 2,
     })).toEqual({ params: 'YVR1607ZRH24072', dated: true });
+    expect(aviasalesParams({
+      originCode: 'YVR',
+      destinationCode: 'BUD',
+      departDate: '2027-09-17',
+      returnDate: '2027-09-17',
+      adults: 2,
+    })).toEqual({ params: 'YVR1709BUD2', dated: true });
+    expect(aviasalesOpenJawParams({
+      homeCode: 'YVR',
+      arriveCode: 'BUD',
+      leaveCode: 'VIE',
+      departDate: '2027-09-17',
+      returnDate: '2027-10-15',
+      adults: 2,
+    })).toEqual({ params: 'YVR1709BUD-VIE1510YVR2', dated: true });
   });
 
   it('maps Lucerne to Zurich and hides a place with no airport nearby', () => {

@@ -24,6 +24,10 @@ export interface AffiliateLinkProps {
   tripType?: string;
   /** Destination country, for partners that search by country. */
   country?: string;
+  /** roundtrip | openjaw | oneway. Flight searches only. */
+  flightTrip?: string;
+  /** Airport you fly home from on an open-jaw search. */
+  returnFrom?: string;
   /** Override the path stored with the click. Defaults to the current page. */
   page?: string;
   /** Display label (used when children not provided) */
@@ -45,6 +49,8 @@ export default function AffiliateLink({
   tripId,
   tripType,
   country,
+  flightTrip,
+  returnFrom,
   page,
   partner,
   label,
@@ -64,6 +70,8 @@ export default function AffiliateLink({
     partner,
     country,
     tripType,
+    flightTrip,
+    returnFrom,
     page: page ?? pathname,
   });
 

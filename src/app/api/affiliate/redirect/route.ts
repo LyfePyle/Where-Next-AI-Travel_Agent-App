@@ -13,6 +13,7 @@ import {
 } from '@/lib/affiliates';
 import { cjTrackedClick } from '@/lib/cj';
 import { resolveBookableDestination } from '@/lib/bookable-place';
+import { resolveAirportCode } from '@/lib/flight-airports';
 import { airaloLink, aviasalesTrackedLink, DEFAULT_FLIGHT_ORIGIN } from '@/lib/travelpayouts';
 import {
   clipClickText,
@@ -82,7 +83,8 @@ export async function GET(req: NextRequest) {
   const type = sp.get('type') as AffiliateType | null;
   const destination = sp.get('destination') ?? '';
   const startDate = sp.get('startDate') ?? '';
-  const endDate = sp.get('endDate') ?? startDate;
+  const endDateParam = sp.get('endDate') ?? '';
+  const endDate = type === 'flights' ? endDateParam : endDateParam || startDate;
   const adults = parseInt(sp.get('adults') ?? '2', 10);
   const children = parseInt(sp.get('kids') ?? '0', 10);
   const origin = sp.get('origin') ?? DEFAULT_FLIGHT_ORIGIN;
@@ -91,6 +93,8 @@ export async function GET(req: NextRequest) {
   const tripType = clipClickText(sp.get('tripType'), 40);
   const page = clipClickText(sp.get('page'), 200);
   const destinationStored = clipClickText(destination, 200);
+  const flightTrip = clipClickText(sp.get('flightTrip'), 20);
+  const returnFrom = clipClickText(sp.get('returnFrom'), 80);
 
   if (!type || !destination) {
     return NextResponse.json({ error: 'type and destination are required' }, { status: 400 });
@@ -105,15 +109,29 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'unknown partner' }, { status: 400 });
     }
     link = airaloLink(destination);
-  } else if (type === 'flights' && requestedPartner === 'aviasales') {
-    link = await aviasalesTrackedLink({
-      origin,
-      destination,
-      country,
-      startDate,
-      endDate,
-      adults,
-    });
+  } else if (type === 'flights') {
+    const fromCode = (await resolveAirportCode(origin)) || origin;
+    const toCode = (await resolveAirportCode(destination, country)) || destination;
+    const leaveCode = returnFrom ? (await resolveAirportCode(returnFrom)) || returnFrom : '';
+    const oneWay = flightTrip === 'oneway' || !endDate || endDate === startDate;
+    const returnDate = oneWay ? '' : endDate;
+    const openJawFrom = !oneWay && (flightTrip === 'openjaw' || Boolean(leaveCode)) ? leaveCode : '';
+    if (requestedPartner === 'aviasales') {
+      link = await aviasalesTrackedLink({
+        origin: fromCode,
+        destination: toCode,
+        country,
+        startDate,
+        endDate: returnDate,
+        adults,
+        leaveFrom: openJawFrom,
+        flightTrip: oneWay ? 'oneway' : openJawFrom ? 'openjaw' : flightTrip || 'roundtrip',
+      });
+    } else if (requestedPartner) {
+      link = undefined;
+    } else {
+      link = flightLink(fromCode, toCode, startDate, returnDate, adults, openJawFrom || undefined);
+    }
   } else {
     const bookable = await resolveBookableDestination(destination);
     if (requestedPartner) {

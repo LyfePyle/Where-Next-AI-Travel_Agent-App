@@ -86,6 +86,9 @@ describe('island hops', () => {
     expect(titles).toContain('Fast boat');
     expect(titles.some((title) => title.includes('Denpasar (DPS)'))).toBe(true);
     expect(titles.some((title) => title.includes('Labuan Bajo (LBJ)') || title.includes('LOP→LBJ'))).toBe(true);
+    const flights = items.filter((item) => item.kind === 'flights');
+    expect(flights.some((item) => item.flightTrip === 'openjaw' && item.origin === 'YVR' && item.destination === 'DPS' && item.returnFrom === 'LBJ')).toBe(true);
+    expect(flights.some((item) => item.flightTrip === 'oneway' && item.origin === 'LOP' && item.destination === 'LBJ')).toBe(true);
     expect(items.filter((item) => item.kind === 'ferry').every((item) => !item.href)).toBe(true);
   });
 

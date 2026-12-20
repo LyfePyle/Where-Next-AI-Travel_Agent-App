@@ -83,7 +83,7 @@ describe('booking rows', () => {
       ],
     });
 
-    expect(rows.map((row) => row.kind)).toEqual(['flights', 'stay', 'flights', 'activity', 'insurance']);
+    expect(rows.map((row) => row.kind)).toEqual(['flights', 'stay', 'activity', 'insurance']);
     const stay = rows.find((row) => row.kind === 'stay');
     expect(stay?.title).toBe('Stay in Lucerne, Switzerland');
     expect(stay?.subtitle).toContain('3 nights');
@@ -94,7 +94,11 @@ describe('booking rows', () => {
     expect(stay?.endDate).toBe('2027-07-20');
     expect(stay?.link).toBe('hotels');
     expect(rows[0].title).toBe('Flights to Zurich (ZRH) for Lucerne');
-    expect(rows[0].destination).toBe('Zurich');
+    expect(rows[0].destination).toBe('ZRH');
+    expect(rows[0].origin).toBe('YVR');
+    expect(rows[0].flightTrip).toBe('roundtrip');
+    expect(rows[0].startDate).toBe('2027-07-17');
+    expect(rows[0].endDate).toBe('2027-07-20');
     expect(rows[0].subtitle).not.toMatch(/Change this/);
     expect(rows[1].destination).not.toMatch(/park/i);
     const activity = rows.find((row) => row.kind === 'activity');
@@ -233,7 +237,10 @@ describe('booking rows', () => {
     expect(banff.some((row) => row.kind === 'stay')).toBe(true);
     expect(flights).toHaveLength(1);
     expect(flights[0].title).toBe('Flights from Calgary (YYC)');
-    expect(flights[0].destination).toBe('Calgary');
+    expect(flights[0].destination).toBe('YVR');
+    expect(flights[0].origin).toBe('YYC');
+    expect(flights[0].flightTrip).toBe('oneway');
+    expect(flights[0].startDate).toBe('2027-06-19');
     expect(flights[0].title).not.toMatch(/National Park/);
     expect(banff.filter((row) => row.kind === 'car')).toHaveLength(0);
     expect(banff.filter((row) => row.kind === 'insurance')).toHaveLength(1);
@@ -289,14 +296,41 @@ describe('booking rows', () => {
       days: [],
     });
     expect(context.legs.map((leg) => leg.mode)).toEqual(['fly', 'train', 'train', 'fly']);
-    expect(rows.map((row) => row.kind)).toEqual(['flights', 'stay', 'stay', 'stay', 'flights', 'insurance']);
+    expect(rows.map((row) => row.kind)).toEqual(['flights', 'stay', 'stay', 'stay', 'insurance']);
     const flights = rows.filter((row) => row.kind === 'flights');
-    expect(flights.map((row) => row.subtitle)).toEqual([
-      'Vancouver → Budapest · 17 Sept 2027',
-      'Vienna → Vancouver · 15 Oct 2027',
-    ]);
+    expect(flights).toHaveLength(1);
+    expect(flights[0].flightTrip).toBe('openjaw');
+    expect(flights[0].origin).toBe('YVR');
+    expect(flights[0].destination).toBe('BUD');
+    expect(flights[0].returnFrom).toBe('VIE');
+    expect(flights[0].startDate).toBe('2027-09-17');
+    expect(flights[0].endDate).toBe('2027-10-15');
+    expect(flights[0].subtitle).toContain('Vancouver → Budapest');
+    expect(flights[0].subtitle).toContain('Vienna → Vancouver');
     expect(flights.every((row) => row.subtitle.includes('Change this'))).toBe(false);
     expect(rows.filter((row) => row.kind === 'car')).toHaveLength(0);
+
+    const january = deriveBookingItems({
+      stops: [
+        { ...stops[0], startDate: '2027-01-16', endDate: '2027-01-20' },
+        { ...stops[1], startDate: '2027-01-20', endDate: '2027-01-22' },
+        { ...stops[2], startDate: '2027-01-22', endDate: '2027-01-26' },
+      ],
+      adults: 2,
+      kids: 0,
+      origin: 'Vancouver, British Columbia, Canada',
+      originLat: 49.28,
+      originLng: -123.12,
+      returnFrom: { city: 'Budapest', country: 'Hungary', lat: 47.4979, lng: 19.0402 },
+      days: [],
+    });
+    const januaryFlights = january.filter((row) => row.kind === 'flights');
+    expect(januaryFlights).toHaveLength(1);
+    expect(januaryFlights[0].flightTrip).toBe('roundtrip');
+    expect(januaryFlights[0].origin).toBe('YVR');
+    expect(januaryFlights[0].destination).toBe('BUD');
+    expect(januaryFlights[0].startDate).toBe('2027-01-16');
+    expect(januaryFlights[0].endDate).toBe('2027-01-26');
   });
 
   it('keeps a custom row and a booked stay with its file', () => {

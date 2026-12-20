@@ -169,9 +169,41 @@ export function aviasalesParams(input: {
   const adults = Math.min(9, Math.max(1, Math.round(input.adults || 1)));
   const depart = ddmm(input.departDate);
   const ret = ddmm(input.returnDate);
-  if (depart && ret) return { params: `${origin}${depart}${dest}${ret}${adults}`, dated: true };
+  if (depart && ret && ret !== depart) {
+    return { params: `${origin}${depart}${dest}${ret}${adults}`, dated: true };
+  }
   if (depart) return { params: `${origin}${depart}${dest}${adults}`, dated: true };
   return { params: `${origin}${dest}${adults}`, dated: false };
+}
+
+/**
+ * Open-jaw Aviasales code. YVR→BUD on 17 Sep and VIE→YVR on 15 Oct, 2 adults:
+ * YVR1709BUD-VIE1510YVR2. Repeating middle airports collapse; a final airport
+ * that matches the first is dropped.
+ */
+export function aviasalesOpenJawParams(input: {
+  homeCode?: string | null;
+  arriveCode?: string | null;
+  leaveCode?: string | null;
+  departDate?: string;
+  returnDate?: string;
+  adults?: number;
+}): { params: string; dated: boolean } | null {
+  const home = input.homeCode?.trim().toUpperCase() ?? '';
+  const arrive = input.arriveCode?.trim().toUpperCase() ?? '';
+  const leave = input.leaveCode?.trim().toUpperCase() ?? '';
+  if (!/^[A-Z]{3}$/.test(home) || !/^[A-Z]{3}$/.test(arrive) || !/^[A-Z]{3}$/.test(leave)) {
+    return null;
+  }
+  const adults = Math.min(9, Math.max(1, Math.round(input.adults || 1)));
+  const depart = ddmm(input.departDate);
+  const back = ddmm(input.returnDate);
+  if (!depart || !back) return null;
+  const route =
+    arrive === leave
+      ? `${home}${depart}${arrive}${back}${home}`
+      : `${home}${depart}${arrive}-${leave}${back}${home}`;
+  return { params: `${route}${adults}`, dated: true };
 }
 
 export function aviasalesTargetUrl(built: { params: string; dated: boolean }): string {
@@ -225,18 +257,36 @@ export async function aviasalesTrackedLink(
     startDate?: string;
     endDate?: string;
     adults?: number;
+    leaveFrom?: string;
+    flightTrip?: string;
   },
   lookup: (place: string, country?: string) => Promise<string | null> = nearestFlightableCode
 ): Promise<TrackedPartnerLink | null> {
   const originCode = await lookup(input.origin || DEFAULT_FLIGHT_ORIGIN);
   const destinationCode = await lookup(input.destination, input.country);
-  const built = aviasalesParams({
-    originCode,
-    destinationCode,
-    departDate: input.startDate,
-    returnDate: input.endDate,
-    adults: input.adults,
-  });
+  const leaveFrom = input.leaveFrom?.trim() ?? '';
+  const leaveCode = leaveFrom ? await lookup(leaveFrom) : null;
+  const openJaw =
+    Boolean(leaveCode) &&
+    Boolean(destinationCode) &&
+    leaveCode !== destinationCode &&
+    (input.flightTrip === 'openjaw' || Boolean(leaveFrom));
+  const built = openJaw
+    ? aviasalesOpenJawParams({
+        homeCode: originCode,
+        arriveCode: destinationCode,
+        leaveCode,
+        departDate: input.startDate,
+        returnDate: input.endDate,
+        adults: input.adults,
+      })
+    : aviasalesParams({
+        originCode,
+        destinationCode,
+        departDate: input.startDate,
+        returnDate: input.flightTrip === 'oneway' ? undefined : input.endDate,
+        adults: input.adults,
+      });
   if (!built) return null;
   const url = travelpayoutsUrl('aviasales', aviasalesTargetUrl(built));
   if (!url) return null;

@@ -17,6 +17,7 @@
 
 import { analyticsOptInGranted } from '@/lib/analytics-consent';
 import { CJ_BOOKING_UK, CJ_CARLA, CJ_WORLD_NOMADS, cjDeepLink, cjPublisherId } from '@/lib/cj';
+import { knownAirportCode } from '@/lib/flight-airports';
 import { airaloLink, klookLink } from '@/lib/travelpayouts';
 
 const IDS = {
@@ -159,9 +160,20 @@ export function bookingHotelLink(
   };
 }
 
+function flightAirport(label: string, fallback: string): string {
+  return knownAirportCode(label) || label.trim() || fallback;
+}
+
+function expediaLeg(from: string, to: string, date: string): string {
+  const leg = [`from:${from}`, `to:${to}`];
+  if (isIsoDate(date)) leg.push(`departure:${date}TANYT`);
+  return leg.join(',');
+}
+
 /**
- * Expedia flight search. `from` / `to` take city names (Expedia resolves Bali
- * → DPS); do not require IATA. Dates are ISO YYYY-MM-DD when present.
+ * Expedia flight search. `from` / `to` are IATA codes when the place is known
+ * (YVR, BUD, DPS). A city name is only a last resort. Dates are ISO YYYY-MM-DD.
+ * A return date makes a round trip. Same-day or missing return stays one-way.
  */
 export function expediaFlightLink(
   origin: string,
@@ -170,30 +182,55 @@ export function expediaFlightLink(
   returnDate = '',
   adults = 1
 ): AffiliateLink {
-  const to = dest.trim().split(',')[0]?.trim() || dest.trim();
-  const from = origin.trim() || 'Vancouver';
+  const to = flightAirport(dest, dest.trim().split(',')[0]?.trim() || dest.trim());
+  const from = flightAirport(origin, origin.trim() || 'YVR');
   if (!to) {
     return expediaLink('flights', `Flights to ${dest}`, '✈️', expediaFallbackUrl());
   }
 
-  const roundtrip = isIsoDate(returnDate);
-  const leg1 = [`from:${from}`, `to:${to}`];
-  if (isIsoDate(departDate)) leg1.push(`departure:${departDate}TANYT`);
-
+  const roundtrip = isIsoDate(returnDate) && returnDate !== departDate;
   const params: Record<string, string | undefined> = {
     'flight-type': 'on',
     mode: 'search',
     trip: roundtrip ? 'roundtrip' : 'oneway',
-    leg1: leg1.join(','),
+    leg1: expediaLeg(from, to, departDate),
     passengers: `adults:${adults || 1},children:0,infantinlap:Y`,
   };
   if (roundtrip) {
-    params.leg2 = `from:${to},to:${from},departure:${returnDate}TANYT`;
+    params.leg2 = expediaLeg(to, from, returnDate);
   }
 
   return expediaLink(
     'flights',
     `Flights to ${dest}`,
+    '✈️',
+    expediaSearchUrl('/Flights-Search', params)
+  );
+}
+
+/** Open-jaw: fly into one city and home from another. */
+export function expediaOpenJawFlightLink(
+  home: string,
+  arrive: string,
+  leave: string,
+  departDate: string,
+  returnDate: string,
+  adults = 1
+): AffiliateLink {
+  const from = flightAirport(home, 'YVR');
+  const into = flightAirport(arrive, arrive);
+  const out = flightAirport(leave, leave);
+  const params: Record<string, string | undefined> = {
+    'flight-type': 'on',
+    mode: 'search',
+    trip: 'multi',
+    leg1: expediaLeg(from, into, departDate),
+    leg2: expediaLeg(out, from, returnDate),
+    passengers: `adults:${adults || 1},children:0,infantinlap:Y`,
+  };
+  return expediaLink(
+    'flights',
+    `Flights to ${arrive}`,
     '✈️',
     expediaSearchUrl('/Flights-Search', params)
   );
@@ -390,8 +427,12 @@ export function flightLink(
   dest: string,
   departDate: string,
   returnDate?: string,
-  adults = 1
+  adults = 1,
+  leaveFrom?: string
 ): AffiliateLink {
+  if (leaveFrom && returnDate && leaveFrom.trim() && leaveFrom.trim() !== dest.trim()) {
+    return expediaOpenJawFlightLink(origin, dest, leaveFrom, departDate, returnDate, adults);
+  }
   return IDS.skyscanner
     ? skyscannerFlightLink(origin, dest, departDate, returnDate, adults)
     : expediaFlightLink(origin, dest, departDate, returnDate, adults);

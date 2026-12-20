@@ -29,6 +29,10 @@ export interface AffiliateRedirectParams {
   country?: string;
   /** single | multi-city | multi-country | stay-local */
   tripType?: string;
+  /** roundtrip | openjaw | oneway. Flight searches only. */
+  flightTrip?: string;
+  /** Airport you fly home from on an open-jaw search. */
+  returnFrom?: string;
   /** Path the click happened on, e.g. /my-trip/abc */
   page?: string;
 }
@@ -54,6 +58,8 @@ export function buildAffiliateRedirectUrl(
   if (params.partner) sp.set('partner', params.partner);
   if (params.country) sp.set('country', params.country);
   if (params.tripType) sp.set('tripType', params.tripType);
+  if (params.flightTrip) sp.set('flightTrip', params.flightTrip);
+  if (params.returnFrom) sp.set('returnFrom', params.returnFrom);
   if (params.page) sp.set('page', params.page);
   return `/api/affiliate/redirect?${sp.toString()}`;
 }

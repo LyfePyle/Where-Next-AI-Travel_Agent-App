@@ -4,6 +4,7 @@ import {
   expediaCarLink,
   expediaFlightLink,
   expediaHotelLink,
+  expediaOpenJawFlightLink,
   expediaTourLink,
   skyscannerFlightLink,
   viatorLink,
@@ -70,9 +71,9 @@ describe('expediaHotelLink', () => {
 });
 
 describe('expediaFlightLink', () => {
-  it('puts the city name in to: (not an IATA code) for Bali and Bangkok', () => {
+  it('puts IATA codes in from: and to: so Expedia cannot swap in a nearby airport', () => {
     const bali = expediaFlightLink(
-      'Vancouver',
+      'Vancouver, British Columbia, Canada',
       'Bali',
       '2026-10-01',
       '2026-10-08',
@@ -87,22 +88,32 @@ describe('expediaFlightLink', () => {
     );
     expect(expediaPage(bali.url).pathname).toBe('/Flights-Search');
     expect(expediaPage(bali.url).hostname).toBe('www.expedia.ca');
-    expect(destParam(bali.url, 'leg1')).toContain('to:Bali');
-    expect(destParam(bali.url, 'leg1')).toContain('from:Vancouver');
-    expect(destParam(bangkok.url, 'leg1')).toContain('to:Bangkok');
+    expect(destParam(bali.url, 'trip')).toBe('roundtrip');
+    expect(destParam(bali.url, 'leg1')).toContain('to:DPS');
+    expect(destParam(bali.url, 'leg1')).toContain('from:YVR');
+    expect(destParam(bali.url, 'leg2')).toContain('from:DPS');
+    expect(destParam(bali.url, 'leg2')).toContain('to:YVR');
+    expect(destParam(bali.url, 'leg2')).toContain('departure:2026-10-08');
+    expect(destParam(bangkok.url, 'leg1')).toContain('to:BKK');
     expect(bali.url).not.toContain('expedia-home');
+    expect(bali.url).not.toContain('Nanaimo');
+    expect(bali.url).not.toContain('YCD');
   });
 
-  it('uses only the city in to: because Expedia leg params are comma-delimited', () => {
-    const link = expediaFlightLink(
-      'Vancouver',
-      'Bali, Indonesia',
-      '2026-10-01',
-      '2026-10-08',
-      2
-    );
-    expect(destParam(link.url, 'leg1')).toContain('to:Bali');
-    expect(destParam(link.url, 'leg1')).not.toContain('Indonesia');
+  it('keeps a one-way as one-way when the return date is missing or the same day', () => {
+    const hop = expediaFlightLink('LOP', 'LBJ', '2027-06-13', '2027-06-13', 2);
+    expect(destParam(hop.url, 'trip')).toBe('oneway');
+    expect(destParam(hop.url, 'leg1')).toContain('from:LOP');
+    expect(destParam(hop.url, 'leg1')).toContain('to:LBJ');
+    expect(destParam(hop.url, 'leg2')).toBeNull();
+  });
+
+  it('builds an open-jaw search with both legs and the real return date', () => {
+    const link = expediaOpenJawFlightLink('YVR', 'BUD', 'VIE', '2027-09-17', '2027-10-15', 2);
+    expect(destParam(link.url, 'trip')).toBe('multi');
+    expect(destParam(link.url, 'leg1')).toBe('from:YVR,to:BUD,departure:2027-09-17TANYT');
+    expect(destParam(link.url, 'leg2')).toBe('from:VIE,to:YVR,departure:2027-10-15TANYT');
+    expect(destParam(link.url, 'passengers')).toContain('adults:2');
   });
 });
 

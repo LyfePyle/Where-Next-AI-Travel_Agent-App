@@ -99,14 +99,19 @@ function partnerButtons(
     );
   }
   if (item.link === 'flights') {
+    const flightShared = {
+      ...shared,
+      flightTrip: item.flightTrip,
+      returnFrom: item.returnFrom,
+    };
     return (
       <>
-        <AffiliateLink {...shared} type="flights" className="bookings-menu-item">
+        <AffiliateLink {...flightShared} type="flights" className="bookings-menu-item">
           Expedia
         </AffiliateLink>
         {showAviasales && (
           <AffiliateLink
-            {...shared}
+            {...flightShared}
             type="flights"
             partner="aviasales"
             country={destinationCountry ?? undefined}
@@ -203,7 +208,7 @@ export default function BookingsTab({
         deriveBookingItems({ stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, returnFrom }),
         saved
       ),
-    [stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, saved]
+    [stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, returnFrom, saved]
   );
   const visibleItems = focusStopId
     ? items.filter((item) => bookingIsForStop(item, focusStopId))

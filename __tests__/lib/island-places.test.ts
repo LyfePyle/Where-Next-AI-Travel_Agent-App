@@ -123,7 +123,10 @@ describe('island hops', () => {
   });
 
   it('keeps a one-stop island trip instead of blanking it', () => {
-    expect(applyIslandStopFixes([stop('bali', 'Pulau Bali')])).toHaveLength(1);
+    const kept = applyIslandStopFixes([stop('bali', 'Pulau Bali')]);
+    expect(kept).toHaveLength(1);
+    expect(kept[0].city).toBe('Bali');
+    expect(kept[0].destination).toBe('Bali, Indonesia');
   });
 
   it('uses an English town name without the island prefix', () => {

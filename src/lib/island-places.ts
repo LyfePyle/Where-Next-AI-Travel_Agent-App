@@ -153,7 +153,30 @@ function nightsOf(stop: TripStop): number {
 export function applyIslandStopFixes(stops: TripStop[]): TripStop[] {
   const rewritten = stops.map((stop) => rewriteIslandStop(stop));
   if (rewritten.every((stop) => stop == null)) {
-    return stops.map((stop, index) => ({ ...stop, order: index }));
+    return stops.map((stop, index) => {
+      const raw = (stop.city || stop.destination.split(',')[0] || '').trim();
+      const cleaned = cleanCityName(raw);
+      const place = lookupIslandPlace(cleaned) ?? lookupIslandPlace(raw);
+      if (!place) {
+        if (!cleaned || cleaned === raw) return { ...stop, order: index };
+        const country = stop.country?.trim() || '';
+        return {
+          ...stop,
+          city: cleaned,
+          destination: country ? `${cleaned}, ${country}` : cleaned,
+          order: index,
+        };
+      }
+      return {
+        ...stop,
+        city: place.city,
+        country: place.country,
+        destination: `${place.city}, ${place.country}`,
+        lat: place.lat,
+        lng: place.lng,
+        order: index,
+      };
+    });
   }
 
   const next: TripStop[] = [];

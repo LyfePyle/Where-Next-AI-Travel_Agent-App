@@ -235,6 +235,8 @@ describe('booking rows', () => {
     });
     const flights = banff.filter((row) => row.kind === 'flights');
     expect(banff.some((row) => row.kind === 'stay')).toBe(true);
+    expect(banff.find((row) => row.kind === 'stay')?.title).toBe('Stay in Banff, Canada');
+    expect(banff.find((row) => row.kind === 'stay')?.destination).toBe('Banff, Canada');
     expect(flights).toHaveLength(1);
     expect(flights[0].title).toBe('Flights from Calgary (YYC)');
     expect(flights[0].destination).toBe('YVR');

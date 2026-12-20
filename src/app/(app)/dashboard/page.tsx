@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { daysUntilTrip, formatTripDate, nightsBetween } from '@/lib/trip-stops';
+import { cleanCityName } from '@/lib/place-display-name';
+import { staySearchTown } from '@/lib/stay-gateway';
 import type { TripStop } from '@/types/trip';
 
 interface SavedTrip {
@@ -38,7 +40,7 @@ function labelsMatch(a: string, b: string) {
 function placeName(trip: SavedTrip): string {
   const stop = Array.isArray(trip.stops) ? trip.stops[0] : undefined;
   if (stop?.city?.trim()) {
-    const city = stop.city.trim();
+    const city = cleanCityName(stop.city.trim());
     const country = stop.country?.trim();
     return country ? `${city}, ${country}` : city;
   }
@@ -53,7 +55,7 @@ function shortPlace(place: string): string {
 }
 
 function nextStep(trip: SavedTrip, bookings: BookingRow[] | null): string {
-  const where = shortPlace(placeName(trip));
+  const where = staySearchTown(shortPlace(placeName(trip))) || shortPlace(placeName(trip));
   if (!bookings) return `Book your stay in ${where}`;
   const done = new Set(
     bookings

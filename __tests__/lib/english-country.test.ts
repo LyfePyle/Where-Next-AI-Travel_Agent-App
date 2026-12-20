@@ -20,6 +20,22 @@ describe('english country names', () => {
     expect(stop?.destination).toBe('Bratislava, Slovakia');
   });
 
+  it('reads an old Pulau Bali stop as Bali', () => {
+    const stop = normalizeStop(
+      {
+        id: 'bali',
+        destination: 'Pulau Bali, Indonesia',
+        city: 'Pulau Bali',
+        country: 'Indonesia',
+        startDate: '2027-05-26',
+        endDate: '2027-06-15',
+      },
+      0
+    );
+    expect(stop?.city).toBe('Bali');
+    expect(stop?.destination).toBe('Bali, Indonesia');
+  });
+
   it('refreshes a preview when the place was corrected', () => {
     expect(
       previewSourceFitsStop(

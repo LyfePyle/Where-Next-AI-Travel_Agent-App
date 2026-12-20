@@ -1,7 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { mapLabelForCity } from '@/lib/place-names';
+import { returnMapPoint, routeCaption } from '@/lib/route-caption';
+import { sameCity, type ReturnCity } from '@/lib/return-city';
 import { useRouteMapPins } from '@/components/maps/useRouteMapPins';
 import type { TripStop } from '@/types/trip';
 
@@ -30,9 +31,15 @@ interface TripRouteMapProps {
   stops: TripStop[];
   /** Tighter card for the desktop side column. */
   embedded?: boolean;
+  returnFrom?: ReturnCity | null;
 }
 
-export default function TripRouteMap({ tripId, stops, embedded = false }: TripRouteMapProps) {
+export default function TripRouteMap({
+  tripId,
+  stops,
+  embedded = false,
+  returnFrom = null,
+}: TripRouteMapProps) {
   const { pins, unresolved, loading, error } = useRouteMapPins(tripId, stops);
 
   if (stops.length === 0) return null;
@@ -40,7 +47,15 @@ export default function TripRouteMap({ tripId, stops, embedded = false }: TripRo
   const shownIds = new Set(stops.map((stop) => stop.id));
   const sorted = pins.filter((pin) => shownIds.has(pin.stopId)).sort((a, b) => a.order - b.order);
   const missing = unresolved.filter((stop) => shownIds.has(stop.stopId));
-  const single = sorted.length === 1;
+  const lastCity = sorted[sorted.length - 1]?.city || stops[stops.length - 1]?.city;
+  const flyHome = Boolean(returnFrom?.city && lastCity && !sameCity(returnFrom.city, lastCity));
+  const returnTo = flyHome ? returnMapPoint(returnFrom, sorted, stops) : null;
+  const single = sorted.length === 1 && !flyHome;
+  const caption = routeCaption(
+    sorted.map((pin) => pin.city),
+    flyHome ? returnFrom?.city : null,
+    lastCity
+  );
 
   return (
     <div
@@ -72,8 +87,13 @@ export default function TripRouteMap({ tripId, stops, embedded = false }: TripRo
 
         {!loading && sorted.length > 0 && (
           <>
-            <LeafletTripMap pins={sorted} mode={single ? 'single' : 'route'} height={embedded ? 200 : 280} />
-            {sorted.length > 1 && (
+            <LeafletTripMap
+              pins={sorted}
+              mode={single ? 'single' : 'route'}
+              height={embedded ? 200 : 280}
+              returnTo={returnTo}
+            />
+            {(sorted.length > 1 || flyHome) && caption && (
               <p
                 style={{
                   fontSize: 11,
@@ -83,7 +103,7 @@ export default function TripRouteMap({ tripId, stops, embedded = false }: TripRo
                   textAlign: 'center',
                 }}
               >
-                {sorted.map((p) => mapLabelForCity(p.city)).join(' → ')}
+                {caption}
               </p>
             )}
           </>

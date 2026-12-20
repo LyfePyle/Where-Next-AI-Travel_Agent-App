@@ -13,6 +13,7 @@ import {
 } from '@/lib/geocode-disambiguation';
 import { englishCountryName, englishPlaceLabel } from '@/lib/english-country';
 import { applyIslandStopFixes } from '@/lib/island-places';
+import { cleanCityName } from '@/lib/place-display-name';
 
 export interface TripRowLike {
   destination?: string | null;
@@ -86,6 +87,16 @@ function inferCityFromDestination(destination: string): string | undefined {
   return undefined;
 }
 
+/** English city label on a stored destination, including old "Pulau Bali" rows. */
+function cleanDestinationLabel(destination: string): string {
+  const trimmed = destination.trim();
+  if (!trimmed || trimmed.includes('→')) return trimmed;
+  const parts = trimmed.split(',').map((part) => part.trim()).filter(Boolean);
+  if (parts.length === 0) return trimmed;
+  parts[0] = cleanCityName(parts[0]) || parts[0];
+  return parts.join(', ');
+}
+
 /** Normalize one raw stop object from JSONB or client payload. */
 export function normalizeStop(
   raw: unknown,
@@ -94,15 +105,17 @@ export function normalizeStop(
 ): TripStop | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
-  const destination = englishPlaceLabel(str(o.destination));
-  if (!destination) return null;
+  const destinationRaw = englishPlaceLabel(str(o.destination));
+  if (!destinationRaw) return null;
+  const destination = cleanDestinationLabel(destinationRaw);
 
   const id = str(o.id) || `stop-${index}`;
   const startDate = str(o.startDate) || fallback?.startDate || '';
   const endDate = str(o.endDate) || fallback?.endDate || '';
   const countryRaw = str(o.country) || inferCountryFromDestination(destination);
   const country = countryRaw ? englishCountryName(countryRaw) : '';
-  const city = str(o.city) || inferCityFromDestination(destination);
+  const cityRaw = str(o.city) || inferCityFromDestination(destination);
+  const city = cityRaw ? cleanCityName(cityRaw) : '';
   const order =
     typeof o.order === 'number' && Number.isFinite(o.order) ? o.order : index;
   const notes = str(o.notes) || undefined;
@@ -130,11 +143,12 @@ export function normalizeStop(
 /** Synthesize a single stop from legacy trip columns. */
 export function legacyStopFromRow(row: TripRowLike): TripStop {
   const destination =
-    str(row.destination) || str(row.title) || 'Your destination';
+    cleanDestinationLabel(englishPlaceLabel(str(row.destination) || str(row.title) || 'Your destination'));
   const startDate = str(row.start_date);
   const endDate = str(row.end_date);
   const country = inferCountryFromDestination(destination);
-  const city = inferCityFromDestination(destination);
+  const cityRaw = inferCityFromDestination(destination);
+  const city = cityRaw ? cleanCityName(cityRaw) : cityRaw;
 
   const stop: TripStop = {
     id: 'stop-0',
@@ -482,6 +496,37 @@ export function repairStopNightsForSave(stops: TripStop[]): {
     first.startDate
   );
   return { stops: chained ?? serialized, error: null };
+}
+
+function stopNightsValue(stop: TripStop): number {
+  if (typeof stop.nights === 'number' && Number.isFinite(stop.nights)) return stop.nights;
+  return nightsBetween(stop.startDate, stop.endDate);
+}
+
+/**
+ * One-time Overview copy after save repairs nights so they match the dates.
+ * Names the stop whose nights changed.
+ */
+export function nightsAdjustedNote(before: TripStop[], after: TripStop[]): string | null {
+  if (!before.length || !after.length) return null;
+  const start = before[0]?.startDate;
+  const end = before[before.length - 1]?.endDate;
+  if (!start || !end) return null;
+  const tripNights = nightsBetween(start, end);
+  const beforeNights = before.map(stopNightsValue);
+  const sum = beforeNights.reduce((total, nights) => total + nights, 0);
+  if (tripNights <= 0 || sum === tripNights) return null;
+
+  const count = Math.min(before.length, after.length);
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const from = beforeNights[i];
+    const to = stopNightsValue(after[i]);
+    if (from === to) continue;
+    const city = (after[i].city || after[i].destination.split(',')[0] || 'this stop').trim();
+    const nightWord = to === 1 ? 'night' : 'nights';
+    return `We adjusted ${city} from ${from} to ${to} ${nightWord} so your stops match your dates.`;
+  }
+  return null;
 }
 
 /** Repair nights, then check the stops. Save paths use this so an old mismatch does not block. */

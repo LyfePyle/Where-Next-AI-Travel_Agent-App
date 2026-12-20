@@ -13,6 +13,7 @@
 
 import { displayPlaceName } from '@/lib/book-offers';
 import { airportCityName, knownAirportCode } from '@/lib/flight-airports';
+import { staySearchPlace } from '@/lib/stay-gateway';
 import { airportForLabel } from '@/lib/island-places';
 import { stayLocalChecklist, type LocalRange } from '@/lib/stay-local';
 import { recognizePlace, resolveTripContext, type TripLeg } from '@/lib/trip-context';
@@ -516,7 +517,7 @@ export function deriveBookingItems(input: {
     if (arrival) pushLeg(arrival);
     for (let i = 0; i < input.stops.length; i += 1) {
       const stop = input.stops[i];
-      const place = displayPlaceName(stop);
+      const place = staySearchPlace(stop);
       const nights = stopNights(stop);
       const dates = dateRange(stop.startDate, stop.endDate);
       const subtitle = [dates, nights > 0 ? `${nights} night${nights === 1 ? '' : 's'}` : '', who]

@@ -31,8 +31,11 @@ export default function PlanThisTripButton({
   }
 
   return (
-    <button type="button" onClick={go} className="wn-btn min-h-[44px]">
-      Plan this trip in Where Next
-    </button>
+    <div>
+      <button type="button" onClick={go} className="wn-btn min-h-[44px]">
+        Make this trip yours
+      </button>
+      <p className="mt-2 text-sm text-muted">Free · change stops, dates and nights</p>
+    </div>
   );
 }

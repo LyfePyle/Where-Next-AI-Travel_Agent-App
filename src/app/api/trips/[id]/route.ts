@@ -5,6 +5,7 @@ import {
   normalizeTripStopsFromRow,
   serializeStopsForDb,
   prepareStopsForSave,
+  nightsAdjustedNote,
 } from "@/lib/trip-stops";
 import { refreshChangedStopPreviews } from "@/lib/refresh-stop-preview";
 import { normalizeFromSavedTrips, normalizeFromTrips } from "@/lib/trip-normalize";
@@ -133,11 +134,29 @@ export async function PATCH(
     }
 
     updates.stops = prepared.stops;
+    const beforeStops = normalizeTripStopsFromRow({
+      stops: existing.stops,
+      destination: typeof existing.destination === "string" ? existing.destination : null,
+      start_date: typeof existing.start_date === "string" ? existing.start_date : null,
+      end_date: typeof existing.end_date === "string" ? existing.end_date : null,
+    });
+    const adjustedNote = nightsAdjustedNote(beforeStops, prepared.stops);
+    if (adjustedNote) {
+      const prefs =
+        updates.preferences && typeof updates.preferences === "object"
+          ? { ...(updates.preferences as Record<string, unknown>) }
+          : existing.preferences && typeof existing.preferences === "object"
+            ? { ...(existing.preferences as Record<string, unknown>) }
+            : {};
+      updates.preferences = { ...prefs, nightsAdjustedNote: adjustedNote };
+    }
     if (settled.returnFrom) {
       const prefs =
-        existing.preferences && typeof existing.preferences === "object"
-          ? { ...(existing.preferences as Record<string, unknown>) }
-          : {};
+        updates.preferences && typeof updates.preferences === "object"
+          ? { ...(updates.preferences as Record<string, unknown>) }
+          : existing.preferences && typeof existing.preferences === "object"
+            ? { ...(existing.preferences as Record<string, unknown>) }
+            : {};
       updates.preferences = { ...prefs, returnFrom: settled.returnFrom };
       Object.assign(
         updates,

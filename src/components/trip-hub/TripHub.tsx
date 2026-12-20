@@ -12,7 +12,7 @@ import {
   parseStoredSuggestions,
 } from '@/lib/trip-preview';
 import { itineraryDaysForStop } from '@/lib/trip-day-count';
-import { chainStopsFromNights, daysUntilTrip, deriveNightsFromStop, formatTripDate, nightsBetween, normalizeTripStopsFromRow, prepareStopsForSave, serializeStopsForDb, tripKnownNights } from '@/lib/trip-stops';
+import { chainStopsFromNights, daysUntilTrip, deriveNightsFromStop, formatTripDate, nightsAdjustedNote as nightsAdjustedCopy, nightsBetween, normalizeTripStopsFromRow, prepareStopsForSave, serializeStopsForDb, tripKnownNights } from '@/lib/trip-stops';
 import { applyDurationNights, applyStopNights, applyTypedTripDays, evenSplitNights } from '@/lib/split-stop-nights';
 import DateRangePicker from '@/components/DateRangePicker';
 import type { AppliedDates, FlexibleLength } from '@/lib/date-range';
@@ -145,6 +145,26 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
     trip.budget_amount != null ? String(Math.round(Number(trip.budget_amount))) : ''
   );
   const [itineraryNotice, setItineraryNotice] = useState<string | null>(null);
+  const storedNightsNote =
+    trip.preferences && typeof trip.preferences === 'object'
+      ? (trip.preferences as Record<string, unknown>).nightsAdjustedNote
+      : null;
+  const nightsNoteKey = `wn-nights-note:${trip.id}`;
+  const [nightsAdjustedNote, setNightsAdjustedNote] = useState<string | null>(
+    typeof storedNightsNote === 'string' && storedNightsNote.trim() ? storedNightsNote : null
+  );
+  const clearedNightsNote = useRef(false);
+  useEffect(() => {
+    const stored =
+      typeof storedNightsNote === 'string' && storedNightsNote.trim() ? storedNightsNote : null;
+    const remembered = typeof window !== 'undefined' ? sessionStorage.getItem(nightsNoteKey) : null;
+    const next = stored || remembered;
+    if (!next) return;
+    setNightsAdjustedNote(next);
+    sessionStorage.setItem(nightsNoteKey, next);
+    const forget = window.setTimeout(() => sessionStorage.removeItem(nightsNoteKey), 2000);
+    return () => window.clearTimeout(forget);
+  }, [nightsNoteKey, storedNightsNote]);
   const [confirmingStopId, setConfirmingStopId] = useState<string | null>(null);
   const [travelContext, setTravelContext] = useState<TripContext | null>(null);
   const [travelSaving, setTravelSaving] = useState(false);
@@ -340,6 +360,13 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
         budget_amount: budgetAmount,
       });
 
+      const adjusted = nightsAdjustedCopy(stops, prepared.stops);
+      if (adjusted) {
+        setNightsAdjustedNote(adjusted);
+        sessionStorage.setItem(nightsNoteKey, adjusted);
+        clearedNightsNote.current = false;
+      }
+
       if (nextNights != null && nextNights > 0 && nextNights !== previousNights) {
         const res = await fetch(`/api/trips/${trip.id}/itinerary`);
         const data = await res.json().catch(() => null);
@@ -374,6 +401,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
     draftTripStart,
     draftTitle,
     nightsInput,
+    nightsNoteKey,
     trip.id,
     stops,
     finishSave,
@@ -420,6 +448,12 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
       });
       setStopsOverride(nextStops);
       rememberStops(trip.id, nextStops);
+      const adjusted = nightsAdjustedCopy(stops, prepared.stops);
+      if (adjusted) {
+        setNightsAdjustedNote(adjusted);
+        sessionStorage.setItem(`wn-nights-note:${trip.id}`, adjusted);
+        clearedNightsNote.current = false;
+      }
       if (options?.recordUndo) {
         setCanUndo(true);
         addToast('Trip updated', {
@@ -435,7 +469,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
       }
       router.refresh();
     },
-    [addToast, patchTrip, router, setSaveError, trip.id, undoChange]
+    [addToast, patchTrip, router, setSaveError, stops, trip.id, undoChange]
   );
 
   useEffect(() => {
@@ -563,6 +597,20 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
   );
 
   const displayStops = isEditing ? draftStops : stops;
+  const returnFrom = returnCityFromTrip({ preferences: trip.preferences, stops: displayStops });
+
+  useEffect(() => {
+    if (!nightsAdjustedNote || clearedNightsNote.current || activeTab !== 'overview') return;
+    clearedNightsNote.current = true;
+    const prefs =
+      trip.preferences && typeof trip.preferences === 'object'
+        ? { ...(trip.preferences as Record<string, unknown>) }
+        : {};
+    delete prefs.nightsAdjustedNote;
+    void patchTrip({ preferences: prefs }).catch(() => {
+      clearedNightsNote.current = false;
+    });
+  }, [activeTab, nightsAdjustedNote, patchTrip, trip.preferences]);
   const displayTitle = isEditing ? draftTitle : trip.title || trip.destination;
   const displayStart = isEditing ? draftTripStart || trip.start_date : stops[0]?.startDate || trip.start_date;
   const displayEnd = isEditing
@@ -733,6 +781,11 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
         <div className="min-w-0 w-full">
         {activeTab === 'overview' && (
           <>
+            {nightsAdjustedNote && (
+              <p className="wn-hotel-note mb-6 text-sm text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-3 py-2.5">
+                {nightsAdjustedNote}
+              </p>
+            )}
             <TripWhatsNext
               tripId={trip.id}
               stops={displayStops}
@@ -745,7 +798,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                 tripOverview.tripType === 'stay-local' ? tripOverview.localRange : null
               }
               storedLegs={trip.legs}
-              returnFrom={returnCityFromTrip({ preferences: trip.preferences, stops })}
+              returnFrom={returnFrom}
               startDate={trip.start_date}
               onOpenBookings={() => setActiveTab('bookings')}
               onOpenItinerary={() => setActiveTab('itinerary')}
@@ -759,9 +812,9 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                 saving={travelSaving}
                 onOrigin={changeTravelOrigin}
                 onMode={changeTravelMode}
-                returnFrom={returnCityFromTrip({ preferences: trip.preferences, stops })?.city || stops[stops.length - 1]?.city || ''}
+                returnFrom={returnFrom?.city || stops[stops.length - 1]?.city || ''}
                 returnNote={flyHomeNote(
-                  returnCityFromTrip({ preferences: trip.preferences, stops }),
+                  returnFrom,
                   stops[stops.length - 1]?.city
                 )}
                 onReturnFrom={(place) => {
@@ -842,7 +895,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
 
             {displayStops.length > 0 && (
               <div className="lg:hidden mb-6">
-                <TripRouteMap tripId={trip.id} stops={displayStops} />
+                <TripRouteMap tripId={trip.id} stops={displayStops} returnFrom={returnFrom} />
               </div>
             )}
           </>
@@ -861,7 +914,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
               tripOverview.tripType === 'stay-local' ? tripOverview.localRange : null
             }
             storedLegs={trip.legs}
-            returnFrom={returnCityFromTrip({ preferences: trip.preferences, stops: displayStops })}
+            returnFrom={returnFrom}
             originCountry={tripOverview.originCountry}
             destinationCountry={tripOverview.destinationCountry}
             tripType={
@@ -903,7 +956,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
         <aside className="hidden lg:flex flex-col gap-4 sticky top-28 self-start w-full max-h-[calc(100vh-8rem)] overflow-y-auto">
           <div id="trip-hub-map-slot">
             {activeTab !== 'itinerary' && displayStops.length > 0 && (
-              <TripRouteMap tripId={trip.id} stops={displayStops} embedded />
+              <TripRouteMap tripId={trip.id} stops={displayStops} embedded returnFrom={returnFrom} />
             )}
           </div>
           <div id="trip-hub-chat-slot" />

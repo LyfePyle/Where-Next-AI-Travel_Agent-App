@@ -171,6 +171,8 @@ export interface LeafletTripMapProps {
   focusStopId?: string | null;
   highlightedPointId?: string | null;
   height?: number;
+  /** Dashed line from the last stop back to the fly-home city. */
+  returnTo?: { lat: number; lon: number } | null;
 }
 
 export default function LeafletTripMap({
@@ -180,6 +182,7 @@ export default function LeafletTripMap({
   focusStopId = null,
   highlightedPointId = null,
   height = 280,
+  returnTo = null,
 }: LeafletTripMapProps) {
   const sorted = useMemo(
     () => [...pins].sort((a, b) => a.order - b.order),
@@ -193,10 +196,11 @@ export default function LeafletTripMap({
     return sorted;
   }, [sorted, mode, focusStopId]);
 
-  const pinPositions = useMemo(
-    () => visiblePins.map((p) => [p.lat, p.lon] as [number, number]),
-    [visiblePins]
-  );
+  const pinPositions = useMemo(() => {
+    const next = visiblePins.map((p) => [p.lat, p.lon] as [number, number]);
+    if (returnTo) next.push([returnTo.lat, returnTo.lon]);
+    return next;
+  }, [visiblePins, returnTo]);
 
   const pointPositions = useMemo(
     () => points.map((p) => [p.lat, p.lng] as [number, number]),
@@ -212,6 +216,11 @@ export default function LeafletTripMap({
   const positions = isPoints ? pointPositions : pinPositions;
   const center = positions[0] ?? [0, 0];
   const showRoute = mode === 'route' && polylinePositions.length > 1;
+  const lastPin = sorted[sorted.length - 1];
+  const returnLine =
+    mode === 'route' && returnTo && lastPin
+      ? ([[lastPin.lat, lastPin.lon], [returnTo.lat, returnTo.lon]] as [number, number][])
+      : null;
 
   const highlightedPoint = isPoints
     ? points.find((p) => p.id === highlightedPointId) ?? null
@@ -236,6 +245,17 @@ export default function LeafletTripMap({
       {showRoute && (
         <Polyline
           positions={polylinePositions}
+          pathOptions={{
+            color: '#D97706',
+            weight: 3,
+            opacity: 0.85,
+            dashArray: '8 6',
+          }}
+        />
+      )}
+      {returnLine && (
+        <Polyline
+          positions={returnLine}
           pathOptions={{
             color: '#D97706',
             weight: 3,

@@ -1,7 +1,7 @@
 import { parseReturnCity, returnCityFromTrip, settleReturnStop } from '@/lib/return-city';
 import { resolveTripContext } from '@/lib/trip-context';
 import { normalizeFromTrips } from '@/lib/trip-normalize';
-import { normalizeStop, prepareStopsForSave, validateStopsForSave } from '@/lib/trip-stops';
+import { nightsAdjustedNote, normalizeStop, prepareStopsForSave, validateStopsForSave } from '@/lib/trip-stops';
 import { suggestionsFromPhoton } from '@/lib/place-suggest';
 import type { TripStop } from '@/types/trip';
 
@@ -98,6 +98,16 @@ describe('return city', () => {
     expect(prepared.ok).toBe(true);
     expect(prepared.stops?.map((item) => item.nights)).toEqual([4, 3, 3]);
     expect(prepared.stops?.[2].endDate).toBe('2027-01-26');
+    expect(
+      nightsAdjustedNote(
+        [
+          stop('b', 'Budapest', 'Hungary', 4, '2027-01-16', '2027-01-20'),
+          stop('r', 'Bratislava', 'Slovakia', 3, '2027-01-20', '2027-01-23'),
+          stop('v', 'Vienna', 'Austria', 6, '2027-01-23', '2027-01-26'),
+        ],
+        prepared.stops ?? []
+      )
+    ).toBe('We adjusted Vienna from 6 to 3 nights so your stops match your dates.');
   });
 
   it('asks when the last stop cannot absorb the nights difference', () => {

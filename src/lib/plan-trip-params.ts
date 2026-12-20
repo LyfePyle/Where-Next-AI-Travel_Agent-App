@@ -44,7 +44,7 @@ function addUtcDays(d: Date, days: number): Date {
 }
 
 export function clampBudgetAmount(raw: number): number {
-  if (!Number.isFinite(raw)) return 3000;
+  if (!Number.isFinite(raw)) return 0;
   const clamped = Math.min(BUDGET_MAX, Math.max(BUDGET_MIN, raw));
   return Math.round(clamped / BUDGET_STEP) * BUDGET_STEP;
 }

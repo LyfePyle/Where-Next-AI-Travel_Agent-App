@@ -25,6 +25,7 @@ import {
   type PlaceValidationBody,
 } from '@/lib/place-confirmation';
 import { planTripStepNumber, type PlanTripStepId } from '@/lib/plan-trip-steps';
+import { suggestedTripBudgetUsd } from '@/lib/budget-fit';
 import type { ValidatedPlace } from '@/lib/validate-place';
 import type { TripStop } from '@/types/trip';
 
@@ -90,7 +91,8 @@ export default function PlanTripPage() {
   const [flexibleNights, setFlexibleNights] = useState<number | null>(null);
   const [adults, setAdults] = useState(2);
   const [kids, setKids] = useState(0);
-  const [budget, setBudget] = useState(3000);
+  const [budget, setBudget] = useState<number | null>(null);
+  const [budgetTouched, setBudgetTouched] = useState(false);
   const [vibes, setVibes] = useState<string[]>([]);
   const [additionalDetails, setAdditionalDetails] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -112,7 +114,10 @@ export default function PlanTripPage() {
     if (prefill.destination) setDestination(prefill.destination);
     if (prefill.tripStyle) setTripStyle(prefill.tripStyle);
     if (prefill.localRange) setLocalRange(prefill.localRange);
-    if (prefill.budget != null) setBudget(prefill.budget);
+    if (prefill.budget != null && prefill.budget > 0) {
+      setBudget(prefill.budget);
+      setBudgetTouched(true);
+    }
     if (prefill.additionalDetails) setAdditionalDetails(prefill.additionalDetails);
     if (prefill.vibes?.length) setVibes(prefill.vibes.slice(0, MAX_VIBES));
     if (prefill.origin) {
@@ -161,6 +166,34 @@ export default function PlanTripPage() {
   const isMulti = tripStyle === 'multi';
   const isLocal = tripStyle === 'local';
   const step = (id: PlanTripStepId) => planTripStepNumber(tripStyle, id);
+
+  const suggestionStops = (isMulti
+    ? multiStops.filter((stop) => stop.destination.trim())
+    : destination.trim()
+      ? [{ destination: destination.trim(), startDate, endDate, nights: startDate && endDate ? nightsBetween(startDate, endDate) : flexibleNights ?? 7 }]
+      : []
+  ).map((stop) => ({
+    ...stop,
+    nights:
+      'nights' in stop && typeof stop.nights === 'number'
+        ? stop.nights
+        : stop.startDate && stop.endDate
+          ? nightsBetween(stop.startDate, stop.endDate)
+          : flexibleNights ?? 7,
+  }));
+  const suggestedBudget =
+    suggestionStops.length > 0
+      ? suggestedTripBudgetUsd({
+          stops: suggestionStops,
+          travelers: adults + kids,
+          origin,
+        })
+      : null;
+
+  useEffect(() => {
+    if (budgetTouched) return;
+    if (suggestedBudget != null) setBudget(suggestedBudget);
+  }, [budgetTouched, suggestedBudget]);
 
   function toggleVibe(value: string) {
     setVibes((prev) => {
@@ -346,7 +379,7 @@ export default function PlanTripPage() {
 
     params.set('adults', String(adults));
     params.set('kids', String(kids));
-    params.set('budgetAmount', String(budget));
+    if (budget != null && budget > 0) params.set('budgetAmount', String(budget));
 
     router.push(`/suggestions?${params.toString()}`);
   }
@@ -780,7 +813,7 @@ export default function PlanTripPage() {
             </div>
           </FormSection>
 
-          <FormSection step={step('budget')} title="What's your budget?">
+          <FormSection step={step('budget')} title="What's your budget?" optional>
             <div>
               <div
                 style={{
@@ -792,6 +825,7 @@ export default function PlanTripPage() {
               >
                 <span style={{ fontSize: 13, color: 'var(--wn-muted)' }}>
                   Total budget (USD) for all travellers
+                  {!budgetTouched && budget != null ? ' · suggested' : ''}
                 </span>
                 <span
                   style={{
@@ -801,16 +835,19 @@ export default function PlanTripPage() {
                     color: 'var(--wn-ink)',
                   }}
                 >
-                  ${budget.toLocaleString()}
+                  {budget != null ? `$${budget.toLocaleString()}` : 'Optional'}
                 </span>
               </div>
               <input
                 type="range"
                 min={500}
-                max={20000}
+                max={Math.max(20000, suggestedBudget ?? 20000, budget ?? 0)}
                 step={250}
-                value={budget}
-                onChange={(e) => setBudget(Number(e.target.value))}
+                value={budget ?? suggestedBudget ?? 500}
+                onChange={(e) => {
+                  setBudgetTouched(true);
+                  setBudget(Number(e.target.value));
+                }}
                 className="w-full cursor-pointer min-h-[44px]"
                 style={{ height: 6, opacity: 1 }}
               />
@@ -825,9 +862,9 @@ export default function PlanTripPage() {
                 }}
               >
                 <span>$500</span>
-                <span>$20,000</span>
+                <span>${Math.max(20000, suggestedBudget ?? 20000).toLocaleString()}</span>
               </div>
-              {adults + kids > 0 && (
+              {budget != null && adults + kids > 0 && (
                 <div
                   style={{
                     marginTop: 8,
@@ -837,8 +874,19 @@ export default function PlanTripPage() {
                   }}
                 >
                   ≈ ${Math.round(budget / (adults + kids)).toLocaleString()} per person
+                  {!budgetTouched ? ' · suggested for this trip length and destination' : ''}
                 </div>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  setBudgetTouched(true);
+                  setBudget(null);
+                }}
+                className="wn-btn-text mt-2"
+              >
+                Leave budget blank
+              </button>
             </div>
           </FormSection>
 

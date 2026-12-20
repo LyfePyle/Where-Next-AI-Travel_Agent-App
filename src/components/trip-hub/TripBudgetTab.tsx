@@ -11,6 +11,8 @@ import { nightsLabel } from '@/lib/trip-day-count';
 import { nightsBetween } from '@/lib/trip-stops';
 import { EXPENSE_CATEGORIES } from '@/types/trip-expense';
 import TravelingExpenseTracker from '@/components/trip-hub/TravelingExpenseTracker';
+import BudgetFitBanner from '@/components/trip-hub/BudgetFitBanner';
+import type { BudgetFitState } from '@/lib/budget-fit';
 import type { TripStop } from '@/types/trip';
 
 interface TripBudgetTabProps {
@@ -19,6 +21,12 @@ interface TripBudgetTabProps {
   hotelEstimate?: number | null;
   flightEstimate?: number | null;
   hotelNote?: string | null;
+  dailyEstimate?: number | null;
+  fitState?: BudgetFitState | null;
+  fitBusy?: boolean;
+  onRaiseBudget?: () => void;
+  onShorten?: () => void;
+  onBudgetStays?: () => void;
   startDate?: string | null;
   stops: TripStop[];
   adults?: number;
@@ -35,6 +43,12 @@ export default function TripBudgetTab({
   hotelEstimate,
   flightEstimate,
   hotelNote,
+  dailyEstimate,
+  fitState,
+  fitBusy,
+  onRaiseBudget,
+  onShorten,
+  onBudgetStays,
   startDate,
   stops,
   adults = 1,
@@ -58,6 +72,11 @@ export default function TripBudgetTab({
     hotel: hotelEstimate,
     flights: flightEstimate,
   });
+  if (dailyEstimate != null && dailyEstimate > 0) {
+    budgeted.food = Math.round(dailyEstimate * 0.6);
+    budgeted.activities = Math.round(dailyEstimate * 0.25);
+    budgeted.other = Math.max(0, Math.round(dailyEstimate) - budgeted.food - budgeted.activities);
+  }
   const hasBudget = typeof budgetAmount === 'number' && budgetAmount > 0;
 
   return (
@@ -65,19 +84,36 @@ export default function TripBudgetTab({
       <p className="mb-5 text-sm leading-relaxed text-[#78716C]">
         Planning estimates for this trip. Expense logging unlocks on your start date.
       </p>
-      {hotelNote && (
+      {fitState && onRaiseBudget && onShorten && onBudgetStays ? (
+        <BudgetFitBanner
+          state={fitState}
+          busy={fitBusy}
+          onRaiseBudget={onRaiseBudget}
+          onShorten={onShorten}
+          onBudgetStays={onBudgetStays}
+        />
+      ) : hotelNote ? (
         <p className="mb-5 text-sm text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-3 py-2.5">
           {hotelNote}
         </p>
-      )}
+      ) : null}
 
       <div className="wn-card mb-5 text-center">
         <div className="wn-kicker mb-1">
-          Estimated budget
+          Your budget
         </div>
         <div className="text-4xl font-bold text-[#1C1917]">
           {hasBudget ? formatUsd(budgetAmount) : 'Not set'}
         </div>
+        {(hotelEstimate || flightEstimate || dailyEstimate) && (
+          <p className="mt-2 mb-0 text-sm text-[#57534E]">
+            Plan estimate{' '}
+            {formatUsd(
+              Math.round((hotelEstimate ?? 0) + (flightEstimate ?? 0) + (dailyEstimate ?? 0))
+            )}
+            {flightEstimate ? ` · flights for ${Math.max(1, adults + kids)}` : ''}
+          </p>
+        )}
       </div>
 
       {hasBudget && (

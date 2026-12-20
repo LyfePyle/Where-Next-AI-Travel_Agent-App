@@ -14,7 +14,7 @@
 import { displayPlaceName } from '@/lib/book-offers';
 import { airportCityName, knownAirportCode } from '@/lib/flight-airports';
 import { staySearchPlace } from '@/lib/stay-gateway';
-import { airportForLabel } from '@/lib/island-places';
+import { airportForLabel, islandHop } from '@/lib/island-places';
 import { stayLocalChecklist, type LocalRange } from '@/lib/stay-local';
 import { recognizePlace, resolveTripContext, type TripLeg } from '@/lib/trip-context';
 import { formatTripDate, nightsBetween } from '@/lib/trip-stops';
@@ -362,13 +362,13 @@ export function deriveBookingItems(input: {
     const goingHome = rawTo === 'home';
     if (goingHome) {
       return {
-        origin: (leg.gateway || knownAirportCode(leg.fromLabel) || shortPlace(leg.fromLabel)).toUpperCase(),
-        destination: (knownAirportCode(leg.toLabel) || knownAirportCode(input.origin || '') || shortPlace(leg.toLabel)).toUpperCase(),
+        origin: (leg.gateway || knownAirportCode(leg.fromLabel) || '').toUpperCase(),
+        destination: (knownAirportCode(leg.toLabel) || knownAirportCode(input.origin || '') || '').toUpperCase(),
       };
     }
     return {
-      origin: (knownAirportCode(leg.fromLabel) || shortPlace(leg.fromLabel)).toUpperCase(),
-      destination: (leg.gateway || knownAirportCode(leg.toLabel) || shortPlace(leg.toLabel)).toUpperCase(),
+      origin: (knownAirportCode(leg.fromLabel) || '').toUpperCase(),
+      destination: (leg.gateway || knownAirportCode(leg.toLabel) || '').toUpperCase(),
     };
   };
 
@@ -456,6 +456,30 @@ export function deriveBookingItems(input: {
     const legFromId = rawFrom && rawFrom !== 'home' ? rawFrom : null;
     const legToId = rawTo && rawTo !== 'home' ? rawTo : null;
     if (leg.mode === 'fly') {
+      const ends = flightEnds(leg);
+      if (ends.origin && ends.destination && ends.origin === ends.destination) {
+        const hop = islandHop(leg.fromLabel, leg.toLabel);
+        const travelDay = legTravelRaw(leg, input.stops) || undefined;
+        if (hop?.mode === 'ferry' || hop) {
+          items.push(
+            blankItem({
+              itemKey: `ferry:${safeLegToken(leg.id)}`,
+              kind: 'ferry',
+              title: hop?.note || 'Fast boat, then drive',
+              subtitle: legRoute(leg, input.stops) || [tripDates, who].filter(Boolean).join(' · '),
+              destination: shortPlace(leg.toLabel),
+              startDate: travelDay || first?.startDate || undefined,
+              endDate: travelDay || (last?.endDate || first?.endDate) || undefined,
+              adults,
+              origin: input.origin,
+              link: null,
+              legFromId,
+              legToId,
+            })
+          );
+        }
+        return;
+      }
       if (homeLeg(leg)) {
         homeFlights.push(leg);
         return;

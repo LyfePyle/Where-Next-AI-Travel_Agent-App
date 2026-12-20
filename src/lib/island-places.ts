@@ -55,6 +55,7 @@ const CATALOG: CatalogPlace[] = [
   entry({ names: ['bali', 'pulau bali'], island: 'bali', city: 'Bali', country: 'Indonesia', lat: -8.34, lng: 115.09, airport: 'DPS', airportName: 'Denpasar', dropAsStop: true }),
   entry({ names: ['nusa lembongan', 'lembongan'], island: 'lembongan', city: 'Nusa Lembongan', country: 'Indonesia', lat: -8.6814, lng: 115.444, airport: 'DPS', airportName: 'Denpasar' }),
   entry({ names: ['nusa penida', 'penida', 'nusa penida island'], island: 'penida', city: 'Nusa Penida', country: 'Indonesia', lat: -8.727, lng: 115.544, airport: 'DPS', airportName: 'Denpasar' }),
+  entry({ names: ['lombok', 'praya', 'mataram', 'lombok island'], island: 'lombok', city: 'Lombok', country: 'Indonesia', lat: -8.757, lng: 116.277, airport: 'LOP', airportName: 'Lombok' }),
   entry({ names: ['gili air'], island: 'gili-air', city: 'Gili Air', country: 'Indonesia', lat: -8.357, lng: 116.081, airport: 'LOP', airportName: 'Lombok' }),
   entry({ names: ['gili trawangan'], island: 'gili-trawangan', city: 'Gili Trawangan', country: 'Indonesia', lat: -8.35, lng: 116.037, airport: 'LOP', airportName: 'Lombok' }),
   entry({ names: ['gili meno'], island: 'gili-meno', city: 'Gili Meno', country: 'Indonesia', lat: -8.352, lng: 116.058, airport: 'LOP', airportName: 'Lombok' }),
@@ -92,11 +93,21 @@ export type WaterHop =
   | { mode: 'ferry'; note: string }
   | { mode: 'fly'; note: string; gateway: string | null; gatewayName: string | null };
 
+/** Both towns fly through the same airport, so the hop is not a flight. */
+export function sameIslandAirport(fromLabel: string, toLabel: string): boolean {
+  const from = airportForLabel(fromLabel);
+  const to = airportForLabel(toLabel);
+  return Boolean(from?.code && to?.code && from.code === to.code);
+}
+
 /** Different islands. Short crossings are a fast boat. Long ones are a flight. */
 export function islandHop(fromLabel: string, toLabel: string): WaterHop | null {
   const from = lookupIslandPlace(fromLabel);
   const to = lookupIslandPlace(toLabel);
   if (!from || !to || from.island === to.island) return null;
+  if (from.airport && to.airport && from.airport === to.airport) {
+    return { mode: 'ferry', note: 'Fast boat, then drive' };
+  }
   const km = distanceKm({ lat: from.lat, lon: from.lng }, { lat: to.lat, lon: to.lng });
   if (km <= WATER_FLY_KM) return { mode: 'ferry', note: 'Fast boat' };
   const gateway = to.airport;

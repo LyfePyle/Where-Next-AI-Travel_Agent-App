@@ -7,7 +7,7 @@
  */
 
 import { englishCountryName, englishPlaceLabel } from '@/lib/english-country';
-import { airportForLabel, islandHop } from '@/lib/island-places';
+import { airportForLabel, islandHop, sameIslandAirport } from '@/lib/island-places';
 import { countryKey } from '@/lib/stay-local';
 import { continentOfPlace, groundLegIsImpossible, shortRailHop } from '@/lib/travel-reach';
 import type { TripStop } from '@/types/trip';
@@ -320,19 +320,38 @@ function pointCoord(point?: { lat?: number | null; lng?: number | null } | null)
 
 function flyIntoAirport(leg: TripLeg): TripLeg {
   if (leg.mode !== 'fly' || leg.gateway) return leg;
+  if (sameIslandAirport(leg.fromLabel, leg.toLabel)) return groundInsteadOfSameAirportFlight(leg);
   const airport = airportForLabel(leg.toLabel);
   if (!airport) return leg;
   const note = `Fly into ${airport.name} (${airport.code})`;
   return blankLeg(leg.id, leg.fromLabel, leg.toLabel, 'fly', note, airport.code, airport.name);
 }
 
+function groundInsteadOfSameAirportFlight(leg: TripLeg): TripLeg {
+  const hop = islandHop(leg.fromLabel, leg.toLabel);
+  if (hop?.mode === 'ferry') {
+    return blankLeg(leg.id, leg.fromLabel, leg.toLabel, 'ferry', hop.note, null, null);
+  }
+  return blankLeg(
+    leg.id,
+    leg.fromLabel,
+    leg.toLabel,
+    'drive',
+    'Drive. Both ends use the same airport.',
+    null,
+    null
+  );
+}
+
 /** A drive across water becomes a fast boat or a flight. A flight into an island uses its airport. */
 function withWaterCrossing(leg: TripLeg): TripLeg {
+  if (sameIslandAirport(leg.fromLabel, leg.toLabel) && leg.mode === 'fly') {
+    return groundInsteadOfSameAirportFlight(leg);
+  }
   const hop = islandHop(leg.fromLabel, leg.toLabel);
   if (!hop) return flyIntoAirport(leg);
   if (hop.mode === 'ferry') {
-    if (leg.mode === 'ferry') return leg;
-    if (leg.mode === 'fly') return flyIntoAirport(leg);
+    if (leg.mode === 'ferry') return { ...leg, note: leg.note || hop.note, gateway: null, gatewayName: null };
     return blankLeg(leg.id, leg.fromLabel, leg.toLabel, 'ferry', hop.note, null, null);
   }
   if (leg.mode === 'fly' && leg.gateway) return leg;
@@ -462,6 +481,9 @@ export function mergeLegOverrides(
         return leg;
       }
     }
+    if (previous.mode === 'fly' && sameIslandAirport(leg.fromLabel, leg.toLabel)) {
+      return groundInsteadOfSameAirportFlight(leg);
+    }
     return {
       ...leg,
       mode: previous.mode,
@@ -475,6 +497,9 @@ export function mergeLegOverrides(
 
 export function legWithMode(leg: TripLeg, mode: TravelMode): TripLeg {
   const hop = islandHop(leg.fromLabel, leg.toLabel);
+  if (mode === 'fly' && sameIslandAirport(leg.fromLabel, leg.toLabel)) {
+    return { ...groundInsteadOfSameAirportFlight(leg), source: 'user' };
+  }
   if (hop && mode !== 'fly' && mode !== 'ferry') {
     mode = hop.mode;
   } else if (mode !== 'fly' && mode !== 'ferry' && groundLegIsImpossible(leg.fromLabel, leg.toLabel)) {

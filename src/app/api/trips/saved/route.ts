@@ -146,12 +146,6 @@ export async function POST(request: NextRequest) {
         : body.budget != null && Number.isFinite(Number(body.budget))
           ? Number(body.budget)
           : null;
-    const aiEstimate =
-      body.estimatedCost ??
-      (typeof body.suggestion?.estimatedTotal === 'number'
-        ? body.suggestion.estimatedTotal
-        : null);
-
     if (!destination) {
       return NextResponse.json(
         { error: 'Missing required field: destination' },
@@ -159,14 +153,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (userBudget == null && aiEstimate == null) {
-      return NextResponse.json(
-        { error: 'Missing budget: provide budgetAmount (user budget) or estimatedCost (AI estimate)' },
-        { status: 400 }
-      );
-    }
-
-    const budgetToPersist = userBudget ?? aiEstimate!;
+    const budgetToPersist = userBudget;
 
     const MAX_SAVED_TRIPS = 50;
     const { count } = await supabase
@@ -242,7 +229,10 @@ export async function POST(request: NextRequest) {
         : `${destination.split(',')[0]?.trim() || destination} Trip`;
     const startDate = body.startDate || null;
     const endDate = body.endDate || null;
-    const budgetCents = Math.round(Number(budgetToPersist) * 100);
+    const budgetCents =
+      budgetToPersist != null && Number.isFinite(budgetToPersist)
+        ? Math.round(Number(budgetToPersist) * 100)
+        : null;
     const adultsCount =
       typeof body.adults === 'number'
         ? body.adults
@@ -361,7 +351,7 @@ export async function POST(request: NextRequest) {
         destination,
         start_date: tripStartDate(stopsForDb) || startDate,
         end_date: tripEndDate(stopsForDb) || endDate,
-        budget_amount: Number.isFinite(budgetCents) ? budgetCents / 100 : Number(budgetToPersist),
+        budget_amount: budgetCents != null ? budgetCents / 100 : null,
         adults: adultsCount,
         kids: kidsCount,
         travelers: adultsCount + kidsCount,

@@ -103,6 +103,79 @@ describe('island hops', () => {
     expect(islandHop('Ubud, Indonesia', 'Lovina, Indonesia')).toBeNull();
   });
 
+  it('does not fly Nusa Penida to Ubud when both ends are DPS', () => {
+    expect(islandHop('Nusa Penida, Indonesia', 'Ubud, Indonesia')).toEqual({
+      mode: 'ferry',
+      note: 'Fast boat, then drive',
+    });
+    const hops = [
+      stop('penida', 'Nusa Penida', 'Indonesia', {
+        nights: 4,
+        startDate: '2027-06-05',
+        endDate: '2027-06-09',
+      }),
+      stop('ubud', 'Ubud', 'Indonesia', {
+        nights: 4,
+        startDate: '2027-06-09',
+        endDate: '2027-06-13',
+      }),
+    ];
+    const flown = resolveTripContext({
+      originLabel: 'Vancouver, Canada',
+      originLat: 49.28,
+      originLng: -123.12,
+      stops: hops,
+      storedLegs: [
+        {
+          id: 'penida→ubud',
+          fromLabel: 'Nusa Penida, Indonesia',
+          toLabel: 'Ubud, Indonesia',
+          mode: 'fly',
+          gateway: 'DPS',
+          gatewayName: 'Denpasar',
+          note: 'Fly into Denpasar (DPS)',
+          source: 'user',
+          suggestedMode: 'ferry',
+          suggestedNote: 'Fast boat, then drive',
+          suggestedGateway: null,
+          suggestedGatewayName: null,
+        },
+      ],
+    });
+    const hop = flown.legs.find((leg) => leg.fromLabel.startsWith('Nusa Penida'));
+    expect(hop?.mode).toBe('ferry');
+    expect(hop?.gateway).toBeNull();
+    const items = deriveBookingItems({
+      stops: hops,
+      days: [],
+      adults: 2,
+      kids: 0,
+      origin: 'Vancouver, Canada',
+      originLat: 49.28,
+      originLng: -123.12,
+      storedLegs: [
+        {
+          id: 'penida→ubud',
+          fromLabel: 'Nusa Penida, Indonesia',
+          toLabel: 'Ubud, Indonesia',
+          mode: 'fly',
+          gateway: 'DPS',
+          gatewayName: 'Denpasar',
+          note: 'Fly into Denpasar (DPS)',
+          source: 'user',
+          suggestedMode: 'ferry',
+          suggestedNote: 'Fast boat, then drive',
+          suggestedGateway: null,
+          suggestedGatewayName: null,
+        },
+      ],
+    });
+    expect(items.some((item) => item.kind === 'flights' && item.origin === 'DPS' && item.destination === 'DPS')).toBe(
+      false
+    );
+    expect(items.some((item) => item.kind === 'ferry' && /Penida/.test(item.subtitle + item.title))).toBe(true);
+  });
+
   it('gives a removed stop its nights to the next town and keeps the end date', () => {
     const dated = [
       stop('lovina', 'Lovina', 'Indonesia', { nights: 4, startDate: '2027-05-20', endDate: '2027-05-24' }),

@@ -9,6 +9,7 @@ import { clientIpKey } from '@/lib/client-ip';
 import { rateLimit } from '@/lib/rate-limit';
 import { hasCompareIntent } from '@/lib/compare-intent';
 import { fetchCompareSummary } from '@/lib/compare-summary';
+import { applyStayTierToSuggestions } from '@/lib/budget-fit';
 import seedSuggestions from '@/data/seed/suggestions.json';
 import {
   isStayLocalTripType,
@@ -137,15 +138,46 @@ async function prepareSuggestion(
     : suggestion;
   const enriched = await enrichWeather(shaped, prefs.startDate || undefined);
   const travelers = prefs.adults + prefs.kids;
+  const withPartyFlights = partyFlightBand(enriched, travelers);
+  const stopsForHotels = Array.isArray(prefs.stops) && prefs.stops.length
+    ? prefs.stops
+    : prefs.destination
+      ? [{ destination: prefs.destination }]
+      : [];
+  const withHotelTiers = (
+    stopsForHotels.length > 0
+      ? applyStayTierToSuggestions(withPartyFlights, stopsForHotels, 'mid')
+      : withPartyFlights
+  ) as typeof withPartyFlights;
   const normalizedTotal = normalizeEstimatedTotal(
-    enriched.estimatedTotal,
+    withHotelTiers.estimatedTotal,
     prefs.budgetAmount,
     travelers
   );
   return applyCurrency(
-    normalizedTotal != null ? { ...enriched, estimatedTotal: normalizedTotal } : enriched,
+    normalizedTotal != null ? { ...withHotelTiers, estimatedTotal: normalizedTotal } : withHotelTiers,
     exchange
   );
+}
+
+/** Store airfare as the total for every traveller, matching Expedia and Aviasales. */
+function partyFlightBand(suggestion: any, travelers: number): any {
+  const band = suggestion?.flightBand;
+  if (!band || typeof band.min !== 'number' || typeof band.max !== 'number') return suggestion;
+  if (suggestion.flightBandScope === 'party') return suggestion;
+  const count = Math.max(1, Math.round(travelers) || 1);
+  const mid = (band.min + band.max) / 2;
+  const total = typeof suggestion.estimatedTotal === 'number' ? suggestion.estimatedTotal : null;
+  const alreadyParty =
+    count > 1 && total != null && mid * count > total * 0.9 && mid <= total;
+  if (alreadyParty || count === 1) {
+    return { ...suggestion, flightBandScope: 'party' };
+  }
+  return {
+    ...suggestion,
+    flightBand: { ...band, min: Math.round(band.min * count), max: Math.round(band.max * count) },
+    flightBandScope: 'party',
+  };
 }
 
 async function maybeEnqueueCompare(
@@ -334,8 +366,8 @@ USER HAS ALREADY CHOSEN WHERE TO GO. Do NOT suggest unrelated countries or citie
   const flightSystemPrompt = `You are an expert travel planner. Output exactly 4 ${hasChosenDestination ? 'trip itinerary options' : 'travel destination suggestions'} as a JSON array.
 CRITICAL RULES:
 1. estimatedTotal = TOTAL trip cost for ALL ${totalTravelers} travelers combined
-2. flightBand = per person round-trip costs
-3. hotelBand = per night costs
+2. flightBand = round-trip airfare for ALL ${totalTravelers} travelers combined, matching a search for that party
+3. hotelBand = per night costs for the room
 4. fitScore: 80-95 based on preference match
 5. crowdLevel: exactly "Low", "Medium", or "High"
 6. description: max 140 chars, 1 sentence
@@ -379,7 +411,9 @@ Each object must have: id, destination, country, city, fitScore, description, we
     `Budget style: ${prefs.budgetStyle ?? 'comfortable'}`,
     budgetBreakdown
       ? `Budget: $${budgetBreakdown.flights}/person flights, $${budgetBreakdown.hotels}/night hotel, $${budgetBreakdown.daily}/day expenses`
-      : `Total budget for all ${totalTravelers} traveler${totalTravelers === 1 ? '' : 's'} combined: $${prefs.budgetAmount ?? 2000} (NOT per person)`,
+      : prefs.budgetAmount
+        ? `Total budget for all ${totalTravelers} traveler${totalTravelers === 1 ? '' : 's'} combined: $${prefs.budgetAmount} (NOT per person)`
+        : `No trip budget was set. Estimate realistic costs for all ${totalTravelers} traveler${totalTravelers === 1 ? '' : 's'}.`,
     `Interests: ${prefs.vibes?.length ? prefs.vibes.join(', ') : 'general travel'}`,
     prefs.additionalDetails ? `Special requests: ${prefs.additionalDetails}` : '',
   ].filter(Boolean).join('\n');

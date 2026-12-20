@@ -31,6 +31,8 @@ export interface TripPreview {
   weatherTemp?: number;
   weatherIcon?: string;
   flightBand?: { min: number; max: number };
+  /** party = flightBand is already the total for every traveller. */
+  flightBandScope?: 'party' | 'person';
   hotelBand?: { min: number; max: number; style?: string; area?: string };
   from?: string;
   tripType?: 'stay-local';
@@ -116,6 +118,8 @@ export function buildTripPreview(src: Record<string, unknown> | null | undefined
     const fbMin = num(flightBand?.min) ?? num(src.flightMin);
     const fbMax = num(flightBand?.max) ?? num(src.flightMax);
     if (fbMin != null && fbMax != null) p.flightBand = { min: fbMin, max: fbMax };
+    const scope = str(src.flightBandScope) ?? str(flightBand?.scope);
+    if (scope === 'party' || scope === 'person') p.flightBandScope = scope;
   }
 
   const hotelBand = src.hotelBand as Record<string, unknown> | undefined;

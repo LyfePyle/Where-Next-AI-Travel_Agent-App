@@ -23,7 +23,13 @@ import TripItineraryTab from '@/components/trip-hub/TripItineraryTab';
 import TripBudgetTab from '@/components/trip-hub/TripBudgetTab';
 import TripRouteMap from '@/components/trip-hub/TripRouteMap';
 import TripWhatsNext, { TripMonthWeather } from '@/components/trip-hub/TripWhatsNext';
-import { flightsForPartyUsd, hotelBudgetNote, hotelsAloneUsd } from '@/lib/hotel-budget-note';
+import { hotelsAloneUsd, tripPlanCosts } from '@/lib/hotel-budget-note';
+import {
+  budgetFitState,
+  mergeStayTierPreference,
+  shortenStopsToNights,
+} from '@/lib/budget-fit';
+import BudgetFitBanner from '@/components/trip-hub/BudgetFitBanner';
 import { forgetStops, rememberedStops, rememberStops, stopsFingerprint } from '@/lib/remember-stops';
 import TripGettingThere from '@/components/trip-hub/TripGettingThere';
 import { legWithMode, resolveTripContext, type HomePlace, type TravelMode, type TripContext } from '@/lib/trip-context';
@@ -144,6 +150,7 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
   const [draftBudget, setDraftBudget] = useState(
     trip.budget_amount != null ? String(Math.round(Number(trip.budget_amount))) : ''
   );
+  const [fitBusy, setFitBusy] = useState(false);
   const [itineraryNotice, setItineraryNotice] = useState<string | null>(null);
   const storedNightsNote =
     trip.preferences && typeof trip.preferences === 'object'
@@ -221,7 +228,15 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
     handleDraftStopsChange,
   } = useTripEditState(trip.title || trip.destination, stops, trip.start_date);
 
-  const { overview: tripOverview, stopPreviews } = parseStoredSuggestions(trip.suggestions);
+  const planCosts = tripPlanCosts({
+    stops,
+    suggestions: trip.suggestions,
+    travelers: (trip.adults ?? 1) + (trip.kids ?? 0),
+    preferences: trip.preferences,
+    origin: trip.origin_city,
+    returnFrom: returnCityFromTrip({ preferences: trip.preferences, stops }),
+  });
+  const { overview: tripOverview, stopPreviews } = parseStoredSuggestions(planCosts.fitted);
 
   const patchTrip = useCallback(
     async (body: Record<string, unknown>) => {
@@ -630,9 +645,45 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
       startDate: stop.startDate || trip.start_date,
     }))
     .filter((place) => place.city);
-  const hotelEstimate = hotelsAloneUsd(displayStops, trip.suggestions);
-  const flightEstimate = flightsForPartyUsd(trip.suggestions, adults + kids);
-  const hotelNote = hotelBudgetNote(hotelEstimate, trip.budget_amount, flightEstimate);
+  const livePlan = tripPlanCosts({
+    stops: displayStops,
+    suggestions: trip.suggestions,
+    travelers: adults + kids,
+    preferences: trip.preferences,
+    origin: trip.origin_city,
+    returnFrom: returnCityFromTrip({ preferences: trip.preferences, stops: displayStops }),
+  });
+  const hotelEstimate = hotelsAloneUsd(displayStops, livePlan.fitted) ?? livePlan.breakdown.stays;
+  const flightEstimate = livePlan.breakdown.flights;
+  const fitState = budgetFitState({
+    budget: trip.budget_amount,
+    stops: displayStops,
+    travelers: adults + kids,
+    flightsUsd: flightEstimate,
+    stayTier: livePlan.stayTier,
+    origin: trip.origin_city,
+    returnFrom: returnCityFromTrip({ preferences: trip.preferences, stops: displayStops }),
+  });
+  async function applyBudgetFix(kind: 'raise' | 'shorten' | 'stays') {
+    if (!fitState) return;
+    setFitBusy(true);
+    try {
+      if (kind === 'raise') {
+        await patchTrip({ budget_amount: fitState.raiseTo });
+      } else if (kind === 'shorten' && fitState.shortenToNights != null) {
+        await saveStopsOnly(shortenStopsToNights(displayStops, fitState.shortenToNights), {
+          recordUndo: true,
+        });
+      } else if (kind === 'stays') {
+        await patchTrip({ preferences: mergeStayTierPreference(trip.preferences, 'budget') });
+      }
+      router.refresh();
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Could not update this plan.');
+    } finally {
+      setFitBusy(false);
+    }
+  }
   const metaLine = [
     headerDateSpan(displayStart, displayEnd),
     totalNights > 0 ? `${totalNights} night${totalNights === 1 ? '' : 's'}` : null,
@@ -885,10 +936,14 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
               />
             )}
 
-            {hotelNote && (
-              <p className="wn-hotel-note mb-6 text-sm text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-3 py-2.5">
-                {hotelNote}
-              </p>
+            {fitState && (
+              <BudgetFitBanner
+                state={fitState}
+                busy={fitBusy}
+                onRaiseBudget={() => void applyBudgetFix('raise')}
+                onShorten={() => void applyBudgetFix('shorten')}
+                onBudgetStays={() => void applyBudgetFix('stays')}
+              />
             )}
 
             {weatherPlaces.length > 0 && <TripMonthWeather places={weatherPlaces} />}
@@ -944,7 +999,13 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
             budgetAmount={trip.budget_amount}
             hotelEstimate={hotelEstimate}
             flightEstimate={flightEstimate}
-            hotelNote={hotelNote}
+            hotelNote={null}
+            fitState={fitState}
+            fitBusy={fitBusy}
+            dailyEstimate={livePlan.breakdown.daily}
+            onRaiseBudget={() => void applyBudgetFix('raise')}
+            onShorten={() => void applyBudgetFix('shorten')}
+            onBudgetStays={() => void applyBudgetFix('stays')}
             startDate={trip.start_date}
             stops={stops}
             adults={adults}

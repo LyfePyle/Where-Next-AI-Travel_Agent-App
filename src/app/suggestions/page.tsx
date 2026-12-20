@@ -137,7 +137,10 @@ function SuggestionsContent() {
           )
         : 7;
   const budgetStyle = searchParams.get('budgetStyle') || 'comfortable';
-  const budgetAmount = parseInt(searchParams.get('budgetAmount') || '2000', 10);
+  const budgetAmount = hasBudgetAmount
+    ? parseInt(searchParams.get('budgetAmount') || '', 10)
+    : NaN;
+  const tripBudget = Number.isFinite(budgetAmount) && budgetAmount > 0 ? budgetAmount : undefined;
   const vibe = searchParams.get('vibe') || '';
   const vibesParam = searchParams.get('vibes');
   const vibesFromUrl = Array.isArray(vibesParam)
@@ -204,7 +207,7 @@ function SuggestionsContent() {
       dateMode: isFlexible ? 'flexible' : undefined,
       flexibleMonths: isFlexible ? flexibleMonths : undefined,
       flexibleLength: isFlexible && flexibleLength ? flexibleLength : undefined,
-      budgetAmount,
+      budgetAmount: tripBudget,
       budgetDaily: searchParams.get('budgetDaily')
         ? parseInt(searchParams.get('budgetDaily')!, 10)
         : undefined,
@@ -238,7 +241,7 @@ function SuggestionsContent() {
       isFlexible,
       flexibleMonths,
       flexibleLength,
-      budgetAmount,
+      tripBudget,
       budgetStyle,
       vibes,
       additionalDetails,
@@ -365,8 +368,8 @@ function SuggestionsContent() {
     const saveBody = {
       destination,
       title,
-      budgetAmount,
-      estimatedCost: primarySuggestion?.estimatedTotal ?? budgetAmount,
+      budgetAmount: tripBudget,
+      estimatedCost: primarySuggestion?.estimatedTotal ?? tripBudget,
       reason: primarySuggestion?.whyItFits,
       fitScore: primarySuggestion?.fitScore,
       bestTime: primarySuggestion?.seasonality,
@@ -444,7 +447,7 @@ function SuggestionsContent() {
     endDate,
     tripDuration,
     primarySuggestion,
-    budgetAmount,
+    tripBudget,
     adults,
     kids,
     vibe,
@@ -654,7 +657,7 @@ function SuggestionsContent() {
             adults,
             kids,
             vibes,
-            budgetAmount,
+            budgetAmount: tripBudget,
             tripDuration,
           }),
         });
@@ -686,7 +689,7 @@ function SuggestionsContent() {
       additionalDetails,
       adults,
       board,
-      budgetAmount,
+      tripBudget,
       cityCalls,
       kids,
       rememberCalls,
@@ -810,7 +813,7 @@ function SuggestionsContent() {
         endDate: endDate || '',
         adults: adults.toString(),
         kids: kids.toString(),
-        budgetAmount: String(suggestion.estimatedTotal ?? budgetAmount),
+        budgetAmount: String(suggestion.estimatedTotal ?? tripBudget ?? ''),
       });
       if (from) params.set('from', from);
       if (vibe) params.set('vibe', vibe);
@@ -840,7 +843,7 @@ function SuggestionsContent() {
       if (stopsRaw) params.set('stops', stopsRaw);
       return params;
     },
-    [from, startDate, endDate, adults, kids, budgetAmount, vibe, searchParams]
+    [from, startDate, endDate, adults, kids, tripBudget, vibe, searchParams]
   );
 
   const formatMoney = (amount: number, currency: string) => {
@@ -962,13 +965,13 @@ function SuggestionsContent() {
                 <p className="font-medium text-ink">{whenLabel || `${tripDuration} days`}</p>
               </div>
             )}
-            {hasBudgetAmount && (
+            {tripBudget != null && (
               <div className="bg-cream p-3 rounded-xl">
                 <span className="text-muted text-xs uppercase tracking-wide">Budget (total)</span>
-                <p className="font-medium text-ink">${budgetAmount.toLocaleString()}</p>
+                <p className="font-medium text-ink">${tripBudget.toLocaleString()}</p>
                 {travelerCount > 1 && (
                   <p className="text-xs text-muted mt-0.5">
-                    ≈ ${Math.round(budgetAmount / travelerCount).toLocaleString()} per person
+                    ≈ ${Math.round(tripBudget / travelerCount).toLocaleString()} per person
                   </p>
                 )}
               </div>
@@ -1178,7 +1181,9 @@ function SuggestionsContent() {
                       </>
                     ) : suggestion.flightBand ? (
                       <>
-                        <div className="text-muted text-xs mb-1">✈️ Airfare</div>
+                        <div className="text-muted text-xs mb-1">
+                          ✈️ Airfare{travelerCount > 1 ? ` for ${travelerCount}` : ''}
+                        </div>
                         <div className="font-semibold text-sm text-ink">
                           {formatMoney(suggestion.flightBand.min, suggestion.currency ?? 'USD')}-
                           {formatMoney(suggestion.flightBand.max, suggestion.currency ?? 'USD')}
@@ -1254,7 +1259,7 @@ function SuggestionsContent() {
                             destination: suggestion.destination,
                             startDate: startDate || undefined,
                             endDate: endDate || undefined,
-                            budgetAmount,
+                            budgetAmount: tripBudget,
                             from,
                             vibe: vibe || undefined,
                             travelers: { adults, kids },
@@ -1311,7 +1316,7 @@ function SuggestionsContent() {
                         );
                         const saveBody = {
                           destination: suggestion.destination,
-                          budgetAmount,
+                          budgetAmount: tripBudget,
                           estimatedCost: suggestion.estimatedTotal,
                           reason: suggestion.whyItFits,
                           fitScore: suggestion.fitScore,

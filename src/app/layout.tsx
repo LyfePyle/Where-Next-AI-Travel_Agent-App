@@ -46,6 +46,9 @@ export const metadata: Metadata = {
     description,
     images: ["/og.png"],
   },
+  verification: {
+    other: { "p:domain_verify": "84364da6a11a20f2636386943290b3c6" },
+  },
 };
 
 export const viewport = {

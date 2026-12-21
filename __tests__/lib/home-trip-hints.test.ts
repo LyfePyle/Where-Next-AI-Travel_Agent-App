@@ -8,6 +8,7 @@ import {
 } from '@/lib/home-trip-hints';
 import {
   parsePlanTripSearchParams,
+  planTripHrefFromQueryRecord,
   planTripHrefFromSearchParams,
 } from '@/lib/plan-trip-params';
 
@@ -154,5 +155,26 @@ describe('planTripHrefFromSearchParams', () => {
 
   it('falls back to a clean Plan Trip URL when Suggestions has no query', () => {
     expect(planTripHrefFromSearchParams(new URLSearchParams())).toBe('/plan-trip');
+  });
+});
+
+describe('planTripHrefFromQueryRecord', () => {
+  it('builds the Back href from Next.js server searchParams', () => {
+    expect(
+      planTripHrefFromQueryRecord({
+        from: 'Vancouver',
+        destination: 'Bali, Indonesia',
+        vibes: 'relaxing,spiritual,beach',
+      })
+    ).toBe('/plan-trip?from=Vancouver&destination=Bali%2C+Indonesia&vibes=relaxing%2Cspiritual%2Cbeach');
+  });
+
+  it('keeps repeated keys and ignores empty values', () => {
+    expect(
+      planTripHrefFromQueryRecord({
+        vibes: ['relaxing', 'beach'],
+        destination: undefined,
+      })
+    ).toBe('/plan-trip?vibes=relaxing&vibes=beach');
   });
 });

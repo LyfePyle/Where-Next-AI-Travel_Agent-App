@@ -194,3 +194,18 @@ export function planTripHrefFromSearchParams(params: { toString(): string }): st
   const qs = params.toString();
   return qs ? `/plan-trip?${qs}` : '/plan-trip';
 }
+
+/** Build the same Back href from Next.js server searchParams. */
+export function planTripHrefFromQueryRecord(
+  params: Record<string, string | string[] | undefined>
+): string {
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) {
+      for (const item of value) qs.append(key, item);
+    } else if (typeof value === 'string') {
+      qs.set(key, value);
+    }
+  }
+  return planTripHrefFromSearchParams(qs);
+}

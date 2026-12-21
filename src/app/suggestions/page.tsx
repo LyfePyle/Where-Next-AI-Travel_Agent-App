@@ -1092,19 +1092,27 @@ function SuggestionsContent() {
               <div className="p-4 border-b border-line">
                 <div className="flex justify-between items-start gap-4">
                   <div className="flex-1">
-                    {suggestion.stops?.length ? (
+                    {(suggestion.stops?.length ?? 0) >= 2 ? (
                       <>
                         <h3 className="text-xl font-bold text-ink leading-tight">{suggestion.destination}</h3>
                         <p className="text-sm text-muted mt-1">
                           <span className="wn-chip">
-                            {suggestion.stops.length} cities
+                            {suggestion.stops!.length} cities
                           </span>
-                          <span className="ml-2 text-muted">{suggestion.stops.join(' → ')}</span>
+                          <span className="ml-2 text-muted">
+                            {suggestion.stopNights?.length === suggestion.stops!.length
+                              ? suggestion.stops!.map((stop, index) => `${stop} ${suggestion.stopNights![index]}n`).join(' · ')
+                              : suggestion.stops!.join(' → ')}
+                          </span>
                         </p>
                       </>
                     ) : (
                       <>
-                        <h3 className="text-xl font-bold text-ink leading-tight">{suggestion.city}</h3>
+                        <h3 className="text-xl font-bold text-ink leading-tight">
+                          {suggestion.destination && suggestion.destination !== suggestion.city
+                            ? suggestion.destination
+                            : suggestion.city}
+                        </h3>
                         <p className="text-sm text-muted">{suggestion.country}</p>
                       </>
                     )}
@@ -1135,7 +1143,7 @@ function SuggestionsContent() {
                 <div className="flex items-center justify-between mt-3">
                   <div className="flex items-center space-x-4">
                     <div className="text-sm text-body">
-                      {suggestion.weather?.summary || suggestion.seasonality || 'Typical weather for your travel month'}
+                      {suggestion.weather?.summary || 'Check the season for your dates'}
                     </div>
                     <div className={`px-2 py-1 rounded-full text-xs font-medium ${getCrowdLevelColor(suggestion.crowdLevel)}`}>
                       Crowd: {suggestion.crowdLevel}

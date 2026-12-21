@@ -3,6 +3,9 @@
 import { useState, useCallback, useRef } from 'react';
 import type { CompareSummary } from '@/lib/compare-summary';
 import type { StopPreview } from '@/lib/trip-preview';
+import { suggestionPlaceKey } from '@/lib/suggestion-place-key';
+
+export { suggestionPlaceKey };
 
 export interface TripSuggestion {
   id: string;
@@ -25,6 +28,8 @@ export interface TripSuggestion {
   whyItFits: string;
   /** Multi-destination: ordered list of city names */
   stops?: string[];
+  /** Nights in each stop, same order as stops */
+  stopNights?: number[];
   /** Per-city preview content from AI (multi-stop trips) */
   stopPreviews?: StopPreview[];
   /** 2–3 short day-preview lines for suggestion cards */
@@ -32,12 +37,6 @@ export interface TripSuggestion {
   currency?: string;
   exchangeRate?: number;
   exchangeSource?: 'live' | 'fallback';
-}
-
-function suggestionPlaceKey(suggestion: TripSuggestion): string {
-  const city = (suggestion.city || suggestion.destination || '').trim().toLowerCase();
-  const country = (suggestion.country || '').trim().toLowerCase();
-  return `${city}|${country}`;
 }
 
 function mergeSuggestion(prev: TripSuggestion[], next: TripSuggestion): TripSuggestion[] {

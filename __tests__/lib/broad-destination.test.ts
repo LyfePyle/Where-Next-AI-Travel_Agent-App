@@ -1,0 +1,121 @@
+import {
+  distinctStopMixes,
+  fillRoutesForPlace,
+  isBroadDestination,
+  needsTownMixes,
+  routeFitsRegion,
+} from '@/lib/broad-destination';
+import { dedupeNearDuplicateSuggestions } from '@/lib/suggestion-dedupe';
+import { splitNightsAcrossStops, stopCountRange } from '@/lib/trip-stop-scale';
+import { stayTownsOnIsland } from '@/lib/island-places';
+import { cleanCityName } from '@/lib/place-display-name';
+import { suggestionPlaceKey } from '@/lib/suggestion-place-key';
+
+describe('broad destinations', () => {
+  it('treats islands, regions, and countries as broad', () => {
+    expect(isBroadDestination('Bali, Indonesia')).toBe(true);
+    expect(isBroadDestination('Thailand')).toBe(true);
+    expect(isBroadDestination('Tuscany')).toBe(true);
+    expect(isBroadDestination('Swiss Alps')).toBe(true);
+    expect(isBroadDestination('Amalfi Coast')).toBe(true);
+  });
+
+  it('keeps a city as a single place', () => {
+    expect(isBroadDestination('Paris, France')).toBe(false);
+    expect(isBroadDestination('Paris')).toBe(false);
+    expect(needsTownMixes('Bali, Indonesia')).toBe(true);
+    expect(needsTownMixes('Tuscany')).toBe(true);
+    expect(needsTownMixes('Indonesia')).toBe(false);
+    expect(needsTownMixes('Paris, France')).toBe(false);
+  });
+});
+
+describe('english place labels', () => {
+  it('drops the Pulau prefix', () => {
+    expect(cleanCityName('Pulau Bali')).toBe('Bali');
+  });
+});
+
+describe('region fill routes', () => {
+  it('lists Bali towns without the island itself', () => {
+    expect(stayTownsOnIsland('bali')).toEqual(
+      expect.arrayContaining(['Ubud', 'Uluwatu', 'Canggu', 'Sanur'])
+    );
+    expect(stayTownsOnIsland('bali')).not.toContain('Bali');
+  });
+
+  it('fills at least 3 distinct mixes for islands and regions', () => {
+    for (const place of ['Bali, Indonesia', 'Tuscany', 'Swiss Alps', 'Amalfi Coast']) {
+      const routes = fillRoutesForPlace(place);
+      expect(routes.length).toBeGreaterThanOrEqual(3);
+      expect(distinctStopMixes(routes)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('uses 3-4 stops for a 20-night Bali fill', () => {
+    const routes = fillRoutesForPlace('Bali, Indonesia', 20);
+    expect(routes.length).toBeGreaterThanOrEqual(3);
+    for (const route of routes) {
+      expect(route.stops.length).toBeGreaterThanOrEqual(3);
+      expect(route.stops.length).toBeLessThanOrEqual(4);
+    }
+  });
+});
+
+describe('trip length and region bounds', () => {
+  it('scales stop counts with nights', () => {
+    expect(stopCountRange(7)).toEqual({ min: 2, max: 2, target: 2 });
+    expect(stopCountRange(10)).toEqual({ min: 3, max: 3, target: 3 });
+    expect(stopCountRange(20)).toEqual({ min: 3, max: 4, target: 4 });
+    expect(stopCountRange(24)).toEqual({ min: 4, max: 5, target: 4 });
+    expect(splitNightsAcrossStops(20, 4)).toEqual([5, 5, 5, 5]);
+  });
+
+  it('keeps Swiss Alps routes out of France', () => {
+    expect(routeFitsRegion('Swiss Alps', ['Interlaken', 'Zermatt'], 'Switzerland')).toBe(true);
+    expect(routeFitsRegion('Swiss Alps', ['Geneva', 'Chamonix'], 'Switzerland', 'Geneva and Chamonix')).toBe(false);
+    expect(
+      routeFitsRegion('Swiss Alps', ['Zermatt', 'Chamonix'], 'Switzerland', 'Swiss & French Alps')
+    ).toBe(true);
+  });
+});
+
+describe('single-city titles', () => {
+  it('drops renamed copies of the same Paris trip', () => {
+    const kept = dedupeNearDuplicateSuggestions(
+      [
+        { destination: 'Cultural Paris Escape', city: 'Paris' },
+        { destination: 'Parisian Cultural Journey', city: 'Paris' },
+        { destination: 'Paris and Versailles', city: 'Paris' },
+        { destination: 'Montmartre base', city: 'Paris' },
+      ],
+      'Paris'
+    );
+    expect(kept.map((item) => item.destination)).toEqual([
+      'Cultural Paris Escape',
+      'Paris and Versailles',
+      'Montmartre base',
+    ]);
+  });
+});
+
+describe('suggestion cards', () => {
+  it('keeps two Bali routes that share a country', () => {
+    const base = {
+      country: 'Indonesia',
+      city: 'Ubud',
+    };
+    const first = suggestionPlaceKey({
+      ...base,
+      destination: 'Ubud and Uluwatu',
+      stops: ['Ubud', 'Uluwatu'],
+    });
+    const second = suggestionPlaceKey({
+      ...base,
+      destination: 'Canggu and Nusa Lembongan',
+      city: 'Canggu',
+      stops: ['Canggu', 'Nusa Lembongan'],
+    });
+    expect(first).not.toBe(second);
+  });
+});

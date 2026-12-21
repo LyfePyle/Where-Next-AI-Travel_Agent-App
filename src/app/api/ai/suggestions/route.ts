@@ -12,6 +12,18 @@ import { fetchCompareSummary } from '@/lib/compare-summary';
 import { applyStayTierToSuggestions } from '@/lib/budget-fit';
 import seedSuggestions from '@/data/seed/suggestions.json';
 import {
+  broadPlaceName,
+  distinctStopMixes,
+  fillRoutesForPlace,
+  isBroadDestination,
+  needsTownMixes,
+  routeFitsRegion,
+} from '@/lib/broad-destination';
+import { dedupeNearDuplicateSuggestions } from '@/lib/suggestion-dedupe';
+import { readPersistedSuggestions, writePersistedSuggestions } from '@/lib/suggestion-persist';
+import { splitNightsAcrossStops, stopCountRange } from '@/lib/trip-stop-scale';
+import { cleanCityName } from '@/lib/place-display-name';
+import {
   isStayLocalTripType,
   isHomePlace,
   normalizeStayLocalSuggestion,
@@ -27,6 +39,55 @@ const openai = process.env.OPENAI_API_KEY
   ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
   : null;
 
+function uniqueTowns(stops: unknown, regionName: string): string[] {
+  if (!Array.isArray(stops)) return [];
+  const region = regionName.trim().toLowerCase();
+  const towns: string[] = [];
+  const seen = new Set<string>();
+  for (const stop of stops) {
+    const town = cleanCityName(String(stop || ''));
+    const key = town.toLowerCase();
+    if (!town || key === region || seen.has(key)) continue;
+    seen.add(key);
+    towns.push(town);
+  }
+  return towns;
+}
+
+function labelSuggestion(suggestion: any, regionName = ''): any {
+  if (!suggestion || typeof suggestion !== 'object') return suggestion;
+  const stops = uniqueTowns(suggestion.stops, regionName);
+  const city = cleanCityName(String(suggestion.city || suggestion.destination || ''));
+  const destination = cleanCityName(String(suggestion.destination || city));
+  const nextCity =
+    regionName && city.toLowerCase() === regionName.trim().toLowerCase() && stops[0]
+      ? stops[0]
+      : city;
+  return {
+    ...suggestion,
+    city: nextCity,
+    destination,
+    stops: stops.length ? stops : suggestion.stops,
+  };
+}
+
+function isBroadRoute(suggestion: any, minStops = 2): boolean {
+  return Array.isArray(suggestion?.stops) && suggestion.stops.length >= minStops;
+}
+
+function withNightsSplit(suggestion: any, nights: number): any {
+  const stops = Array.isArray(suggestion?.stops) ? suggestion.stops : [];
+  if (stops.length < 2) return suggestion;
+  return { ...suggestion, stopNights: splitNightsAcrossStops(nights, stops.length) };
+}
+
+function suggestionIdentity(suggestion: any): string {
+  const stops = Array.isArray(suggestion.stops)
+    ? suggestion.stops.map((stop: string) => stop.toLowerCase()).join('>')
+    : '';
+  return `${String(suggestion.destination || '').toLowerCase()}|${stops}|${String(suggestion.city || '').toLowerCase()}`;
+}
+
 function getDefaultSuggestions() {
   const list = Array.isArray(seedSuggestions)
     ? seedSuggestions
@@ -40,13 +101,12 @@ async function enrichWeather(suggestion: any, startDate?: string): Promise<any> 
     if (!cityName) return suggestion;
     const weather = await typicalWeatherForMonth(cityName, suggestion.country, startDate);
     if (!weather) {
-      const season = typeof suggestion.seasonality === 'string' ? suggestion.seasonality.trim() : '';
       return {
         ...suggestion,
         weather: {
-          condition: season || 'Typical for your travel month',
+          condition: 'Check the season for your dates',
           icon: '🌤️',
-          summary: season ? `Typical for your dates · ${season}` : 'Typical weather for your travel month',
+          summary: 'Check the season for your dates',
           source: 'typical',
         },
       };
@@ -183,18 +243,19 @@ function partyFlightBand(suggestion: any, travelers: number): any {
 async function maybeEnqueueCompare(
   prefs: ReturnType<typeof normalizePrefs>,
   enqueue: (obj: object) => void
-): Promise<void> {
+): Promise<unknown> {
   if (
     !openai ||
     isStayLocalTripType(prefs.tripType) ||
     !hasCompareIntent(prefs.additionalDetails, prefs.destination ?? undefined)
   ) {
-    return;
+    return null;
   }
   const summary = await fetchCompareSummary(openai, prefs);
   if (summary) {
     enqueue({ type: 'compare', data: summary });
   }
+  return summary ?? null;
 }
 
 export async function POST(req: Request) {
@@ -261,18 +322,24 @@ export async function POST(req: Request) {
         : prefs.startDate && prefs.endDate
           ? `${prefs.startDate}:${prefs.endDate}`
           : undefined,
+    details: prefs.additionalDetails?.trim() || undefined,
   });
 
   const skipCache = parsed.data.skipCache === true;
-  const cachedSuggestions = skipCache ? null : suggestionCache.get(cacheKey);
+  const memoryHit = skipCache ? null : suggestionCache.get(cacheKey);
+  const persisted = skipCache || memoryHit ? null : await readPersistedSuggestions(cacheKey);
+  const cachedSuggestions = memoryHit ?? persisted?.suggestions ?? null;
   if (cachedSuggestions) {
     cacheMetrics.recordHit();
+    if (!memoryHit) suggestionCache.set(cacheKey, cachedSuggestions);
     const stream = new ReadableStream({
       async start(controller) {
         const enc = new TextEncoder();
         const enqueue = (obj: object) =>
           controller.enqueue(enc.encode(JSON.stringify(obj) + '\n'));
-        await maybeEnqueueCompare(prefs, enqueue);
+        if (persisted?.compareSummary) {
+          enqueue({ type: 'compare', data: persisted.compareSummary });
+        }
         for (const s of cachedSuggestions as any[]) {
           const priced = await prepareSuggestion(s, exchange, prefs);
           enqueue({ type: 'suggestion', data: priced, source: 'cache' });
@@ -325,7 +392,16 @@ export async function POST(req: Request) {
     : null;
   const stayLocalCap = stayLocalRange === 'in-town' ? 1 : 6;
   const isMulti = !stayLocalRange && (prefs.tripType === 'multi-city' || prefs.tripType === 'multi-country');
-  const numStopsRaw = (isMulti && prefs.numberOfStops) ? Math.min(15, Math.max(2, prefs.numberOfStops)) : 2;
+  const townMix = !stayLocalRange && needsTownMixes(prefs.destination);
+  const scaleStops = !stayLocalRange && isBroadDestination(prefs.destination);
+  const stopRange = stopCountRange(prefs.tripDuration);
+  const regionName = townMix ? broadPlaceName(String(prefs.destination || '')) : '';
+  const cityName = !townMix && prefs.destination ? broadPlaceName(String(prefs.destination)) : '';
+  const numStopsRaw = (isMulti && prefs.numberOfStops)
+    ? Math.min(15, Math.max(2, prefs.numberOfStops))
+    : scaleStops
+      ? stopRange.target
+      : 2;
   const stopsLabel = numStopsRaw === 7 ? '6-9 stops' : numStopsRaw >= 10 ? '10+ stops' : `${numStopsRaw} stops`;
   const stopsInstruction =
     numStopsRaw === 7 ? '6 to 9 cities/stops' : numStopsRaw >= 10 ? '10 or more cities/stops' : `${numStopsRaw} cities/stops`;
@@ -357,13 +433,36 @@ TRIP TYPE: ${prefs.tripType === 'multi-country' ? 'Multi-country/region' : 'Mult
   const destinationInstruction = hasChosenDestination
     ? `
 USER HAS ALREADY CHOSEN WHERE TO GO. Do NOT suggest unrelated countries or cities.
-- Output 4 distinct trip OPTIONS / itineraries that honor these chosen stops (routes, pacing, neighborhoods, side trips).
+- Output distinct trip OPTIONS / itineraries that honor these chosen stops (routes, pacing, neighborhoods, side trips).
 - Every suggestion MUST prominently feature the user's destination(s): ${userStops.map((s) => s.destination).join(' → ')}.
 - For multi-stop input, respect the order and suggest how to split time between stops.
 - destination field = itinerary title; city/country = primary place in that option.`
     : '';
 
-  const flightSystemPrompt = `You are an expert travel planner. Output exactly 4 ${hasChosenDestination ? 'trip itinerary options' : 'travel destination suggestions'} as a JSON array.
+  const cityInstruction = hasChosenDestination && !scaleStops && !isMulti
+    ? `
+This is a single-city trip in ${cityName || prefs.destination}. Each option must be a different trip, not a renamed copy.
+- One option can stay in a neighbourhood base such as Le Marais, Montmartre, or Saint-Germain.
+- Other options add a real day-trip or overnight, such as Versailles, Giverny, or the Loire Valley.
+- destination title must name that difference, e.g. "Paris and Versailles" or "Montmartre base".
+- Do not return "Cultural Paris Escape" and "Parisian Cultural Journey" as two cards.
+- Return fewer than 4 cards if there are not four real differences.`
+    : '';
+
+  const broadInstruction = scaleStops
+    ? `
+The chosen place is a region, island, or country, not a single city.
+Return 4 different ways to do this trip inside it. Each option is a different mix of towns.
+- Trip length is ${prefs.tripDuration} nights. Use ${stopRange.min === stopRange.max ? `${stopRange.min}` : `${stopRange.min}-${stopRange.max}`} stops.
+- stops: ${stopRange.min === stopRange.max ? `${stopRange.min}` : `${stopRange.min} to ${stopRange.max}`} English town names, different on every option
+- Stay inside ${regionName || prefs.destination}. Do not add towns from another region or country unless the title says so, e.g. "Swiss & French Alps".
+- destination: a short English title of that route, e.g. "Ubud, Amed, Nusa Lembongan and Canggu"
+- city: the first town, in English. Never "Pulau Bali" or the region name alone.
+- country: the country in English
+- stopNights: nights in each stop, adding up to ${prefs.tripDuration}`
+    : '';
+
+  const flightSystemPrompt = `You are an expert travel planner. Output ${scaleStops || isMulti ? 'exactly 4' : '2 to 4'} ${hasChosenDestination ? 'trip itinerary options' : 'travel destination suggestions'} as a JSON array.
 CRITICAL RULES:
 1. estimatedTotal = TOTAL trip cost for ALL ${totalTravelers} travelers combined
 2. flightBand = round-trip airfare for ALL ${totalTravelers} travelers combined, matching a search for that party
@@ -378,9 +477,11 @@ CRITICAL RULES:
 ${prefs.maxFlightTime ? `10. Prefer destinations within ${prefs.maxFlightTime} hours flight time from ${prefs.from}` : ''}
 ${multiInstruction}
 ${destinationInstruction}
+${cityInstruction}
+${broadInstruction}
 
-Output ONLY a raw JSON array of 4 objects â€” no wrapper, no markdown, no explanation.
-Each object must have: id, destination, country, city, fitScore, description, weather{temp,condition,icon}, crowdLevel, seasonality, estimatedTotal, flightBand{min,max}, hotelBand{min,max,style,area}, highlights, whyItFits, itineraryTeaser (array of 2-3 day-preview strings)${isMulti ? ', stops (array of city names), stopPreviews (array of per-city preview objects)' : ''}`;
+Output ONLY a raw JSON array of ${scaleStops || isMulti ? '4' : '2 to 4'} objects — no wrapper, no markdown, no explanation.
+Each object must have: id, destination, country, city, fitScore, description, weather{temp,condition,icon}, crowdLevel, seasonality, estimatedTotal, flightBand{min,max}, hotelBand{min,max,style,area}, highlights, whyItFits, itineraryTeaser (array of 2-3 day-preview strings)${isMulti || scaleStops ? ', stops (array of English town names), stopNights (array of nights per stop)' : ''}`;
 
   const systemPrompt = stayLocalRange
     ? stayLocalSystemPrompt(stayLocalRange, prefs.from)
@@ -427,12 +528,12 @@ Each object must have: id, destination, country, city, fitScore, description, we
         controller.enqueue(encoder.encode(JSON.stringify(obj) + '\n'));
 
       try {
-        await maybeEnqueueCompare(prefs, enqueue);
+        const compareSummary = await maybeEnqueueCompare(prefs, enqueue);
 
         const aiStream = await openai!.chat.completions.create({
           model: 'gpt-4o-mini',
           temperature: skipCache ? 0.85 : 0.7,
-          max_tokens: stayLocalRange ? 3200 : 2000,
+          max_tokens: stayLocalRange ? 3200 : scaleStops ? 3200 : 2200,
           stream: true,
           messages: [
             { role: 'system', content: systemPrompt },
@@ -461,7 +562,7 @@ Each object must have: id, destination, country, city, fitScore, description, we
             buffer = buffer.slice(end + 1);
 
             try {
-              const s = JSON.parse(objStr);
+              const s = labelSuggestion(JSON.parse(objStr), regionName);
               if (s.destination && s.city) {
                 if (
                   stayLocalRange &&
@@ -475,8 +576,12 @@ Each object must have: id, destination, country, city, fitScore, description, we
                   found = true;
                   continue;
                 }
+                if (townMix && (!isBroadRoute(s, stopRange.min) || !routeFitsRegion(String(prefs.destination || ''), s.stops, s.country, s.destination))) {
+                  found = true;
+                  continue;
+                }
                 s.id = s.id || `ai_${Date.now()}_${collected.length}`;
-                const priced = await prepareSuggestion(s, exchange, prefs);
+                const priced = await prepareSuggestion(withNightsSplit(s, prefs.tripDuration), exchange, prefs);
                 collected.push(priced);
                 enqueue({ type: 'suggestion', data: priced, source: 'openai' });
                 found = true;
@@ -491,10 +596,12 @@ Each object must have: id, destination, country, city, fitScore, description, we
             const clean = buffer.trim().replace(/^```json\n?|```\n?$/g, '');
             let all = JSON.parse(clean);
             if (!Array.isArray(all)) all = all.suggestions ?? [];
-            for (const s of all) {
+            for (const raw of all) {
+              const s = labelSuggestion(raw, regionName);
               if (stayLocalRange && collected.length >= stayLocalCap) break;
+              if (townMix && (!isBroadRoute(s, stopRange.min) || !routeFitsRegion(String(prefs.destination || ''), s.stops, s.country, s.destination))) continue;
               s.id = s.id || `ai_${Date.now()}_${collected.length}`;
-              const priced = await prepareSuggestion(s, exchange, prefs);
+              const priced = await prepareSuggestion(withNightsSplit(s, prefs.tripDuration), exchange, prefs);
               collected.push(priced);
               enqueue({ type: 'suggestion', data: priced, source: 'openai' });
               await new Promise((r) => setTimeout(r, 120));
@@ -504,15 +611,119 @@ Each object must have: id, destination, country, city, fitScore, description, we
           }
         }
 
-        if (collected.length > 0) {
+        if (townMix && distinctStopMixes(collected) < 3) {
+          try {
+            const again = await openai!.chat.completions.create({
+              model: 'gpt-4o-mini',
+              temperature: 0.4,
+              max_tokens: 2200,
+              messages: [
+                {
+                  role: 'system',
+                  content: `${systemPrompt}\nThe last answer was only one place. Return 4 routes with different English town names in stops.`,
+                },
+                { role: 'user', content: userPrompt },
+              ],
+            });
+            const text = again.choices[0]?.message?.content ?? '';
+            const start = text.indexOf('[');
+            const end = text.lastIndexOf(']');
+            const parsed = start >= 0 ? JSON.parse(text.slice(start, end + 1)) : [];
+            const seen = new Set(collected.map(suggestionIdentity));
+            for (const raw of Array.isArray(parsed) ? parsed : []) {
+              const s = labelSuggestion(raw, regionName);
+              if (!s?.destination || !s?.city || !isBroadRoute(s, stopRange.min)) continue;
+              if (!routeFitsRegion(String(prefs.destination || ''), s.stops, s.country, s.destination)) continue;
+              const key = suggestionIdentity(s);
+              if (seen.has(key)) continue;
+              seen.add(key);
+              s.id = s.id || `ai_retry_${collected.length}`;
+              const priced = await prepareSuggestion(withNightsSplit(s, prefs.tripDuration), exchange, prefs);
+              collected.push(priced);
+              enqueue({ type: 'suggestion', data: priced, source: 'openai' });
+            }
+          } catch (retryErr) {
+            console.error('Broad suggestion retry failed:', retryErr);
+          }
+        }
+
+        if (townMix && distinctStopMixes(collected) < 3) {
+          const seen = new Set(collected.map(suggestionIdentity));
+          for (const route of fillRoutesForPlace(String(prefs.destination || ''), prefs.tripDuration)) {
+            if (distinctStopMixes(collected) >= 3) break;
+            const s = labelSuggestion({
+              ...route,
+              fitScore: 82,
+              description: `One way to spend the trip: ${route.stops.join(' and ')}.`,
+              whyItFits: 'A different mix of towns in the place you chose.',
+              highlights: route.stops.slice(0, 3),
+              crowdLevel: 'Medium',
+              seasonality: '',
+              estimatedTotal: prefs.budgetAmount || 3000,
+              hotelBand: { min: 80, max: 180, style: 'Mid-range', area: route.city },
+              itineraryTeaser: route.stops.map((stop, index) => `Day ${index + 1}: ${stop}`),
+            }, regionName);
+            const key = suggestionIdentity(s);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            s.id = `fill_${collected.length}`;
+            const priced = await prepareSuggestion(withNightsSplit(s, prefs.tripDuration), exchange, prefs);
+            collected.push(priced);
+            enqueue({ type: 'suggestion', data: priced, source: 'fallback' });
+          }
+        }
+
+        if (!townMix && !stayLocalRange && collected.length > 0) {
+          const distinct = dedupeNearDuplicateSuggestions(collected, cityName);
+          collected.splice(0, collected.length, ...distinct);
+        }
+
+        if (!townMix && !stayLocalRange && hasChosenDestination && collected.length < 2) {
+          try {
+            const again = await openai!.chat.completions.create({
+              model: 'gpt-4o-mini',
+              temperature: 0.5,
+              max_tokens: 2200,
+              messages: [
+                {
+                  role: 'system',
+                  content: `${systemPrompt}\nThe last titles were the same trip renamed. Return different options: a neighbourhood base, or the city plus Versailles, Giverny, or the Loire Valley. Fewer cards is better than repeats.`,
+                },
+                { role: 'user', content: userPrompt },
+              ],
+            });
+            const text = again.choices[0]?.message?.content ?? '';
+            const start = text.indexOf('[');
+            const end = text.lastIndexOf(']');
+            const parsed = start >= 0 ? JSON.parse(text.slice(start, end + 1)) : [];
+            for (const raw of Array.isArray(parsed) ? parsed : []) {
+              const s = labelSuggestion(raw, '');
+              if (!s?.destination || !s?.city) continue;
+              s.id = s.id || `ai_city_${collected.length}`;
+              const priced = await prepareSuggestion(s, exchange, prefs);
+              collected.push(priced);
+              enqueue({ type: 'suggestion', data: priced, source: 'openai' });
+            }
+            const distinct = dedupeNearDuplicateSuggestions(collected, cityName);
+            collected.splice(0, collected.length, ...distinct);
+          } catch (retryErr) {
+            console.error('City suggestion retry failed:', retryErr);
+          }
+        }
+
+        if (collected.length > 0 && (!townMix || distinctStopMixes(collected) >= 3)) {
           suggestionCache.set(cacheKey, collected);
-        } else if (!stayLocalRange) {
+          await writePersistedSuggestions(cacheKey, {
+            suggestions: collected,
+            compareSummary: compareSummary ?? null,
+          });
+        } else if (collected.length === 0 && !stayLocalRange) {
           for (const s of getDefaultSuggestions()) {
             const priced = await prepareSuggestion(s, exchange, prefs);
             enqueue({ type: 'suggestion', data: priced, source: 'fallback' });
             await new Promise((r) => setTimeout(r, 100));
           }
-        } else {
+        } else if (collected.length === 0) {
           enqueue({ type: 'error', message: 'Could not find stay-local ideas. Try again.' });
         }
 

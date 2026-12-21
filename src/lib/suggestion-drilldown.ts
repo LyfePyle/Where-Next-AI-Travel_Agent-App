@@ -246,7 +246,10 @@ export function buildDrillDownView(
   ].filter((c, i, arr) => arr.findIndex((x) => x.toLowerCase() === c.toLowerCase()) === i);
 
   let cityNames = cityNamesFromContext(urlStops, primary);
-  if (cityNames.length < 2) {
+  if (urlStops.length < 2) {
+    const merged = mergedStopNames(suggestions);
+    if (merged.length >= 2) cityNames = merged;
+  } else if (cityNames.length < 2) {
     cityNames = mergedStopNames(suggestions);
   }
 

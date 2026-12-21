@@ -76,6 +76,22 @@ export function lookupIslandPlace(label: string): IslandPlace | null {
   return BY_KEY.get(primary) ?? null;
 }
 
+/** Towns people stay in on one island. The island itself is not a town. */
+export function stayTownsOnIsland(island: string): string[] {
+  const key = fold(island);
+  const towns: string[] = [];
+  const seen = new Set<string>();
+  for (const place of CATALOG) {
+    if (place.island !== key || place.dropAsStop) continue;
+    const name = place.city.trim();
+    const id = name.toLowerCase();
+    if (!name || seen.has(id)) continue;
+    seen.add(id);
+    towns.push(name);
+  }
+  return towns;
+}
+
 export function airportForLabel(label: string): { code: string; name: string } | null {
   const place = lookupIslandPlace(label);
   if (!place?.airport || !place.airportName) return null;

@@ -83,13 +83,18 @@ function matchRank(name: string, query: string): number | null {
 
 /** The whole typed destination is a continent, region, or country. */
 export function isTravelPlaceName(value: string): boolean {
+  return travelPlaceKind(value) != null;
+}
+
+export function travelPlaceKind(value: string): TravelPlaceKind | null {
   const cleaned = value.trim().toLowerCase();
-  if (!cleaned) return false;
+  if (!cleaned) return null;
   for (const place of PLACES) {
-    if (place.name.toLowerCase() === cleaned) return true;
-    if (place.aliases?.some((alias) => alias.toLowerCase() === cleaned)) return true;
+    if (place.name.toLowerCase() === cleaned) return place.kind;
+    if (place.aliases?.some((alias) => alias.toLowerCase() === cleaned)) return place.kind;
   }
-  return COUNTRY_NAMES.some((name) => name.toLowerCase() === cleaned);
+  if (COUNTRY_NAMES.some((name) => name.toLowerCase() === cleaned)) return 'Country';
+  return null;
 }
 
 /** Catalog rows for the destination box. Prefix matches come before word matches. */

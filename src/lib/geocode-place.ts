@@ -134,6 +134,7 @@ interface NominatimRow {
   class?: string;
   type?: string;
   importance?: number;
+  namedetails?: Record<string, string>;
   address?: {
     city?: string;
     town?: string;
@@ -148,7 +149,9 @@ interface NominatimRow {
 
 function nameFromNominatim(row: NominatimRow, requested: string): string {
   const addr = row.address;
+  const english = row.namedetails?.['name:en']?.trim();
   const candidates = [
+    english,
     row.name,
     addr?.city,
     addr?.town,
@@ -441,7 +444,7 @@ export async function geocodeNominatim(
 
   const resolvedCountry = country?.trim() || disambiguatedCountry(city);
   const query = resolvedCountry ? `${city}, ${resolvedCountry}` : city;
-  const url = `${NOMINATIM_BASE}?q=${encodeURIComponent(query)}&format=json&limit=8&addressdetails=1&accept-language=en`;
+  const url = `${NOMINATIM_BASE}?q=${encodeURIComponent(query)}&format=json&limit=8&addressdetails=1&namedetails=1&accept-language=en`;
 
   try {
     const res = await fetch(url, {
@@ -655,7 +658,7 @@ async function searchNominatimCandidates(
 
   const resolvedCountry = country?.trim() || disambiguatedCountry(city);
   const query = resolvedCountry ? `${city}, ${resolvedCountry}` : city;
-  const url = `${NOMINATIM_BASE}?q=${encodeURIComponent(query)}&format=json&limit=8&addressdetails=1&accept-language=en`;
+  const url = `${NOMINATIM_BASE}?q=${encodeURIComponent(query)}&format=json&limit=8&addressdetails=1&namedetails=1&accept-language=en`;
 
   try {
     const res = await fetch(url, {

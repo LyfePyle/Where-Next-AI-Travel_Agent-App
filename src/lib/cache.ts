@@ -76,8 +76,9 @@ export const generateCacheKey = {
     destination?: string;
     stopsKey?: string;
     dateKey?: string;
+    details?: string;
   }) =>
-    `suggestions_${params.from}_${params.budget}_${params.vibes.sort().join(',')}_${params.adults}_${params.kids}_${params.tripType ?? 'single'}_${params.numberOfStops ?? ''}_${params.destination ?? ''}_${params.stopsKey ?? ''}${params.dateKey ? `_${params.dateKey}` : ''}`,
+    `suggestions_v3_${params.from}_${params.budget}_${params.vibes.sort().join(',')}_${params.adults}_${params.kids}_${params.tripType ?? 'single'}_${params.numberOfStops ?? ''}_${params.destination ?? ''}_${params.stopsKey ?? ''}${params.dateKey ? `_${params.dateKey}` : ''}${params.details ? `_${params.details}` : ''}`,
   
   flights: (params: {
     origin: string;

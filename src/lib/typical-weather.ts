@@ -116,11 +116,14 @@ export async function typicalWeatherForMonth(
       return null;
     }
     const temp = Math.round(monthTemps.reduce((sum, value) => sum + value, 0) / monthTemps.length);
-    const wetDays = monthRain.filter((value) => value >= 1).length;
+    const wetDays = monthRain.filter((value) => value >= 5).length;
     const wetShare = monthRain.length ? wetDays / monthRain.length : 0;
-    const condition = wetShare > 0.45 ? 'Often wet' : feel(temp);
+    const oftenWet = wetShare > 0.55;
+    const condition = oftenWet ? 'Often wet' : feel(temp);
     const monthName = MONTHS[month - 1];
-    const summary = `Typical ${monthName} · ${condition.toLowerCase()}, around ${temp}°C`;
+    const summary = oftenWet
+      ? `Typical ${monthName} · often wet, around ${temp}°C`
+      : `Typical ${monthName} · ${feel(temp)}, around ${temp}°C`;
     const typical: TypicalWeather = { temp, condition, icon: iconFor(temp), summary };
     cache.set(key, typical);
     return typical;

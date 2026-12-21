@@ -50,6 +50,15 @@ describe('travel scope and legs', () => {
     expect(flown.note).toContain('YYJ');
   });
 
+  it('drives from Calgary to Banff', () => {
+    const legs = suggestTripLegs({
+      originLabel: 'Calgary, Canada',
+      stops: [stop('banff', 'Banff', 'Canada')],
+      scope: 'domestic',
+    });
+    expect(legs.every((leg) => leg.mode === 'drive')).toBe(true);
+  });
+
   it('flies to Calgary for Banff and never names the park as an airport', () => {
     const context = resolveTripContext({
       originLabel: 'North Vancouver',

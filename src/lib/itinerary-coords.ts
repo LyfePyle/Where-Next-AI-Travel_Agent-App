@@ -24,6 +24,21 @@ const COORDS: Record<string, { lat: number; lon: number }> = {
   'Venice|Italy': { lat: 45.44, lon: 12.316 },
   'Florence|Italy': { lat: 43.77, lon: 11.258 },
   'Rome|Italy': { lat: 41.902, lon: 12.496 },
+  'Tofino|Canada': { lat: 49.153, lon: -125.905 },
+  'Lisbon|Portugal': { lat: 38.708, lon: -9.137 },
+  'Sintra|Portugal': { lat: 38.836, lon: -9.352 },
+  'Sorrento|Italy': { lat: 40.625, lon: 14.375 },
+  'Positano|Italy': { lat: 40.629, lon: 14.485 },
+  'Amalfi|Italy': { lat: 40.634, lon: 14.603 },
+  'Tokyo|Japan': { lat: 35.677, lon: 139.764 },
+  'Hakone|Japan': { lat: 35.232, lon: 139.107 },
+  'Kyoto|Japan': { lat: 35.012, lon: 135.768 },
+  'Osaka|Japan': { lat: 34.694, lon: 135.501 },
+  'Istanbul|Turkey': { lat: 41.006, lon: 28.976 },
+  'Göreme|Turkey': { lat: 38.642, lon: 34.830 },
+  'Antalya|Turkey': { lat: 36.887, lon: 30.703 },
+  'Pamukkale|Turkey': { lat: 37.917, lon: 29.122 },
+  'Selçuk|Turkey': { lat: 37.948, lon: 27.369 },
 };
 
 export function coordsForStop(name: string, country: string): { lat: number; lon: number } | null {

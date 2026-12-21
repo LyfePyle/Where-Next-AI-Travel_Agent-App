@@ -4,6 +4,7 @@
  */
 
 import { routeFlightsUsd } from '@/lib/flight-estimate';
+import { deriveTravelScope, suggestTripLegs } from '@/lib/trip-context';
 import { deriveNightsFromStop } from '@/lib/trip-stops';
 import {
   parseStoredSuggestions,
@@ -106,7 +107,11 @@ export function costRegionForPlace(label: string | null | undefined): CostRegion
   ) {
     return 'western-europe';
   }
-  if (/\b(canada|vancouver|usa|united states|mexico|toronto|new york)\b/.test(text)) {
+  if (
+    /\b(canada|vancouver|victoria|tofino|ucluelet|whistler|nanaimo|banff|calgary|jasper|usa|united states|mexico|toronto|new york)\b/.test(
+      text
+    )
+  ) {
     return 'north-america';
   }
   return 'default';
@@ -162,12 +167,64 @@ export function dailyCostsUsd(
   return Math.round(total);
 }
 
+function stopPlace(stop: { destination?: string; city?: string; country?: string }): string {
+  return stop.destination || [stop.city, stop.country].filter(Boolean).join(', ');
+}
+
+/** Ferry, fuel, or a transfer when the trip never needs a flight. Null means fly. */
+export function groundTravelUsd(
+  stops: Array<{ destination?: string; city?: string; country?: string }>,
+  travelers: number,
+  origin?: string | null,
+  returnFrom?: { city?: string | null; country?: string | null } | string | null
+): number | null {
+  const home = origin?.trim() ?? '';
+  if (!home || stops.length === 0) return null;
+  const scope = deriveTravelScope({
+    originLabel: home,
+    stops: stops.map((stop) => ({
+      city: stop.city,
+      country: stop.country,
+      destination: stopPlace(stop),
+    })),
+  });
+  if (scope === 'local') return 0;
+  if (scope == null) return null;
+  const returnCity =
+    typeof returnFrom === 'string'
+      ? returnFrom
+      : returnFrom?.city
+        ? [returnFrom.city, returnFrom.country].filter(Boolean).join(', ')
+        : '';
+  const legs = suggestTripLegs({
+    originLabel: home,
+    stops: stops.map((stop, index) => ({
+      id: `stop-${index}`,
+      city: stop.city,
+      country: stop.country,
+      destination: stopPlace(stop),
+    })),
+    scope,
+    returnFrom: returnCity ? { city: returnCity } : null,
+  });
+  if (legs.length === 0 || legs.some((leg) => leg.mode === 'fly')) return null;
+  const party = Math.max(1, Math.round(travelers) || 1);
+  let total = 0;
+  for (const leg of legs) {
+    if (leg.mode === 'ferry') total += 55 + 45 * party;
+    else total += 40;
+  }
+  return Math.round(total);
+}
+
 export function heuristicFlightsUsd(
   stops: Array<{ destination?: string; city?: string; country?: string }>,
   travelers: number,
   origin?: string | null,
   returnFrom?: { city?: string | null; country?: string | null } | string | null
 ): number {
+  const ground = groundTravelUsd(stops, travelers, origin, returnFrom);
+  if (ground != null) return ground;
   const routed = routeFlightsUsd({ origin, stops, travelers, returnFrom });
   if (routed != null && routed > 0) return routed;
   const party = Math.max(1, Math.round(travelers) || 1);
@@ -190,7 +247,7 @@ export function suggestedTripBudgetUsd(input: {
   tier?: StayTier;
 }): number {
   const flights =
-    input.flightsUsd != null && input.flightsUsd > 0
+    input.flightsUsd != null && input.flightsUsd >= 0
       ? input.flightsUsd
       : heuristicFlightsUsd(input.stops, input.travelers, input.origin, input.returnFrom);
   const stays = staysEstimateUsd(input.stops, input.tier ?? 'mid');
@@ -215,7 +272,7 @@ export function planCostBreakdown(input: {
   returnFrom?: { city?: string | null; country?: string | null } | string | null;
 }): PlanCostBreakdown {
   const flights =
-    input.flightsUsd != null && input.flightsUsd > 0
+    input.flightsUsd != null && input.flightsUsd >= 0
       ? Math.round(input.flightsUsd)
       : heuristicFlightsUsd(input.stops, input.travelers, input.origin, input.returnFrom);
   const stays = staysEstimateUsd(input.stops, input.stayTier ?? 'mid');

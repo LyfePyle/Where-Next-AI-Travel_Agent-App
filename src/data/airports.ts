@@ -46,6 +46,7 @@ export const airports: Airport[] = [
   { code: 'VIE', name: 'Vienna International Airport', city: 'Vienna', country: 'Austria', searchTerm: 'vienna vie austria' },
   { code: 'BTS', name: 'Bratislava Airport', city: 'Bratislava', country: 'Slovakia', searchTerm: 'bratislava bts slovakia' },
   { code: 'IST', name: 'Istanbul Airport', city: 'Istanbul', country: 'Turkey', searchTerm: 'istanbul ist turkey' },
+  { code: 'ADB', name: 'Izmir Adnan Menderes Airport', city: 'Izmir', country: 'Turkey', searchTerm: 'izmir adb turkey' },
   { code: 'ATH', name: 'Athens International Airport', city: 'Athens', country: 'Greece', searchTerm: 'athens ath greece' },
   { code: 'DUB', name: 'Dublin Airport', city: 'Dublin', country: 'Ireland', searchTerm: 'dublin dub ireland' },
   { code: 'EDI', name: 'Edinburgh Airport', city: 'Edinburgh', country: 'UK', searchTerm: 'edinburgh edi uk' },

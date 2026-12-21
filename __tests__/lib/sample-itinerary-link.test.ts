@@ -35,4 +35,34 @@ describe('planTripHrefForItinerary', () => {
     expect(params.get('destination')).toBe('New York City');
     expect(params.get('tripDuration')).toBe('4');
   });
+
+  it('opens Tofino as one city for two nights', () => {
+    const trip = itineraryBySlug('tofino-weekend-3-days');
+    const params = new URLSearchParams(planTripHrefForItinerary(trip!, now).split('?')[1]);
+    expect(params.get('tripType')).toBe('single');
+    expect(params.get('destination')).toBe('Tofino');
+    expect(params.get('tripDuration')).toBe('2');
+  });
+
+  it('fills the Turkey route and flies home from Izmir', () => {
+    const trip = itineraryBySlug('turkey-istanbul-cappadocia-antalya-ephesus-2-weeks');
+    const href = planTripHrefForItinerary(trip!, now);
+    const params = new URLSearchParams(href.split('?')[1]);
+    const stops = JSON.parse(params.get('stops') || '[]') as { destination: string; startDate: string; endDate: string }[];
+    expect(stops.map((stop) => stop.destination)).toEqual([
+      'Istanbul',
+      'Göreme',
+      'Antalya',
+      'Pamukkale',
+      'Selçuk',
+    ]);
+    expect(params.get('tripDuration')).toBe('14');
+    expect(params.get('additionalDetails')).toBe('Fly home from Izmir.');
+  });
+
+  it('does not send the Japan route home from Kansai', () => {
+    const trip = itineraryBySlug('japan-tokyo-hakone-kyoto-osaka-2-weeks');
+    const params = new URLSearchParams(planTripHrefForItinerary(trip!, now).split('?')[1]);
+    expect(params.get('additionalDetails')).toBeNull();
+  });
 });

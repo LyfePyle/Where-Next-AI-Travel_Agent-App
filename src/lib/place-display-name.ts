@@ -30,6 +30,27 @@ export function stripIslandAffixes(raw: string): string {
   return withoutSuffix || name;
 }
 
+const KEEP_ISLAND_IN_NAME = new Set(['rhode island', 'long island']);
+
+/** Traveler-facing place label: Pulau Bali and Bali Island both become Bali. */
+export function cleanPlaceLabel(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return trimmed;
+  if (trimmed.includes('→')) {
+    return trimmed
+      .split('→')
+      .map((part) => cleanPlaceLabel(part.trim()))
+      .filter(Boolean)
+      .join(' → ');
+  }
+  const parts = trimmed.split(',').map((part) => part.trim()).filter(Boolean);
+  if (!parts.length) return trimmed;
+  const head = cleanCityName(parts[0]);
+  const folded = head.toLowerCase();
+  parts[0] = KEEP_ISLAND_IN_NAME.has(folded) ? head : stripIslandAffixes(head) || head;
+  return parts.join(', ');
+}
+
 /** Lookup that lands on the main place, not a municipality or the small island. */
 export function geocodeQueryForCity(name: string): string {
   if (cleanCityName(name) === 'Koh Lanta') return 'Ko Lanta Yai';

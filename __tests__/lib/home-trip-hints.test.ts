@@ -96,6 +96,15 @@ describe('parsePlanTripSearchParams', () => {
     expect(prefill.endDate).toBe('2026-10-28');
   });
 
+  it('cleans Bali Island on the way back to Plan Trip', () => {
+    const params = new URLSearchParams({
+      destination: 'Bali Island, Indonesia',
+      tripType: 'single',
+    });
+    const prefill = parsePlanTripSearchParams(params, [], new Date('2026-08-19T12:00:00.000Z'));
+    expect(prefill.destination).toBe('Bali, Indonesia');
+  });
+
   it('lets explicit dates win over tripDuration', () => {
     const params = new URLSearchParams({
       tripType: 'single',

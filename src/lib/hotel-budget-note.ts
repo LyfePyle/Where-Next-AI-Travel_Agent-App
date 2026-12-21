@@ -2,6 +2,7 @@ import {
   applyStayTierToSuggestions,
   budgetFitHeadline,
   budgetFitState,
+  groundTravelUsd,
   heuristicFlightsUsd,
   planCostBreakdown,
   stayTierFromPreferences,
@@ -101,10 +102,11 @@ export function tripPlanCosts(input: {
     input.origin,
     input.returnFrom
   );
+  const ground = groundTravelUsd(input.stops, input.travelers, input.origin, input.returnFrom);
   const breakdown = planCostBreakdown({
     stops: input.stops,
     travelers: input.travelers,
-    flightsUsd: routeFlights > 0 ? routeFlights : storedFlights,
+    flightsUsd: ground != null ? ground : routeFlights > 0 ? routeFlights : storedFlights,
     stayTier,
     origin: input.origin,
     returnFrom: input.returnFrom,

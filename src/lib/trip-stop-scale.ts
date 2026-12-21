@@ -64,10 +64,59 @@ export function trimStopsForNights(stops: string[], nights: number, city?: strin
   return stops.filter((_, index) => kept.has(index));
 }
 
+const BASE_STOPS = new Set(['ubud', 'florence', 'siena', 'interlaken', 'zermatt']);
+const ISLAND_STOPS = new Set([
+  'nusa lembongan',
+  'nusa penida',
+  'lembongan',
+  'penida',
+  'gili trawangan',
+  'gili meno',
+  'gili air',
+]);
+const BEACH_STOPS = new Set([
+  'seminyak',
+  'canggu',
+  'sanur',
+  'uluwatu',
+  'nusa dua',
+  'jimbaran',
+  'lovina',
+  'kuta',
+  'legian',
+  'amed',
+]);
+
+type StopKind = 'base' | 'island' | 'beach' | 'town';
+
+function stopKind(stop: string, city?: string): StopKind {
+  const key = foldStop(stop);
+  if (!key) return 'town';
+  if (BASE_STOPS.has(key) || (city && foldStop(city) === key && !BEACH_STOPS.has(key) && !ISLAND_STOPS.has(key))) {
+    return 'base';
+  }
+  if (ISLAND_STOPS.has(key)) return 'island';
+  if (BEACH_STOPS.has(key)) return 'beach';
+  return 'town';
+}
+
+function targetNights(kind: StopKind): number {
+  if (kind === 'base') return 6;
+  if (kind === 'island') return 5;
+  if (kind === 'beach') return 4;
+  return 4;
+}
+
+function maxPreferredNights(kind: StopKind): number {
+  if (kind === 'base' || kind === 'island') return 6;
+  if (kind === 'beach') return 4;
+  return 5;
+}
+
 /**
- * Split trip nights as evenly as possible. Leftover nights go to the main
- * stop first, then the other stops in route order. Each stop keeps at least 2
- * nights when the trip is long enough.
+ * Split trip nights by stop type. Culture bases and islands get 5-6 nights,
+ * short beach towns get 3-4, and the nights still add up to the trip length.
+ * Each stop keeps at least 2 nights when the trip is long enough.
  */
 export function splitNightsAcrossStops(
   nights: number,
@@ -78,17 +127,45 @@ export function splitNightsAcrossStops(
   const count = Math.max(1, Array.isArray(stopsOrCount) ? stopsOrCount.length : Math.round(stopsOrCount) || 1);
   const total = Math.max(count, Math.round(nights) || count);
   const minEach = total >= count * MIN_NIGHTS_PER_STOP ? MIN_NIGHTS_PER_STOP : 1;
-  const base = Math.max(minEach, Math.floor(total / count));
-  const assigned = Array.from({ length: count }, () => base);
-  let leftover = total - base * count;
-  const main = stops.length ? mainStopIndex(stops, city) : 0;
-  const order = [main, ...Array.from({ length: count }, (_, index) => index).filter((index) => index !== main)];
-  for (const index of order) {
-    if (leftover <= 0) break;
-    assigned[index] += 1;
-    leftover -= 1;
+  if (!stops.length) {
+    const base = Math.max(minEach, Math.floor(total / count));
+    const assigned = Array.from({ length: count }, () => base);
+    let leftover = total - base * count;
+    for (let i = 0; leftover > 0; i = (i + 1) % count) {
+      assigned[i] += 1;
+      leftover -= 1;
+    }
+    return assigned;
   }
-  if (leftover > 0) assigned[main] += leftover;
+
+  const kinds = stops.map((stop) => stopKind(stop, city));
+  const assigned = kinds.map((kind) => Math.max(minEach, targetNights(kind)));
+  let sum = assigned.reduce((acc, value) => acc + value, 0);
+
+  const addOrder = kinds
+    .map((kind, index) => ({ kind, index }))
+    .sort((a, b) => {
+      const rank = (kind: StopKind) => (kind === 'base' ? 0 : kind === 'island' ? 1 : kind === 'town' ? 2 : 3);
+      return rank(a.kind) - rank(b.kind) || a.index - b.index;
+    });
+  const cutOrder = [...addOrder].reverse();
+
+  let slack = 0;
+  while (sum < total) {
+    const next = addOrder.find(({ kind, index }) => assigned[index] < maxPreferredNights(kind) + slack);
+    if (!next) {
+      slack += 1;
+      continue;
+    }
+    assigned[next.index] += 1;
+    sum += 1;
+  }
+  while (sum > total) {
+    const next = cutOrder.find(({ index }) => assigned[index] > minEach);
+    if (!next) break;
+    assigned[next.index] -= 1;
+    sum -= 1;
+  }
   return assigned;
 }
 

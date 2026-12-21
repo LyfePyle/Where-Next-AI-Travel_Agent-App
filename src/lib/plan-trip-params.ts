@@ -3,6 +3,7 @@
  */
 
 import { inferFlexibleLength, parseFlexibleMonths, type FlexibleLength } from '@/lib/date-range';
+import { cleanPlaceLabel } from '@/lib/place-display-name';
 
 export type PlanTripStyle = 'single' | 'multi' | 'surprise' | 'local';
 
@@ -83,7 +84,7 @@ export function parsePlanTripSearchParams(
   const out: PlanTripPrefill = {};
 
   const dest = params.get('destination')?.trim();
-  if (dest) out.destination = dest;
+  if (dest) out.destination = cleanPlaceLabel(dest);
 
   const origin = params.get('from')?.trim();
   if (origin) out.origin = origin;
@@ -173,7 +174,7 @@ function parseNamedStopsParam(
       .map((item, i) => {
         if (!item || typeof item !== 'object') return null;
         const s = item as Record<string, unknown>;
-        const destination = typeof s.destination === 'string' ? s.destination.trim() : '';
+        const destination = typeof s.destination === 'string' ? cleanPlaceLabel(s.destination) : '';
         if (!destination) return null;
         return {
           id: typeof s.id === 'string' && s.id ? s.id : `stop-${i}`,

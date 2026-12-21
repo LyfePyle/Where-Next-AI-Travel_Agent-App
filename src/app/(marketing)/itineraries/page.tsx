@@ -14,7 +14,7 @@ export default function ItinerariesPage() {
       <p className="wn-kicker">Sample routes</p>
       <h1 className="wn-h1 mt-2">Itineraries you can start from</h1>
       <p className="mt-3 max-w-2xl text-body">
-        Six routes with the nights already set. Open one, then change anything you like in Where Next.
+        {sampleItineraries.length} routes with the nights already set. Open one, then change anything you like in Where Next.
       </p>
       <ul className="mt-8 grid list-none gap-4 p-0 sm:grid-cols-2">
         {sampleItineraries.map((trip) => (

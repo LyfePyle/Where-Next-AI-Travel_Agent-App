@@ -97,10 +97,13 @@ const KNOWN: KnownPlace[] = [
   place(['nanaimo', 'departure bay'], 'canada', 'nanaimo', 'YCD', 'Nanaimo', 'YCD', 'Nanaimo', null),
   place(['tofino', 'ucluelet'], 'canada', 'tofino', null, null, null, null, null),
   place(['banff', 'banff national park', 'lake louise', 'canmore'], 'canada', 'banff', null, null, 'YYC', 'Calgary', 'Banff Airporter ~2h'),
+  place(['whistler'], 'canada', 'whistler', null, null, 'YVR', 'Vancouver', 'drive ~2h'),
   place(['calgary'], 'canada', 'calgary', 'YYC', 'Calgary', 'YYC', 'Calgary', null),
   place(['jasper'], 'canada', 'jasper', null, null, 'YEG', 'Edmonton', null),
   place(['lucerne', 'luzern'], 'switzerland', 'lucerne', null, null, 'ZRH', 'Zurich', 'train ~1h'),
   place(['zurich', 'zürich'], 'switzerland', 'zurich', 'ZRH', 'Zurich', 'ZRH', 'Zurich', null),
+  place(['izmir', 'i̇zmir'], 'turkey', 'izmir', 'ADB', 'Izmir', 'ADB', 'Izmir', null),
+  place(['selcuk', 'selçuk'], 'turkey', 'izmir', null, null, 'ADB', 'Izmir', 'about 1h'),
 ];
 
 function place(
@@ -229,6 +232,13 @@ function driveNote(from: KnownPlace, to: KnownPlace, fromLabel: string, toLabel:
   if (from.metro === to.metro) {
     return blankLeg('', fromLabel, toLabel, 'drive', 'A short drive across the city.', null, null);
   }
+  const pair = new Set([from.metro, to.metro]);
+  if (pair.has('vancouver') && pair.has('whistler')) {
+    return blankLeg('', fromLabel, toLabel, 'drive', 'Drive Sea to Sky Highway to Whistler', null, null);
+  }
+  if (pair.has('calgary') && pair.has('banff')) {
+    return blankLeg('', fromLabel, toLabel, 'drive', 'Drive ~1.5h to Banff', null, null);
+  }
   return null;
 }
 
@@ -238,6 +248,18 @@ function flyNote(from: KnownPlace | null, to: KnownPlace | null, fromLabel: stri
     const airportSide = away === to ? from : to;
     const code = airportSide?.airport ?? null;
     const gateway = away.gateway;
+    if (code && code === gateway) {
+      const transfer = away.transfer;
+      return blankLeg(
+        '',
+        fromLabel,
+        toLabel,
+        'drive',
+        transfer ? `Drive. ${transfer}` : 'Drive. The gateway airport is already home.',
+        null,
+        null
+      );
+    }
     const gatewayName = away.gatewayName;
     const towardAway = away === to;
     const hop = code ? (towardAway ? `${code}→${gateway}` : `${gateway}→${code}`) : gateway;

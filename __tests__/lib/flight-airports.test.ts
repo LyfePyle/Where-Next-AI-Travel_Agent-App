@@ -10,6 +10,8 @@ describe('knownAirportCode', () => {
     expect(knownAirportCode('Lombok')).toBe('LOP');
     expect(knownAirportCode('Nusa Penida')).toBe('DPS');
     expect(knownAirportCode('Labuan Bajo')).toBe('LBJ');
+    expect(knownAirportCode('Izmir')).toBe('ADB');
+    expect(knownAirportCode('Selçuk')).toBe('ADB');
     expect(knownAirportCode('YVR')).toBe('YVR');
   });
 });

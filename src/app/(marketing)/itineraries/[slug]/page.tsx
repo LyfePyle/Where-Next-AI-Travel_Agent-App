@@ -98,7 +98,7 @@ export default async function ItineraryPage({ params }: { params: Promise<Params
         <ol className="mt-4 list-none space-y-4 p-0">
           {trip.stops.map((stop, index) => (
             <li key={stop.name} className="wn-card">
-              <p className="wn-kicker">Stop {index + 1} · {stop.nights} nights</p>
+              <p className="wn-kicker">Stop {index + 1} · {stop.nights} {stop.nights === 1 ? 'night' : 'nights'}</p>
               <h3 className="mt-1 font-serif text-xl font-medium">{stop.name}, {stop.country}</h3>
               <p className="mt-2 text-body">{stop.summary}</p>
               <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-body">

@@ -468,7 +468,7 @@ Return 4 different ways to do this trip inside it. Each option is a different mi
 - destination: a short English title of that route, e.g. "Ubud, Amed, Nusa Lembongan and Canggu"
 - city: the first town, in English. Never "Pulau Bali" or the region name alone.
 - country: the country in English
-- stopNights: nights in each stop, adding up to ${prefs.tripDuration}. Split as evenly as possible, give leftover nights to the main stop, and give every stop at least 2 nights.`
+- stopNights: nights in each stop, adding up to ${prefs.tripDuration}. Give culture bases and islands 5-6 nights, short beach towns 3-4 nights, and every stop at least 2 nights.`
     : '';
 
   const flightSystemPrompt = `You are an expert travel planner. Output ${scaleStops || isMulti ? 'exactly 4' : '2 to 4'} ${hasChosenDestination ? 'trip itinerary options' : 'travel destination suggestions'} as a JSON array.

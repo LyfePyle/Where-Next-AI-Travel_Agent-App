@@ -3,6 +3,7 @@ import {
   budgetFitHeadline,
   budgetFitState,
   dailyCostsUsd,
+  heuristicFlightsUsd,
   hotelBandForPlace,
   planCostBreakdown,
   shortenStopsToNights,
@@ -110,6 +111,18 @@ describe('budget fit', () => {
     expect(state!.shortenToNights).not.toBeNull();
     expect(state!.shortenToNights!).toBeGreaterThanOrEqual(5);
     expect(state!.flightsLengthNote).toBeNull();
+  });
+
+  it('prices a Tofino weekend from Vancouver without airfare', () => {
+    const stops = [stop('t', 'Tofino', 2, '2027-01-18')];
+    const suggested = suggestedTripBudgetUsd({
+      stops,
+      travelers: 2,
+      origin: 'Vancouver',
+    });
+    expect(suggested).toBeGreaterThanOrEqual(1000);
+    expect(suggested).toBeLessThanOrEqual(1500);
+    expect(heuristicFlightsUsd(stops, 2, 'Vancouver')).toBeLessThan(400);
   });
 
   it('suggests a realistic budget instead of $3,000', () => {

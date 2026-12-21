@@ -1,5 +1,6 @@
 import type { SampleItinerary } from '@/content/sample-itineraries';
 import { datesFromTripDuration } from '@/lib/plan-trip-params';
+import { parseReturnCity, sameCity } from '@/lib/return-city';
 
 function addUtcDays(iso: string, days: number): string {
   const date = new Date(`${iso}T12:00:00.000Z`);
@@ -41,5 +42,21 @@ export function planTripHrefForItinerary(itinerary: SampleItinerary, now: Date =
   params.set('startDate', startDate);
   params.set('endDate', cursor);
   params.set('stops', JSON.stringify(stops));
+  const flyHome = flyHomeCity(itinerary);
+  if (flyHome) params.set('additionalDetails', `Fly home from ${flyHome}.`);
   return `/plan-trip?${params.toString()}`;
+}
+
+/** City named in the itinerary copy when the flight home is not the last stop. */
+function flyHomeCity(itinerary: SampleItinerary): string | null {
+  const last = itinerary.stops[itinerary.stops.length - 1]?.name;
+  const texts = [...itinerary.dayByDay.map((day) => day.text), itinerary.gettingAround];
+  for (const text of texts) {
+    const parsed = parseReturnCity(text);
+    if (!parsed || !last) continue;
+    // "Kansai" is the Osaka airport area; the bare name geocodes to India.
+    const city = parsed.toLowerCase() === 'kansai' ? 'Osaka' : parsed;
+    if (!sameCity(city, last)) return city;
+  }
+  return null;
 }

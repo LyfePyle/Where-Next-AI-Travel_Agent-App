@@ -18,6 +18,18 @@ export function cleanCityName(raw: string): string {
   return name;
 }
 
+/**
+ * "Bali Island", "Island of Maui", and "Hawaiian Islands" name the place
+ * without the Island word. The full name is tried first, so Rhode Island stays.
+ */
+export function stripIslandAffixes(raw: string): string {
+  const name = raw.trim();
+  if (!name) return name;
+  const withoutPrefix = name.replace(/^(the\s+)?islands?\s+of\s+/i, '').trim();
+  const withoutSuffix = withoutPrefix.replace(/\s+islands?$/i, '').trim();
+  return withoutSuffix || name;
+}
+
 /** Lookup that lands on the main place, not a municipality or the small island. */
 export function geocodeQueryForCity(name: string): string {
   if (cleanCityName(name) === 'Koh Lanta') return 'Ko Lanta Yai';

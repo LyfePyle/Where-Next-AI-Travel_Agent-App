@@ -4,7 +4,7 @@
  */
 
 import { distanceKm } from '@/lib/geocode-place';
-import { cleanCityName } from '@/lib/place-display-name';
+import { cleanCityName, stripIslandAffixes } from '@/lib/place-display-name';
 import type { TripStop } from '@/types/trip';
 
 /** A water hop longer than this is a flight. Shorter ones are a fast boat. */
@@ -71,9 +71,14 @@ for (const place of CATALOG) {
 }
 
 export function lookupIslandPlace(label: string): IslandPlace | null {
-  const primary = fold(cleanCityName(label.split(',')[0] ?? label));
+  const head = cleanCityName(label.split(',')[0] ?? label);
+  const primary = fold(head);
   if (!primary) return null;
-  return BY_KEY.get(primary) ?? null;
+  const direct = BY_KEY.get(primary);
+  if (direct) return direct;
+  const stripped = fold(stripIslandAffixes(head));
+  if (!stripped || stripped === primary) return null;
+  return BY_KEY.get(stripped) ?? null;
 }
 
 /** Towns people stay in on one island. The island itself is not a town. */

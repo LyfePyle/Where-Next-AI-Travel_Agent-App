@@ -8,8 +8,10 @@ import {
 import { dedupeNearDuplicateSuggestions } from '@/lib/suggestion-dedupe';
 import { splitNightsAcrossStops, stopCountRange } from '@/lib/trip-stop-scale';
 import { stayTownsOnIsland } from '@/lib/island-places';
-import { cleanCityName } from '@/lib/place-display-name';
+import { cleanCityName, stripIslandAffixes } from '@/lib/place-display-name';
+import { lookupIslandPlace } from '@/lib/island-places';
 import { suggestionPlaceKey } from '@/lib/suggestion-place-key';
+import { generateCacheKey } from '@/lib/cache';
 
 describe('broad destinations', () => {
   it('treats islands, regions, and countries as broad', () => {
@@ -28,11 +30,39 @@ describe('broad destinations', () => {
     expect(needsTownMixes('Indonesia')).toBe(false);
     expect(needsTownMixes('Paris, France')).toBe(false);
   });
+
+  it('treats Island labels and picker Place, Region, Country as the island', () => {
+    const labels = [
+      'Bali Island, Indonesia',
+      'Bali Island, Bali, Indonesia',
+      'Island of Bali',
+      'Phuket Island, Thailand',
+      'Island of Maui, Hawaii, United States',
+      'Koh Samui Island, Thailand',
+      'Sicily Island, Italy',
+      'Sicily, Italy',
+    ];
+    for (const label of labels) {
+      expect(needsTownMixes(label)).toBe(true);
+    }
+    expect(needsTownMixes('Phuket, Thailand')).toBe(true);
+    expect(needsTownMixes('Maui, Hawaii, United States')).toBe(true);
+    expect(needsTownMixes('Koh Samui, Thailand')).toBe(true);
+    expect(needsTownMixes('Rhode Island, United States')).toBe(false);
+    expect(needsTownMixes('Paris, Ile-de-France, France')).toBe(false);
+  });
 });
 
 describe('english place labels', () => {
   it('drops the Pulau prefix', () => {
     expect(cleanCityName('Pulau Bali')).toBe('Bali');
+  });
+
+  it('strips Island words without renaming Rhode Island first', () => {
+    expect(stripIslandAffixes('Bali Island')).toBe('Bali');
+    expect(stripIslandAffixes('Island of Maui')).toBe('Maui');
+    expect(stripIslandAffixes('Hawaiian Islands')).toBe('Hawaiian');
+    expect(lookupIslandPlace('Bali Island, Indonesia')?.city).toBe('Bali');
   });
 });
 
@@ -50,6 +80,15 @@ describe('region fill routes', () => {
       expect(routes.length).toBeGreaterThanOrEqual(3);
       expect(distinctStopMixes(routes)).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it('fills Bali Island from the same towns as Bali', () => {
+    const routes = fillRoutesForPlace('Bali Island, Indonesia', 20);
+    expect(routes.length).toBeGreaterThanOrEqual(3);
+    expect(fillRoutesForPlace('Phuket Island, Thailand', 7).length).toBeGreaterThanOrEqual(3);
+    expect(fillRoutesForPlace('Maui, Hawaii, United States', 7).length).toBeGreaterThanOrEqual(3);
+    expect(fillRoutesForPlace('Koh Samui Island, Thailand', 7).length).toBeGreaterThanOrEqual(3);
+    expect(fillRoutesForPlace('Sicily, Italy', 7).length).toBeGreaterThanOrEqual(3);
   });
 
   it('uses 3-4 stops for a 20-night Bali fill', () => {
@@ -117,5 +156,19 @@ describe('suggestion cards', () => {
       stops: ['Canggu', 'Nusa Lembongan'],
     });
     expect(first).not.toBe(second);
+  });
+});
+
+describe('suggestion cache key', () => {
+  it('uses v4 so old Bali Island rows are skipped', () => {
+    const key = generateCacheKey.suggestions({
+      from: 'Vancouver',
+      budget: 5500,
+      vibes: ['beach'],
+      adults: 2,
+      kids: 0,
+      destination: 'Bali Island, Indonesia',
+    });
+    expect(key.startsWith('suggestions_v4_')).toBe(true);
   });
 });

@@ -1,4 +1,5 @@
 import { lookupIslandPlace, stayTownsOnIsland } from '@/lib/island-places';
+import { cleanCityName, stripIslandAffixes } from '@/lib/place-display-name';
 import { isTravelPlaceName, travelPlaceKind } from '@/lib/travel-places';
 import { stopCountRange } from '@/lib/trip-stop-scale';
 
@@ -19,6 +20,12 @@ const EXTRA = new Set([
   'indonesia',
   'italy',
   'france',
+  'phuket',
+  'maui',
+  'koh samui',
+  'ko samui',
+  'sicily',
+  'sicilia',
 ]);
 
 export type BroadFillRoute = {
@@ -77,20 +84,114 @@ const REGION_TOWNS: Record<string, { country: string; towns: string[] }> = {
     country: 'Thailand',
     towns: ['Bangkok', 'Chiang Mai', 'Phuket', 'Krabi', 'Koh Lanta'],
   },
+  phuket: {
+    country: 'Thailand',
+    towns: ['Patong', 'Kata', 'Karon', 'Phuket Old Town', 'Kamala', 'Rawai'],
+  },
+  maui: {
+    country: 'United States',
+    towns: ['Lahaina', 'Kihei', 'Wailea', 'Paia', 'Hana', 'Kahului'],
+  },
+  'koh samui': {
+    country: 'Thailand',
+    towns: ['Chaweng', 'Lamai', 'Bophut', 'Maenam', 'Nathon'],
+  },
+  'ko samui': {
+    country: 'Thailand',
+    towns: ['Chaweng', 'Lamai', 'Bophut', 'Maenam', 'Nathon'],
+  },
+  sicily: {
+    country: 'Italy',
+    towns: ['Palermo', 'Catania', 'Taormina', 'Syracuse', 'Cefalu', 'Agrigento'],
+  },
+  sicilia: {
+    country: 'Italy',
+    towns: ['Palermo', 'Catania', 'Taormina', 'Syracuse', 'Cefalu', 'Agrigento'],
+  },
 };
 
+const DISPLAY_NAMES: Record<string, string> = {
+  bali: 'Bali',
+  tuscany: 'Tuscany',
+  toscana: 'Tuscany',
+  'swiss alps': 'Swiss Alps',
+  'amalfi coast': 'Amalfi Coast',
+  phuket: 'Phuket',
+  maui: 'Maui',
+  'koh samui': 'Koh Samui',
+  'ko samui': 'Koh Samui',
+  sicily: 'Sicily',
+  sicilia: 'Sicily',
+};
+
+function foldPlace(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function addNameVariants(target: string[], name: string) {
+  const cleaned = cleanCityName(name);
+  if (!cleaned) return;
+  target.push(cleaned);
+  const stripped = stripIslandAffixes(cleaned);
+  if (stripped && foldPlace(stripped) !== foldPlace(cleaned)) target.push(stripped);
+}
+
+/**
+ * Names that can identify the chosen place: the picker head, Island-word
+ * variants, and the region in "Place, Region, Country". The country tail is
+ * left out so Paris, France stays a city.
+ */
+export function destinationMatchNames(value: string): string[] {
+  const raw = value.trim();
+  if (!raw) return [];
+  const parts = raw.split(',').map((part) => part.trim()).filter(Boolean);
+  const names: string[] = [];
+  if (parts[0]) addNameVariants(names, parts[0]);
+  if (parts.length >= 3) {
+    for (let i = 1; i < parts.length - 1; i++) addNameVariants(names, parts[i]);
+  }
+  return names;
+}
+
+function isKnownBroadName(name: string): boolean {
+  const key = foldPlace(name);
+  if (!key) return false;
+  if (isTravelPlaceName(name) || EXTRA.has(key) || EXTRA.has(name.toLowerCase())) return true;
+  return Boolean(lookupIslandPlace(name)?.dropAsStop);
+}
+
+function displayRegionName(name: string): string {
+  const key = foldPlace(name);
+  if (DISPLAY_NAMES[key]) return DISPLAY_NAMES[key];
+  const island = lookupIslandPlace(name);
+  if (island?.dropAsStop) return island.city;
+  return name;
+}
+
 export function broadPlaceName(value: string): string {
+  const names = destinationMatchNames(value);
+  for (const name of names) {
+    if (!isKnownBroadName(name)) continue;
+    const kind = travelPlaceKind(name);
+    if (kind === 'Country' || kind === 'Continent') continue;
+    return displayRegionName(name);
+  }
+  for (const name of names) {
+    if (isTravelPlaceName(name)) return name;
+  }
   return value.split(',')[0]?.trim() || value.trim();
 }
 
 export function isBroadDestination(value: string | null | undefined): boolean {
   const raw = (value || '').trim();
   if (!raw) return false;
-  const name = broadPlaceName(raw);
-  if (isTravelPlaceName(name) || isTravelPlaceName(raw)) return true;
-  if (EXTRA.has(name.toLowerCase())) return true;
-  const island = lookupIslandPlace(name);
-  return Boolean(island?.dropAsStop);
+  if (isTravelPlaceName(raw)) return true;
+  return destinationMatchNames(raw).some((name) => isKnownBroadName(name));
 }
 
 /** Islands and regions need several town mixes. A country already has the pick-cities flow. */
@@ -108,13 +209,20 @@ function titleForStops(stops: string[]): string {
 }
 
 function townsForPlace(destination: string): { country: string; towns: string[] } | null {
-  const name = broadPlaceName(destination).toLowerCase();
-  if (REGION_TOWNS[name]) return REGION_TOWNS[name];
-  const island = lookupIslandPlace(name);
-  if (!island) return null;
-  const towns = stayTownsOnIsland(island.island);
-  if (towns.length < 2) return null;
-  return { country: island.country, towns };
+  const names = destinationMatchNames(destination);
+  const canonical = broadPlaceName(destination);
+  if (canonical) names.unshift(canonical);
+  for (const name of names) {
+    const key = foldPlace(name);
+    if (REGION_TOWNS[key]) return REGION_TOWNS[key];
+    if (REGION_TOWNS[name.toLowerCase()]) return REGION_TOWNS[name.toLowerCase()];
+    const island = lookupIslandPlace(name);
+    if (!island) continue;
+    const towns = stayTownsOnIsland(island.island);
+    if (towns.length < 2) continue;
+    return { country: island.country, towns };
+  }
+  return null;
 }
 
 function foldTown(value: string): string {

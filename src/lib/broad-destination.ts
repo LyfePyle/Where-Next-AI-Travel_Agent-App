@@ -294,7 +294,7 @@ export function fillRoutesForPlace(destination: string, nights = 7): BroadFillRo
   const seen = new Set<string>();
   for (let offset = 0; offset < towns.length && routes.length < 4; offset += Math.max(1, count - 1)) {
     const unique = [...new Set(rotateTowns(towns, offset, count))];
-    if (unique.length < 2) continue;
+    if (unique.length < Math.min(2, count)) continue;
     const key = unique.map((stop) => stop.toLowerCase()).sort().join('|');
     if (seen.has(key)) continue;
     seen.add(key);

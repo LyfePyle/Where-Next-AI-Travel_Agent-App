@@ -6,7 +6,7 @@ import {
   routeFitsRegion,
 } from '@/lib/broad-destination';
 import { dedupeNearDuplicateSuggestions } from '@/lib/suggestion-dedupe';
-import { splitNightsAcrossStops, stopCountRange } from '@/lib/trip-stop-scale';
+import { splitNightsAcrossStops, stopCountRange, trimStopsForNights } from '@/lib/trip-stop-scale';
 import { stayTownsOnIsland } from '@/lib/island-places';
 import { cleanCityName, stripIslandAffixes } from '@/lib/place-display-name';
 import { lookupIslandPlace } from '@/lib/island-places';
@@ -108,6 +108,12 @@ describe('trip length and region bounds', () => {
     expect(stopCountRange(20)).toEqual({ min: 3, max: 4, target: 4 });
     expect(stopCountRange(24)).toEqual({ min: 4, max: 5, target: 4 });
     expect(splitNightsAcrossStops(20, 4)).toEqual([5, 5, 5, 5]);
+    expect(splitNightsAcrossStops(20, ['Seminyak', 'Ubud', 'Amed'], 'Ubud')).toEqual([7, 7, 6]);
+    expect(splitNightsAcrossStops(5, ['Ubud', 'Canggu'], 'Ubud')).toEqual([3, 2]);
+    expect(splitNightsAcrossStops(20, ['Canggu', 'Ubud', 'Sanur', 'Nusa Lembongan'], 'Canggu')).toEqual([5, 5, 5, 5]);
+    expect(stopCountRange(5)).toEqual({ min: 2, max: 2, target: 2 });
+    expect(stopCountRange(3)).toEqual({ min: 1, max: 1, target: 1 });
+    expect(trimStopsForNights(['Ubud', 'Canggu', 'Amed', 'Sanur'], 5, 'Ubud')).toEqual(['Ubud', 'Canggu']);
   });
 
   it('keeps Swiss Alps routes out of France', () => {
@@ -160,7 +166,7 @@ describe('suggestion cards', () => {
 });
 
 describe('suggestion cache key', () => {
-  it('uses v4 so old Bali Island rows are skipped', () => {
+  it('uses v5 so old night-split rows are skipped', () => {
     const key = generateCacheKey.suggestions({
       from: 'Vancouver',
       budget: 5500,
@@ -169,6 +175,6 @@ describe('suggestion cache key', () => {
       kids: 0,
       destination: 'Bali Island, Indonesia',
     });
-    expect(key.startsWith('suggestions_v4_')).toBe(true);
+    expect(key.startsWith('suggestions_v5_')).toBe(true);
   });
 });

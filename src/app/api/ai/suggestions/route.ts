@@ -21,7 +21,7 @@ import {
 } from '@/lib/broad-destination';
 import { dedupeNearDuplicateSuggestions } from '@/lib/suggestion-dedupe';
 import { readPersistedSuggestions, writePersistedSuggestions } from '@/lib/suggestion-persist';
-import { splitNightsAcrossStops, stopCountRange } from '@/lib/trip-stop-scale';
+import { splitNightsAcrossStops, stopCountRange, trimStopsForNights } from '@/lib/trip-stop-scale';
 import { cleanCityName } from '@/lib/place-display-name';
 import {
   isStayLocalTripType,
@@ -76,9 +76,18 @@ function isBroadRoute(suggestion: any, minStops = 2): boolean {
 }
 
 function withNightsSplit(suggestion: any, nights: number): any {
-  const stops = Array.isArray(suggestion?.stops) ? suggestion.stops : [];
-  if (stops.length < 2) return suggestion;
-  return { ...suggestion, stopNights: splitNightsAcrossStops(nights, stops.length) };
+  const rawStops = Array.isArray(suggestion?.stops) ? suggestion.stops.map((stop: unknown) => String(stop || '').trim()).filter(Boolean) : [];
+  if (rawStops.length < 2) return suggestion;
+  const stops = trimStopsForNights(rawStops, nights, suggestion.city);
+  if (stops.length < 2) {
+    return {
+      ...suggestion,
+      stops,
+      city: stops[0] || suggestion.city,
+      stopNights: stops.length ? [Math.max(1, Math.round(nights) || 1)] : undefined,
+    };
+  }
+  return { ...suggestion, stops, stopNights: splitNightsAcrossStops(nights, stops, suggestion.city) };
 }
 
 function suggestionIdentity(suggestion: any): string {
@@ -459,7 +468,7 @@ Return 4 different ways to do this trip inside it. Each option is a different mi
 - destination: a short English title of that route, e.g. "Ubud, Amed, Nusa Lembongan and Canggu"
 - city: the first town, in English. Never "Pulau Bali" or the region name alone.
 - country: the country in English
-- stopNights: nights in each stop, adding up to ${prefs.tripDuration}`
+- stopNights: nights in each stop, adding up to ${prefs.tripDuration}. Split as evenly as possible, give leftover nights to the main stop, and give every stop at least 2 nights.`
     : '';
 
   const flightSystemPrompt = `You are an expert travel planner. Output ${scaleStops || isMulti ? 'exactly 4' : '2 to 4'} ${hasChosenDestination ? 'trip itinerary options' : 'travel destination suggestions'} as a JSON array.

@@ -27,9 +27,9 @@ type CostRegion =
 
 const REGION_HOTELS: Record<CostRegion, Record<StayTier, HotelBand>> = {
   indonesia: {
-    budget: { min: 22, max: 38, style: 'Budget stay', area: 'guesthouse or private room' },
-    mid: { min: 45, max: 75, style: 'Mid-range', area: 'comfortable hotel' },
-    upscale: { min: 95, max: 160, style: 'Upscale', area: 'resort or boutique' },
+    budget: { min: 45, max: 75, style: 'Budget stay', area: 'guesthouse or private room' },
+    mid: { min: 90, max: 150, style: 'Mid-range', area: 'comfortable hotel' },
+    upscale: { min: 170, max: 280, style: 'Upscale', area: 'resort or boutique' },
   },
   'central-europe': {
     budget: { min: 45, max: 70, style: 'Budget stay', area: 'hostel private room or simple hotel' },

@@ -104,31 +104,46 @@ function partnerButtons(
       flightTrip: item.flightTrip,
       returnFrom: item.returnFrom,
     };
-    return (
+    const aviasales = (showAviasales || (item.asiaRegional && travelpayoutsEnabled())) && (
+      <AffiliateLink
+        {...flightShared}
+        type="flights"
+        partner="aviasales"
+        country={destinationCountry ?? undefined}
+        className="bookings-menu-item"
+      >
+        Aviasales
+      </AffiliateLink>
+    );
+    const expedia = (
+      <AffiliateLink {...flightShared} type="flights" className="bookings-menu-item">
+        Expedia
+      </AffiliateLink>
+    );
+    return item.asiaRegional ? (
       <>
-        <AffiliateLink {...flightShared} type="flights" className="bookings-menu-item">
-          Expedia
-        </AffiliateLink>
-        {showAviasales && (
-          <AffiliateLink
-            {...flightShared}
-            type="flights"
-            partner="aviasales"
-            country={destinationCountry ?? undefined}
-            className="bookings-menu-item"
-          >
-            Aviasales
-          </AffiliateLink>
-        )}
+        {aviasales}
+        {expedia}
+      </>
+    ) : (
+      <>
+        {expedia}
+        {aviasales}
       </>
     );
   }
+  const klookFirst = item.kind === 'ferry' || item.title === 'Private driver / transfer';
   return (
     <>
+      {klookFirst && travelpayoutsEnabled() && (
+        <AffiliateLink {...shared} type="tours" partner="klook" className="bookings-menu-item">
+          Klook
+        </AffiliateLink>
+      )}
       <AffiliateLink {...shared} type="tours" partner="viator" className="bookings-menu-item">
         Viator
       </AffiliateLink>
-      {travelpayoutsEnabled() && (
+      {!klookFirst && travelpayoutsEnabled() && (
         <AffiliateLink {...shared} type="tours" partner="klook" className="bookings-menu-item">
           Klook
         </AffiliateLink>

@@ -60,12 +60,13 @@ describe('island hops', () => {
       ['Ubud', 'Nusa Lembongan', 'ferry'],
       ['Nusa Lembongan', 'Nusa Penida', 'ferry'],
       ['Nusa Penida', 'Gili Air', 'ferry'],
-      ['Gili Air', 'Labuan Bajo', 'fly'],
+      ['Gili Air', 'Bangsal', 'ferry'],
+      ['Lombok', 'Labuan Bajo', 'fly'],
       ['Labuan Bajo', 'Vancouver', 'fly'],
     ]);
     expect(context.legs[0].gateway).toBe('DPS');
-    expect(context.legs[5].gateway).toBe('LBJ');
-    expect(context.legs[5].note).toContain('LOP→LBJ');
+    expect(context.legs[6].note).toContain('LOP→LBJ');
+    expect(context.legs.some((leg) => /DPS/.test(leg.note) && /LBJ|LOP/.test(leg.note) && /Denpasar/.test(`${leg.fromLabel} ${leg.toLabel}`))).toBe(false);
     expect(airportForLabel('Gili Air')?.code).toBe('LOP');
   });
 
@@ -83,13 +84,16 @@ describe('island hops', () => {
     const titles = items.map((item) => item.title);
     expect(titles.some((title) => /buleleng/i.test(title))).toBe(false);
     expect(titles.some((title) => title === 'Rent a car' && /lembongan|penida|gili/i.test(items.find((item) => item.title === title)?.subtitle ?? ''))).toBe(false);
-    expect(titles).toContain('Fast boat');
+    expect(titles.some((title) => /fast boat/i.test(title))).toBe(true);
     expect(titles.some((title) => title.includes('Denpasar (DPS)'))).toBe(true);
-    expect(titles.some((title) => title.includes('Labuan Bajo (LBJ)') || title.includes('LOP→LBJ'))).toBe(true);
+    expect(titles.some((title) => title.includes('Labuan Bajo (LBJ)'))).toBe(true);
     const flights = items.filter((item) => item.kind === 'flights');
     expect(flights.some((item) => item.flightTrip === 'openjaw' && item.origin === 'YVR' && item.destination === 'DPS' && item.returnFrom === 'LBJ')).toBe(true);
-    expect(flights.some((item) => item.flightTrip === 'oneway' && item.origin === 'LOP' && item.destination === 'LBJ')).toBe(true);
+    expect(flights.some((item) => item.flightTrip === 'oneway' && item.origin === 'LOP' && item.destination === 'LBJ' && item.asiaRegional)).toBe(true);
+    expect(flights.some((item) => item.origin === 'LOP' && item.destination === 'DPS')).toBe(false);
+    expect(flights.some((item) => item.origin === 'DPS' && item.destination === 'LBJ')).toBe(false);
     expect(items.filter((item) => item.kind === 'ferry').every((item) => !item.href)).toBe(true);
+    expect(items.find((item) => item.kind === 'ferry' && /fast boat/i.test(item.title))?.link).toBe('tours');
   });
 
   it('uses the hotel estimate in the breakdown instead of 30 percent', () => {
@@ -103,10 +107,54 @@ describe('island hops', () => {
     expect(islandHop('Ubud, Indonesia', 'Lovina, Indonesia')).toBeNull();
   });
 
+  it('flies home from Denpasar after a boat off Nusa Penida', () => {
+    const hops = [
+      stop('seminyak', 'Seminyak', 'Indonesia', {
+        nights: 5,
+        startDate: '2027-04-01',
+        endDate: '2027-04-06',
+        lat: -8.6913,
+        lng: 115.168,
+      }),
+      stop('penida', 'Nusa Penida', 'Indonesia', {
+        nights: 5,
+        startDate: '2027-04-16',
+        endDate: '2027-04-21',
+        lat: -8.727,
+        lng: 115.544,
+      }),
+    ];
+    const context = resolveTripContext({
+      originLabel: 'Vancouver, Canada',
+      originLat: 49.28,
+      originLng: -123.12,
+      stops: hops,
+    });
+    expect(context.legs.map((leg) => [leg.fromLabel.split(',')[0], leg.toLabel.split(',')[0], leg.mode])).toEqual([
+      ['Vancouver', 'Seminyak', 'fly'],
+      ['Seminyak', 'Nusa Penida', 'ferry'],
+      ['Nusa Penida', 'Sanur', 'ferry'],
+      ['Denpasar', 'Vancouver', 'fly'],
+    ]);
+    const items = deriveBookingItems({
+      stops: hops,
+      days: [],
+      adults: 2,
+      kids: 0,
+      origin: 'Vancouver, Canada',
+      originLat: 49.28,
+      originLng: -123.12,
+    });
+    expect(items[0].kind).toBe('flights');
+    expect(items[0].subtitle).toContain('Vancouver ⇄ Denpasar (DPS)');
+    expect(items.some((item) => item.title === 'Private driver / transfer')).toBe(false);
+    expect(items.some((item) => item.kind === 'ferry' && /Sanur/.test(item.title) && item.link === 'tours')).toBe(true);
+  });
+
   it('does not fly Nusa Penida to Ubud when both ends are DPS', () => {
     expect(islandHop('Nusa Penida, Indonesia', 'Ubud, Indonesia')).toEqual({
       mode: 'ferry',
-      note: 'Fast boat, then drive',
+      note: 'Fast boat to Sanur, then drive',
     });
     const hops = [
       stop('penida', 'Nusa Penida', 'Indonesia', {
@@ -136,7 +184,7 @@ describe('island hops', () => {
           note: 'Fly into Denpasar (DPS)',
           source: 'user',
           suggestedMode: 'ferry',
-          suggestedNote: 'Fast boat, then drive',
+          suggestedNote: 'Fast boat to Sanur, then drive',
           suggestedGateway: null,
           suggestedGatewayName: null,
         },
@@ -164,7 +212,7 @@ describe('island hops', () => {
           note: 'Fly into Denpasar (DPS)',
           source: 'user',
           suggestedMode: 'ferry',
-          suggestedNote: 'Fast boat, then drive',
+          suggestedNote: 'Fast boat to Sanur, then drive',
           suggestedGateway: null,
           suggestedGatewayName: null,
         },
@@ -202,10 +250,10 @@ describe('island hops', () => {
     expect(kept[0].destination).toBe('Bali, Indonesia');
   });
 
-  it('uses an English town name without the island prefix', () => {
+  it('keeps Pulau Weh as its full name', () => {
     const fixed = applyIslandStopFixes([stop('weh', 'Pulau Weh')]);
-    expect(fixed[0].city).toBe('Weh');
-    expect(fixed[0].destination).toBe('Weh, Indonesia');
+    expect(fixed[0].city).toBe('Pulau Weh');
+    expect(fixed[0].destination).toBe('Pulau Weh, Indonesia');
   });
 
   it('turns the per-person flight band into a total for both travelers', () => {

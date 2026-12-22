@@ -58,11 +58,13 @@ describe('english place labels', () => {
     expect(cleanCityName('Pulau Bali')).toBe('Bali');
   });
 
-  it('strips Island words without renaming Rhode Island first', () => {
+  it('shortens Island words only when the short name is the same place', () => {
     expect(stripIslandAffixes('Bali Island')).toBe('Bali');
     expect(stripIslandAffixes('Island of Maui')).toBe('Maui');
-    expect(stripIslandAffixes('Hawaiian Islands')).toBe('Hawaiian');
+    expect(stripIslandAffixes('Hawaiian Islands')).toBe('Hawaiian Islands');
+    expect(stripIslandAffixes('Vancouver Island')).toBe('Vancouver Island');
     expect(lookupIslandPlace('Bali Island, Indonesia')?.city).toBe('Bali');
+    expect(needsTownMixes('Vancouver Island, British Columbia, Canada')).toBe(false);
   });
 });
 
@@ -170,7 +172,7 @@ describe('suggestion cards', () => {
 });
 
 describe('suggestion cache key', () => {
-  it('uses v6 so old even night-split rows are skipped', () => {
+  it('uses v9 so old suggestion rows without city previews are skipped', () => {
     const key = generateCacheKey.suggestions({
       from: 'Vancouver',
       budget: 5500,
@@ -179,6 +181,6 @@ describe('suggestion cache key', () => {
       kids: 0,
       destination: 'Bali Island, Indonesia',
     });
-    expect(key.startsWith('suggestions_v6_')).toBe(true);
+    expect(key.startsWith('suggestions_v9_')).toBe(true);
   });
 });

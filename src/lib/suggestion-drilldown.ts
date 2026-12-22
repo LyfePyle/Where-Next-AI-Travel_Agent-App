@@ -14,6 +14,7 @@ import {
 } from '@/lib/trip-stops';
 import type { TripStop } from '@/types/trip';
 import type { TripSuggestion } from '@/hooks/useStreamingSuggestions';
+import { hotelBandForPlace } from '@/lib/budget-fit';
 
 export type DrillDownMode = 'multi-country' | 'single-country';
 
@@ -149,14 +150,35 @@ function cityNamesFromContext(
 function previewForCity(
   previews: StopPreview[] | undefined,
   cityName: string,
-  index: number
+  index: number,
+  country?: string
 ): StopPreview | undefined {
-  if (!previews?.length) return undefined;
+  const fallback = (): StopPreview => ({
+    destination: cityName,
+    description: `${cityName} is one of the stops on this route.`,
+    highlights: [`${cityName} highlights`, 'Local food', 'Getting around'],
+    hotelBand: hotelBandForPlace([cityName, country].filter(Boolean).join(', '), 'mid'),
+  });
+  const priced = (band: StopPreview['hotelBand'] | undefined) => {
+    const expected = fallback().hotelBand;
+    if (!band || !expected) return expected;
+    if (band.style && expected.style && band.style !== expected.style) return expected;
+    if (band.max <= 75 && expected.min >= 90) return expected;
+    return band;
+  };
+  if (!previews?.length) return fallback();
   const norm = cityName.toLowerCase().trim();
-  return (
+  const matched =
     previews.find((p) => p.destination.toLowerCase().trim() === norm) ??
-    previews[index]
-  );
+    previews.find((p) => p.destination.toLowerCase().includes(norm));
+  if (!matched) return fallback();
+  return {
+    ...fallback(),
+    ...matched,
+    hotelBand: priced(matched.hotelBand),
+    highlights: matched.highlights?.length ? matched.highlights : fallback().highlights,
+    description: matched.description || fallback().description,
+  };
 }
 
 /**
@@ -297,7 +319,7 @@ export function enrichGroupsWithPreviews(
       const cityName = stop.city || stop.destination.split(',')[0].trim();
       cities.push({
         ...stop,
-        preview: previewForCity(previews, cityName, idx),
+        preview: previewForCity(previews, cityName, idx, stop.country),
       });
       idx++;
     }
@@ -305,12 +327,36 @@ export function enrichGroupsWithPreviews(
   return cities;
 }
 
+function previewsFromSuggestions(suggestions: TripSuggestion[], primary: TripSuggestion | null): StopPreview[] {
+  const rows: StopPreview[] = [...(primary?.stopPreviews ?? [])];
+  for (const suggestion of suggestions) {
+    for (const preview of suggestion.stopPreviews ?? []) rows.push(preview);
+    const stops = suggestion.stops ?? [];
+    for (const stop of stops) {
+      const city = stop.trim();
+      if (!city) continue;
+      if (rows.some((row) => row.destination.toLowerCase().trim() === city.toLowerCase())) continue;
+      rows.push({
+        destination: city,
+        description: `${city} is one of the stops on this route.`,
+        highlights: [`${city} highlights`, 'Local food', 'Getting around'],
+        hotelBand: {
+          ...hotelBandForPlace([city, suggestion.country].filter(Boolean).join(', '), 'mid'),
+          area: city,
+        },
+      });
+    }
+  }
+  return rows;
+}
+
 export function citiesForGroups(
   groups: CountryStopGroup[],
   primary: TripSuggestion | null,
-  reasons?: Record<string, string>
+  reasons?: Record<string, string>,
+  suggestions: TripSuggestion[] = []
 ): Map<string, DrillDownCity[]> {
-  const previews = primary?.stopPreviews;
+  const previews = previewsFromSuggestions(suggestions, primary);
   const map = new Map<string, DrillDownCity[]>();
   let idx = 0;
   for (const group of groups) {
@@ -319,9 +365,11 @@ export function citiesForGroups(
       const reason = reasons?.[stop.id]?.trim();
       const city: DrillDownCity = {
         ...stop,
-        preview: reason
-          ? { destination: cityName, description: reason }
-          : previewForCity(previews, cityName, idx),
+        preview: (() => {
+          const preview = previewForCity(previews, cityName, idx, stop.country);
+          if (!reason || !preview) return preview;
+          return { ...preview, description: reason || preview.description };
+        })(),
       };
       idx++;
       return city;

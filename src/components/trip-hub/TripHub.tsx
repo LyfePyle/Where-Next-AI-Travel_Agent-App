@@ -33,6 +33,7 @@ import BudgetFitBanner from '@/components/trip-hub/BudgetFitBanner';
 import { forgetStops, rememberedStops, rememberStops, stopsFingerprint } from '@/lib/remember-stops';
 import TripGettingThere from '@/components/trip-hub/TripGettingThere';
 import { legWithMode, resolveTripContext, type HomePlace, type TravelMode, type TripContext } from '@/lib/trip-context';
+import { flyHomeAirportCity } from '@/lib/island-places';
 import { flyHomeNote, returnCityFromTrip } from '@/lib/return-city';
 import { useTripEditState } from '@/components/trip-hub/useTripEditState';
 import type { ChatMessageRow } from '@/app/api/trips/[id]/chat/route';
@@ -863,9 +864,18 @@ function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoEx
                 saving={travelSaving}
                 onOrigin={changeTravelOrigin}
                 onMode={changeTravelMode}
-                returnFrom={returnFrom?.city || stops[stops.length - 1]?.city || ''}
+                returnFrom={flyHomeAirportCity(returnFrom?.city || stops[stops.length - 1]?.city || '')}
                 returnNote={flyHomeNote(
-                  returnFrom,
+                  returnFrom
+                    ? { ...returnFrom, city: flyHomeAirportCity(returnFrom.city) }
+                    : stops[stops.length - 1]
+                      ? {
+                          city: flyHomeAirportCity(stops[stops.length - 1].city || stops[stops.length - 1].destination),
+                          country: stops[stops.length - 1].country || '',
+                          lat: null,
+                          lng: null,
+                        }
+                      : null,
                   stops[stops.length - 1]?.city
                 )}
                 onReturnFrom={(place) => {

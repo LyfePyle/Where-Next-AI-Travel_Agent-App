@@ -9,28 +9,58 @@ import { foldCountryKey } from '@/lib/english-country';
 const VIBE_PREFIX =
   /^(coastal|cultural|mountain|island|quiet|serene|hidden|romantic|local)\s+(escape|gem|break|retreat|getaway|adventure)\s+/i;
 
+/**
+ * Short names that mean the same island. Every other Island / Isla name stays
+ * whole, so Vancouver Island is not rewritten as Vancouver.
+ */
+const SHORT_ISLAND_NAMES: Record<string, string> = {
+  bali: 'Bali',
+  lombok: 'Lombok',
+  phuket: 'Phuket',
+  maui: 'Maui',
+  'koh samui': 'Koh Samui',
+  'ko samui': 'Koh Samui',
+  sicily: 'Sicily',
+  sicilia: 'Sicily',
+};
+
+function foldIslandKey(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/** Bali, Lombok, Phuket, Maui, Koh Samui, or Sicily when the short name is the same place. */
+export function shortIslandName(raw: string): string | null {
+  const folded = foldIslandKey(raw);
+  if (!folded) return null;
+  if (SHORT_ISLAND_NAMES[folded]) return SHORT_ISLAND_NAMES[folded];
+  const withoutPrefix = folded
+    .replace(/^(the )?(pulau|isla|ilha|ile|island of|islands of)\s+/, '')
+    .trim();
+  const withoutSuffix = withoutPrefix.replace(/\s+islands?$/, '').trim();
+  return SHORT_ISLAND_NAMES[withoutSuffix] ?? null;
+}
+
 export function cleanCityName(raw: string): string {
   let name = raw.trim().replace(VIBE_PREFIX, '');
-  name = name.replace(/^(pulau|isla|ilha|île|ile)\s+/i, '');
   name = name.replace(/\s+(city\s+municipality|municipality)$/i, '').trim();
-  name = name.replace(/^(pulau|isla|ilha|île|ile)\s+/i, '').trim();
   if (/^(ko|koh)\s+lanta(\s+(noi|yai))?$/i.test(name)) return 'Koh Lanta';
-  return name;
+  return shortIslandName(name) ?? name;
 }
 
 /**
- * "Bali Island", "Island of Maui", and "Hawaiian Islands" name the place
- * without the Island word. The full name is tried first, so Rhode Island stays.
+ * Shorten Island / Isla wording only when the short name is the same place.
+ * "Bali Island" becomes Bali. "Vancouver Island" stays Vancouver Island.
  */
 export function stripIslandAffixes(raw: string): string {
   const name = raw.trim();
   if (!name) return name;
-  const withoutPrefix = name.replace(/^(the\s+)?islands?\s+of\s+/i, '').trim();
-  const withoutSuffix = withoutPrefix.replace(/\s+islands?$/i, '').trim();
-  return withoutSuffix || name;
+  return shortIslandName(name) ?? name;
 }
-
-const KEEP_ISLAND_IN_NAME = new Set(['rhode island', 'long island']);
 
 /** Traveler-facing place label: Pulau Bali and Bali Island both become Bali. */
 export function cleanPlaceLabel(raw: string): string {
@@ -45,9 +75,7 @@ export function cleanPlaceLabel(raw: string): string {
   }
   const parts = trimmed.split(',').map((part) => part.trim()).filter(Boolean);
   if (!parts.length) return trimmed;
-  const head = cleanCityName(parts[0]);
-  const folded = head.toLowerCase();
-  parts[0] = KEEP_ISLAND_IN_NAME.has(folded) ? head : stripIslandAffixes(head) || head;
+  parts[0] = cleanCityName(parts[0]) || parts[0];
   return parts.join(', ');
 }
 

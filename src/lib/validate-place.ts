@@ -3,7 +3,7 @@
  */
 
 import { parseDestinationParts } from '@/lib/parse-destination';
-import { chooseDisplayCity, geocodeQueryForCity } from '@/lib/place-display-name';
+import { chooseDisplayCity, cleanPlaceLabel, geocodeQueryForCity } from '@/lib/place-display-name';
 import {
   ambiguousCityDefaultCountry,
   disambiguatedCountry,
@@ -129,7 +129,7 @@ export async function validatePlace(
   place: string,
   country: string
 ): Promise<ValidatePlaceResult> {
-  const city = place.trim();
+  const city = cleanPlaceLabel(place.trim());
   const countryName = country.trim();
   if (!city || !countryName) {
     return { ok: false, error: 'Place and country are required.' };
@@ -162,7 +162,7 @@ export async function validatePlace(
 export async function validateDestinationInput(
   destination: string
 ): Promise<ValidatePlaceResult> {
-  const trimmed = destination.trim();
+  const trimmed = cleanPlaceLabel(destination.trim());
   if (!trimmed) {
     return { ok: false, error: 'Enter a destination.' };
   }

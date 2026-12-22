@@ -110,6 +110,71 @@ export function airportNameForCode(code: string): string | null {
   return hit?.airportName ?? null;
 }
 
+const BOAT_ISLANDS = new Set(['penida', 'lembongan', 'gili-air', 'gili-trawangan', 'gili-meno', 'bunaken']);
+
+export interface IslandGateway {
+  port: string;
+  portLabel: string;
+  airportCity: string;
+  airportCode: string;
+  airportLabel: string;
+}
+
+/** Islands with no airport of their own. Fly from the mainland airport after the boat. */
+export function islandGateway(label: string): IslandGateway | null {
+  const place = lookupIslandPlace(label);
+  if (!place || !BOAT_ISLANDS.has(place.island) || !place.airport || !place.airportName) return null;
+  if (place.island === 'penida' || place.island === 'lembongan') {
+    return {
+      port: 'Sanur',
+      portLabel: 'Sanur, Indonesia',
+      airportCity: 'Denpasar',
+      airportCode: 'DPS',
+      airportLabel: 'Denpasar, Indonesia',
+    };
+  }
+  if (place.island.startsWith('gili')) {
+    return {
+      port: 'Bangsal',
+      portLabel: 'Bangsal, Indonesia',
+      airportCity: 'Lombok',
+      airportCode: 'LOP',
+      airportLabel: 'Lombok, Indonesia',
+    };
+  }
+  return {
+    port: 'Manado',
+    portLabel: 'Manado, Indonesia',
+    airportCity: 'Manado',
+    airportCode: 'MDC',
+    airportLabel: 'Manado, Indonesia',
+  };
+}
+
+/** City you actually fly home from. Nusa Penida becomes Denpasar. */
+export function flyHomeAirportCity(label: string | null | undefined): string {
+  const raw = (label ?? '').trim();
+  if (!raw) return '';
+  const gate = islandGateway(raw);
+  if (gate) return gate.airportCity;
+  const airport = airportForLabel(raw);
+  const city = raw.split(',')[0]?.trim() || raw;
+  if (airport?.name && fold(airport.name) !== fold(city)) return airport.name;
+  return city;
+}
+
+function boatNote(fromLabel: string, toLabel: string): string {
+  const fromGate = islandGateway(fromLabel);
+  const toGate = islandGateway(toLabel);
+  if (toGate && !fromGate) {
+    const fromCity = fold(cleanCityName(fromLabel.split(',')[0] ?? fromLabel));
+    if (fromCity === fold(toGate.port)) return `Fast boat from ${toGate.port}`;
+    return `Drive to ${toGate.port}, then fast boat`;
+  }
+  if (fromGate && !toGate) return `Fast boat to ${fromGate.port}, then drive`;
+  return 'Fast boat';
+}
+
 export type WaterHop =
   | { mode: 'ferry'; note: string }
   | { mode: 'fly'; note: string; gateway: string | null; gatewayName: string | null };
@@ -127,18 +192,17 @@ export function islandHop(fromLabel: string, toLabel: string): WaterHop | null {
   const to = lookupIslandPlace(toLabel);
   if (!from || !to || from.island === to.island) return null;
   if (from.airport && to.airport && from.airport === to.airport) {
-    return { mode: 'ferry', note: 'Fast boat, then drive' };
+    return { mode: 'ferry', note: boatNote(fromLabel, toLabel) };
   }
   const km = distanceKm({ lat: from.lat, lon: from.lng }, { lat: to.lat, lon: to.lng });
-  if (km <= WATER_FLY_KM) return { mode: 'ferry', note: 'Fast boat' };
+  if (km <= WATER_FLY_KM) return { mode: 'ferry', note: boatNote(fromLabel, toLabel) };
   const gateway = to.airport;
   const gatewayName = to.airportName;
-  const note =
-    from.airport && gateway
-      ? `Fly ${from.airport}→${gateway}`
-      : gateway
-        ? `Fly into ${gatewayName ?? gateway} (${gateway})`
-        : 'Fly. Change this if a boat is the real way.';
+  const note = from.airport && gateway
+    ? `Fly ${from.airport}→${gateway}`
+    : gateway
+      ? `Fly into ${gatewayName ?? gateway} (${gateway})`
+      : 'Fly. Change this if a boat is the real way.';
   return { mode: 'fly', note, gateway, gatewayName };
 }
 

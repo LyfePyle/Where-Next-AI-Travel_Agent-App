@@ -183,6 +183,9 @@ export default function TripGettingThere({
                     </select>
                   </label>
                 </div>
+                {leg.note && (
+                  <p style={{ margin: '6px 0 0', fontSize: 13, color: '#57534E' }}>{leg.note}</p>
+                )}
               </li>
             ))}
           </ul>

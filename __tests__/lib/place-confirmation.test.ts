@@ -169,6 +169,30 @@ describe('stopFromPickedSuggestion', () => {
     expect(stopAfterDestinationEdit(picked, picked.destination).lat).toBe(15.66);
   });
 
+  it('saves Bali when confirmation returns Bali Island', () => {
+    const next = applyConfirmedPlace(stop('Bali Island, Indonesia'), {
+      place: 'Bali Island',
+      name: 'Bali Island',
+      country: 'Indonesia',
+      lat: -8.34,
+      lng: 115.09,
+    });
+    expect(next.city).toBe('Bali');
+    expect(next.destination).toBe('Bali, Indonesia');
+  });
+
+  it('keeps Vancouver Island when confirmation returns that name', () => {
+    const next = applyConfirmedPlace(stop('Vancouver Island, British Columbia, Canada'), {
+      place: 'Vancouver Island',
+      name: 'Vancouver Island',
+      country: 'Canada',
+      lat: 49.65,
+      lng: -125.45,
+    });
+    expect(next.city).toBe('Vancouver Island');
+    expect(next.destination).toBe('Vancouver Island, Canada');
+  });
+
   it('does not store coordinates from a non-storable row', () => {
     const saved = stopFromPickedSuggestion(stop('van'), {
       label: 'Vancouver, British Columbia, Canada',

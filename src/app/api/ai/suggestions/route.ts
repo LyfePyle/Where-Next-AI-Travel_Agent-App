@@ -436,7 +436,7 @@ TRIP TYPE: ${prefs.tripType === 'multi-country' ? 'Multi-country/region' : 'Mult
 - city = first or main city; country = main country or region name for multi-country
 - Include a "stops" array: ordered list of city names, e.g. ["Paris", "Lyon", "Nice"]
 - estimatedTotal and bands = for the ENTIRE multi-stop trip; description/whyItFits = describe the itinerary as a whole.
-- Include "stopPreviews": array with one object per city in "stops", each with destination (city name), description (max 100 chars, unique to that city), highlights (3 items specific to that city), hotelBand {min,max,style,area} for that city.`
+- Include "stopPreviews": array with one object per city in "stops", each with destination (city name), description (max 100 chars, unique to that city), highlights (3 items specific to that city), hotelBand {min,max,style,area} for that city. Do not copy the itinerary description or the same highlights onto every city.`
     : '';
 
   const destinationInstruction = hasChosenDestination
@@ -468,7 +468,8 @@ Return 4 different ways to do this trip inside it. Each option is a different mi
 - destination: a short English title of that route, e.g. "Ubud, Amed, Nusa Lembongan and Canggu"
 - city: the first town, in English. Never "Pulau Bali" or the region name alone.
 - country: the country in English
-- stopNights: nights in each stop, adding up to ${prefs.tripDuration}. Give culture bases and islands 5-6 nights, short beach towns 3-4 nights, and every stop at least 2 nights.`
+- stopNights: nights in each stop, adding up to ${prefs.tripDuration}. Give culture bases and islands 5-6 nights, short beach towns 3-4 nights, and every stop at least 2 nights.
+- stopPreviews: one object per stop, with destination (the town name), description (max 100 chars, unique to that town), highlights (3 items specific to that town), and hotelBand {min,max,style,area}. Do not copy the route description or the same highlights onto every town.`
     : '';
 
   const flightSystemPrompt = `You are an expert travel planner. Output ${scaleStops || isMulti ? 'exactly 4' : '2 to 4'} ${hasChosenDestination ? 'trip itinerary options' : 'travel destination suggestions'} as a JSON array.
@@ -490,7 +491,7 @@ ${cityInstruction}
 ${broadInstruction}
 
 Output ONLY a raw JSON array of ${scaleStops || isMulti ? '4' : '2 to 4'} objects — no wrapper, no markdown, no explanation.
-Each object must have: id, destination, country, city, fitScore, description, weather{temp,condition,icon}, crowdLevel, seasonality, estimatedTotal, flightBand{min,max}, hotelBand{min,max,style,area}, highlights, whyItFits, itineraryTeaser (array of 2-3 day-preview strings)${isMulti || scaleStops ? ', stops (array of English town names), stopNights (array of nights per stop)' : ''}`;
+Each object must have: id, destination, country, city, fitScore, description, weather{temp,condition,icon}, crowdLevel, seasonality, estimatedTotal, flightBand{min,max}, hotelBand{min,max,style,area}, highlights, whyItFits, itineraryTeaser (array of 2-3 day-preview strings)${isMulti || scaleStops ? ', stops (array of English town names), stopNights (array of nights per stop), stopPreviews (one unique preview per stop)' : ''}`;
 
   const systemPrompt = stayLocalRange
     ? stayLocalSystemPrompt(stayLocalRange, prefs.from)
@@ -542,7 +543,7 @@ Each object must have: id, destination, country, city, fitScore, description, we
         const aiStream = await openai!.chat.completions.create({
           model: 'gpt-4o-mini',
           temperature: skipCache ? 0.85 : 0.7,
-          max_tokens: stayLocalRange ? 3200 : scaleStops ? 3200 : 2200,
+          max_tokens: stayLocalRange ? 3200 : scaleStops ? 4500 : 2200,
           stream: true,
           messages: [
             { role: 'system', content: systemPrompt },

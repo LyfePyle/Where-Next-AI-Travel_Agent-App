@@ -26,6 +26,7 @@ interface SuggestionsDrillDownProps {
   mode: DrillDownMode;
   countryGroups: CountryStopGroup[];
   primarySuggestion: TripSuggestion | null;
+  suggestions?: TripSuggestion[];
   compareSummary: CompareSummary | null;
   activeLane: string | null;
   selectedCityIds: Set<string>;
@@ -144,6 +145,7 @@ export default function SuggestionsDrillDown({
   mode,
   countryGroups,
   primarySuggestion,
+  suggestions = [],
   compareSummary,
   activeLane,
   selectedCityIds,
@@ -164,8 +166,8 @@ export default function SuggestionsDrillDown({
   onAddOwn,
 }: SuggestionsDrillDownProps) {
   const citiesByCountry = useMemo(
-    () => citiesForGroups(countryGroups, primarySuggestion, cityReasons),
-    [countryGroups, primarySuggestion, cityReasons]
+    () => citiesForGroups(countryGroups, primarySuggestion, cityReasons, suggestions),
+    [countryGroups, primarySuggestion, cityReasons, suggestions]
   );
 
   const selectionPreview = useMemo(
@@ -261,6 +263,7 @@ export default function SuggestionsDrillDown({
               city={city}
               selected={selectedCityIds.has(city.id)}
               onToggle={() => onToggleCity(city.id)}
+              loading={citiesBusy}
             />
           ))}
         </div>
@@ -292,6 +295,7 @@ export default function SuggestionsDrillDown({
               city={city}
               selected={selectedCityIds.has(city.id)}
               onToggle={() => onToggleCity(city.id)}
+              loading={citiesBusy}
             />
           ))}
         </div>

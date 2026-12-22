@@ -5,6 +5,7 @@
 
 import { englishCountryName, foldCountryKey } from '@/lib/english-country';
 import { kmBetween } from '@/lib/geocode-itinerary-block';
+import { islandGateway, lookupIslandPlace } from '@/lib/island-places';
 
 export type RouteCity = {
   id: string;
@@ -75,6 +76,21 @@ export function arrivalGateway(country: string | undefined): Gateway | null {
   return gatewayByCountry.get(key) ?? null;
 }
 
+const BALI_GATEWAY: Gateway = { city: 'Denpasar', lat: -8.7482, lng: 115.1672, aliases: ['Bali'] };
+
+/** Bali-only Indonesia trips arrive in Denpasar. A Jakarta stop still starts in Jakarta. */
+function arrivalForStops(stops: RouteCity[], country: string): Gateway | null {
+  const gateway = arrivalGateway(country);
+  if (foldCountryKey(englishCountryName(country) || country) !== 'indonesia') return gateway;
+  const names = stops.map((stop) => placeKey(cityName(stop)));
+  if (names.some((name) => name === 'jakarta')) return gateway;
+  const baliArea = stops.every((stop) => {
+    const place = lookupIslandPlace(cityName(stop));
+    return Boolean(place && ['bali', 'penida', 'lembongan', 'lombok', 'gili-air', 'gili-trawangan', 'gili-meno', 'flores'].includes(place.island));
+  });
+  return baliArea ? BALI_GATEWAY : gateway;
+}
+
 function placeKey(name: string): string {
   return foldCountryKey(name).replace(/^(koh|ko|pulau)\s+/, '');
 }
@@ -132,7 +148,7 @@ export function orderCitiesByRoute<T extends RouteCity>(stops: T[]): T[] {
   if (stops.length < 2) return numbered(stops);
 
   const country = dominantCountry(stops);
-  const gateway = arrivalGateway(country);
+  const gateway = arrivalForStops(stops, country);
   const located: Array<{ stop: T; lat: number; lng: number; index: number }> = [];
   const missing: T[] = [];
   stops.forEach((stop, index) => {
@@ -179,7 +195,24 @@ export function orderCitiesByRoute<T extends RouteCity>(stops: T[]): T[] {
     route.push(pool.splice(best, 1)[0]);
   }
 
-  return numbered([...route.map((item) => item.stop), ...missing]);
+  return numbered(finishIslandRoute([...route.map((item) => item.stop), ...missing]));
+}
+
+/** Keep the first stop, put an island with no airport last, and the boat port just before it. */
+function finishIslandRoute<T extends RouteCity>(stops: T[]): T[] {
+  if (stops.length < 3) return stops;
+  const islandIndex = stops.findIndex((stop, index) => index > 0 && islandGateway(cityName(stop)));
+  if (islandIndex < 0) return stops;
+  const island = stops[islandIndex];
+  const withoutIsland = stops.filter((_, index) => index !== islandIndex);
+  const gate = islandGateway(cityName(island));
+  const portIndex = gate
+    ? withoutIsland.findIndex((stop) => placeKey(cityName(stop)) === placeKey(gate.port))
+    : -1;
+  if (portIndex < 0) return [...withoutIsland, island];
+  const port = withoutIsland[portIndex];
+  const rest = withoutIsland.filter((_, index) => index !== portIndex);
+  return [...rest, port, island];
 }
 
 /** Keep a dragged order. Cities added later go on the end. */

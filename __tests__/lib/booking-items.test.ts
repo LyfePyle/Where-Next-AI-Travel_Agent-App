@@ -307,8 +307,8 @@ describe('booking rows', () => {
     expect(flights[0].returnFrom).toBe('VIE');
     expect(flights[0].startDate).toBe('2027-09-17');
     expect(flights[0].endDate).toBe('2027-10-15');
-    expect(flights[0].subtitle).toContain('Vancouver → Budapest');
-    expect(flights[0].subtitle).toContain('Vienna → Vancouver');
+    expect(flights[0].subtitle).toContain('Vancouver → Budapest (BUD)');
+    expect(flights[0].subtitle).toContain('Vienna (VIE) → Vancouver');
     expect(flights.every((row) => row.subtitle.includes('Change this'))).toBe(false);
     expect(rows.filter((row) => row.kind === 'car')).toHaveLength(0);
 

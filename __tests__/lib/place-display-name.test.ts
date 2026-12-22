@@ -1,5 +1,11 @@
 import { applyConfirmedPlace } from '@/lib/place-confirmation';
-import { cleanCityName, cleanPlaceLabel, geocodeQueryForCity } from '@/lib/place-display-name';
+import {
+  chooseDisplayCity,
+  cleanCityName,
+  cleanPlaceLabel,
+  geocodeQueryForCity,
+  stripIslandAffixes,
+} from '@/lib/place-display-name';
 import type { TripStop } from '@/types/trip';
 
 function stop(city: string): TripStop {
@@ -25,7 +31,36 @@ describe('clean place names', () => {
   it('shows Bali Island and Pulau Bali as Bali', () => {
     expect(cleanPlaceLabel('Bali Island, Indonesia')).toBe('Bali, Indonesia');
     expect(cleanPlaceLabel('Pulau Bali, Indonesia')).toBe('Bali, Indonesia');
+    expect(cleanPlaceLabel('Island of Maui, Hawaii, United States')).toBe('Maui, Hawaii, United States');
+    expect(cleanPlaceLabel('Phuket Island, Thailand')).toBe('Phuket, Thailand');
+    expect(cleanPlaceLabel('Koh Samui Island, Thailand')).toBe('Koh Samui, Thailand');
+    expect(cleanPlaceLabel('Sicily Island, Italy')).toBe('Sicily, Italy');
+    expect(cleanPlaceLabel('Lombok Island, Indonesia')).toBe('Lombok, Indonesia');
+  });
+
+  it('keeps island names that are not the same place as the short name', () => {
+    expect(cleanPlaceLabel('Vancouver Island, British Columbia, Canada')).toBe(
+      'Vancouver Island, British Columbia, Canada'
+    );
+    expect(cleanPlaceLabel('Vancouver Island, BC')).toBe('Vancouver Island, BC');
+    expect(cleanPlaceLabel('Prince Edward Island')).toBe('Prince Edward Island');
+    expect(cleanPlaceLabel('Easter Island, Chile')).toBe('Easter Island, Chile');
+    expect(cleanPlaceLabel('Cook Islands')).toBe('Cook Islands');
+    expect(cleanPlaceLabel('Canary Islands')).toBe('Canary Islands');
+    expect(cleanPlaceLabel('Faroe Islands')).toBe('Faroe Islands');
+    expect(cleanPlaceLabel('Salt Spring Island')).toBe('Salt Spring Island');
+    expect(cleanPlaceLabel('Isla Mujeres')).toBe('Isla Mujeres');
     expect(cleanPlaceLabel('Rhode Island, USA')).toBe('Rhode Island, USA');
+    expect(stripIslandAffixes('Vancouver Island')).toBe('Vancouver Island');
+    expect(cleanCityName('Isla Mujeres')).toBe('Isla Mujeres');
+    expect(geocodeQueryForCity('Vancouver Island')).toBe('Vancouver Island');
+    expect(geocodeQueryForCity('Bali Island')).toBe('Bali');
+  });
+
+  it('shows Bali when the geocoder returns Bali Island', () => {
+    expect(chooseDisplayCity('Bali Island', 'Bali Island')).toBe('Bali');
+    expect(chooseDisplayCity('Bali', 'Bali Island')).toBe('Bali');
+    expect(chooseDisplayCity('Vancouver Island', 'Vancouver Island')).toBe('Vancouver Island');
   });
 
 

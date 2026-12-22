@@ -77,4 +77,25 @@ describe('city route order', () => {
     expect(built?.map((stop) => stop.city)).toEqual(['Bangkok', 'Krabi', 'Koh Lanta']);
     expect(built?.map((stop) => stop.nights)).toEqual([5, 5, 4]);
   });
+
+  it('orders Bali stops so the boat port sits just before Nusa Penida', () => {
+    const bali = (id: string, name: string, lat: number, lng: number): TripStop => ({
+      id,
+      city: name,
+      country: 'Indonesia',
+      destination: `${name}, Indonesia`,
+      startDate: '',
+      endDate: '',
+      order: 0,
+      lat,
+      lng,
+    });
+    const route = orderCitiesByRoute([
+      bali('sanur', 'Sanur', -8.708, 115.263),
+      bali('penida', 'Nusa Penida', -8.727, 115.544),
+      bali('seminyak', 'Seminyak', -8.6913, 115.168),
+      bali('ubud', 'Ubud', -8.5069, 115.2625),
+    ]);
+    expect(route.map((stop) => stop.city)).toEqual(['Seminyak', 'Ubud', 'Sanur', 'Nusa Penida']);
+  });
 });

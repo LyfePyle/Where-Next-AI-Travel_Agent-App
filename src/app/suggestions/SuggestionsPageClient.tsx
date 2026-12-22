@@ -8,7 +8,7 @@ import { useToast, ToastContainer } from '@/hooks/useToast';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { stopsFromSearchParams, tripDestinationSummary, type TripStop } from '@/types/trip';
 import { distributeStops } from '@/lib/stop-parser';
-import { serializeStopsForDb, titleFromCountries, attachSuggestionPlaceToStops, groupStopsByCountry } from '@/lib/trip-stops';
+import { serializeStopsForDb, attachSuggestionPlaceToStops, groupStopsByCountry } from '@/lib/trip-stops';
 import CompareSummaryBlock from '@/components/suggestions/CompareSummaryBlock';
 import SuggestionsDrillDown from '@/components/suggestions/SuggestionsDrillDown';
 import {
@@ -41,6 +41,61 @@ import {
   parseFlexibleMonths,
 } from '@/lib/date-range';
 import { formatGroundTravel, parseLocalRange } from '@/lib/stay-local';
+import { planCostBreakdown } from '@/lib/budget-fit';
+import { cleanPlaceLabel } from '@/lib/place-display-name';
+function searchedTripTitle(destination: string): string {
+  const cleaned = cleanPlaceLabel(destination);
+  const head = cleaned.split(',')[0]?.trim() || cleaned.trim();
+  return head ? `${head} Trip` : 'Your Trip';
+}
+
+function suggestionPlanStops(
+  suggestion: TripSuggestion,
+  startDate: string,
+  tripNights: number
+): TripStop[] {
+  const names = suggestion.stops?.length
+    ? suggestion.stops
+    : [suggestion.city || suggestion.destination.split(',')[0]?.trim() || suggestion.destination];
+  const nightsList =
+    suggestion.stopNights?.length === names.length
+      ? suggestion.stopNights
+      : names.map(() => Math.max(1, Math.round(tripNights / names.length)));
+  let cursor = startDate;
+  return names.map((name, index) => {
+    const nights = Math.max(1, nightsList[index] || 1);
+    const start = cursor;
+    const endDate = start
+      ? new Date(Date.parse(`${start}T12:00:00Z`) + nights * 86_400_000).toISOString().slice(0, 10)
+      : '';
+    cursor = endDate;
+    return {
+      id: `plan-${index}`,
+      city: name,
+      country: suggestion.country,
+      destination: suggestion.country ? `${name}, ${suggestion.country}` : name,
+      startDate: start,
+      endDate,
+      nights,
+    };
+  });
+}
+
+function suggestionPlanTotal(
+  suggestion: TripSuggestion,
+  travelers: number,
+  origin: string,
+  startDate: string,
+  tripNights: number
+): number {
+  const stops = suggestionPlanStops(suggestion, startDate, tripNights);
+  return planCostBreakdown({
+    stops,
+    travelers,
+    origin,
+  }).total;
+}
+
 function getItineraryTeaser(suggestion: TripSuggestion): string[] {
   if (Array.isArray(suggestion.itineraryTeaser) && suggestion.itineraryTeaser.length) {
     return suggestion.itineraryTeaser.filter(Boolean).slice(0, 3);
@@ -120,10 +175,11 @@ function SuggestionsContent({
   const hasAdults = searchParams.has('adults');
   const hasKids = searchParams.has('kids');
 
-  const destination =
+  const rawDestination =
     stops.length > 0
       ? stops.map((s) => s.destination.trim()).filter(Boolean).join(' → ')
       : searchParams.get('destination') || '';
+  const destination = rawDestination ? cleanPlaceLabel(rawDestination) : '';
 
   const from = searchParams.get('from') || 'Vancouver';
   const startDate = searchParams.get('startDate') || '';
@@ -369,16 +425,17 @@ function SuggestionsContent({
       return;
     }
 
-    const countryTitle = titleFromCountries(serialized);
     const destination = tripDestinationSummary(serialized);
-    const title = `${countryTitle} Trip`;
+    const title = searchedTripTitle(searchParams.get('destination') || destination);
     const suggestionPayload = suggestionPayloadForSelection(primarySuggestion, serialized);
 
     const saveBody = {
       destination,
       title,
       budgetAmount: tripBudget,
-      estimatedCost: primarySuggestion?.estimatedTotal ?? tripBudget,
+      estimatedCost: primarySuggestion
+        ? suggestionPlanTotal(primarySuggestion, adults + kids, from, startDate, tripDuration)
+        : tripBudget,
       reason: primarySuggestion?.whyItFits,
       fitScore: primarySuggestion?.fitScore,
       bestTime: primarySuggestion?.seasonality,
@@ -1050,6 +1107,7 @@ function SuggestionsContent({
             mode={drillDownView.mode}
             countryGroups={countryGroups}
             primarySuggestion={primarySuggestion}
+            suggestions={suggestions}
             compareSummary={compareSummary}
             activeLane={activeLane}
             selectedCityIds={selectedCityIds}
@@ -1132,14 +1190,22 @@ function SuggestionsContent({
                       {suggestion.fitScore}/100 Fit
                     </div>
                     <div className="text-2xl font-black text-ink">
-                      {formatMoney(suggestion.estimatedTotal, suggestion.currency ?? 'USD')}
+                      {formatMoney(
+                        suggestionPlanTotal(suggestion, travelerCount, from, startDate, tripDuration),
+                        suggestion.currency ?? 'USD'
+                      )}
                     </div>
                     <div className="text-xs text-muted font-medium">
-                      est. total{travelerCount > 1 ? ` (${travelerCount} travellers)` : ''}
+                      flights + stays + daily{travelerCount > 1 ? ` (${travelerCount} travellers)` : ''}
                     </div>
                     {travelerCount > 1 && (
                       <div className="text-xs text-muted mt-1 font-medium">
-                        {formatMoney(Math.round(suggestion.estimatedTotal / travelerCount), suggestion.currency ?? 'USD')} per person
+                        {formatMoney(
+                          Math.round(
+                            suggestionPlanTotal(suggestion, travelerCount, from, startDate, tripDuration) / travelerCount
+                          ),
+                          suggestion.currency ?? 'USD'
+                        )} per person
                       </div>
                     )}
                     <p className="text-[10px] text-muted mt-1 max-w-[140px] ml-auto leading-tight">
@@ -1333,8 +1399,15 @@ function SuggestionsContent({
                         );
                         const saveBody = {
                           destination: suggestion.destination,
+                          title: searchedTripTitle(searchParams.get('destination') || suggestion.destination),
                           budgetAmount: tripBudget,
-                          estimatedCost: suggestion.estimatedTotal,
+                          estimatedCost: suggestionPlanTotal(
+                            suggestion,
+                            adults + kids,
+                            from,
+                            startDate || '',
+                            tripDuration
+                          ),
                           reason: suggestion.whyItFits,
                           fitScore: suggestion.fitScore,
                           bestTime: suggestion.seasonality,

@@ -7,7 +7,7 @@
  */
 
 import { englishCountryName, englishPlaceLabel } from '@/lib/english-country';
-import { airportForLabel, islandHop, sameIslandAirport } from '@/lib/island-places';
+import { airportForLabel, islandGateway, islandHop, sameIslandAirport } from '@/lib/island-places';
 import { countryKey } from '@/lib/stay-local';
 import { continentOfPlace, groundLegIsImpossible, shortRailHop } from '@/lib/travel-reach';
 import type { TripStop } from '@/types/trip';
@@ -446,7 +446,49 @@ export function suggestTripLegs(input: {
     const suggested = suggestBetween(from.label, to.label, legId(from.id, to.id));
     legs.push(withReachableMode(suggested, from, to));
   }
-  return legs;
+  return legs.flatMap(expandIslandFlight);
+}
+
+/** A flight that starts or ends on an island with no airport goes boat, then fly. */
+function expandIslandFlight(leg: TripLeg): TripLeg[] {
+  if (leg.mode !== 'fly') return [leg];
+  const fromGate = islandGateway(leg.fromLabel);
+  const toGate = islandGateway(leg.toLabel);
+  if (fromGate && !toGate) {
+    const [fromId, toId] = leg.id.split('→');
+    const portId = `port:${fromId || 'home'}`;
+    const toCode = airportForLabel(leg.toLabel)?.code || leg.gateway;
+    return [
+      blankLeg(`${fromId}→${portId}`, leg.fromLabel, fromGate.portLabel, 'ferry', `Fast boat to ${fromGate.port}`, null, null),
+      blankLeg(
+        `${portId}→${toId}`,
+        fromGate.airportLabel,
+        leg.toLabel,
+        'fly',
+        toCode ? `Fly ${fromGate.airportCode}→${toCode}` : `Fly from ${fromGate.airportCity} (${fromGate.airportCode})`,
+        toCode,
+        airportForLabel(leg.toLabel)?.name || leg.gatewayName
+      ),
+    ];
+  }
+  if (toGate && !fromGate) {
+    const [fromId, toId] = leg.id.split('→');
+    const portId = `port:${toId || 'home'}`;
+    const fromCode = airportForLabel(leg.fromLabel)?.code;
+    return [
+      blankLeg(
+        `${fromId}→${portId}`,
+        leg.fromLabel,
+        toGate.airportLabel,
+        'fly',
+        fromCode ? `Fly ${fromCode}→${toGate.airportCode}` : `Fly into ${toGate.airportCity} (${toGate.airportCode})`,
+        toGate.airportCode,
+        toGate.airportCity
+      ),
+      blankLeg(`${portId}→${toId}`, toGate.portLabel, leg.toLabel, 'ferry', `Fast boat from ${toGate.port}`, null, null),
+    ];
+  }
+  return [leg];
 }
 
 function isMode(value: unknown): value is TravelMode {
@@ -506,6 +548,7 @@ export function mergeLegOverrides(
     if (previous.mode === 'fly' && sameIslandAirport(leg.fromLabel, leg.toLabel)) {
       return groundInsteadOfSameAirportFlight(leg);
     }
+    if (previous.mode === leg.suggestedMode) return leg;
     return {
       ...leg,
       mode: previous.mode,

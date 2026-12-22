@@ -40,13 +40,16 @@ describe('budget fit', () => {
   ];
 
   it('uses destination hotel tiers instead of a fixed central range', () => {
+    expect(hotelBandForPlace('Ubud, Indonesia', 'budget')).toEqual(
+      expect.objectContaining({ min: 45, max: 75, style: 'Budget stay' })
+    );
     expect(hotelBandForPlace('Ubud, Indonesia', 'mid')).toEqual(
-      expect.objectContaining({ min: 45, max: 75 })
+      expect.objectContaining({ min: 90, max: 150, style: 'Mid-range' })
     );
     expect(hotelBandForPlace('Budapest, Hungary', 'mid')).toEqual(
       expect.objectContaining({ min: 90, max: 140 })
     );
-    expect(hotelBandForPlace('Ubud, Indonesia', 'budget').max).toBeLessThan(50);
+    expect(hotelBandForPlace('Ubud, Indonesia', 'budget').style).toBe('Budget stay');
   });
 
   it('adds flights, stays, and daily costs for the whole party', () => {
@@ -152,8 +155,8 @@ describe('budget fit', () => {
       [stop('u', 'Ubud, Indonesia', 4, '2027-05-20', 'Indonesia')],
       'mid'
     ) as { stopPreviews: Array<{ hotelBand: { min: number; max: number } }> };
-    expect(fitted.stopPreviews[0].hotelBand.min).toBe(45);
-    expect(fitted.stopPreviews[0].hotelBand.max).toBe(75);
+    expect(fitted.stopPreviews[0].hotelBand.min).toBe(90);
+    expect(fitted.stopPreviews[0].hotelBand.max).toBe(150);
   });
 
   it('keeps a party flight total from being doubled', () => {
@@ -179,6 +182,7 @@ describe('budget fit', () => {
       stops,
       'mid'
     )));
-    expect(breakdown.stays).toBeLessThan(900);
+    expect(breakdown.stays).toBe(1200);
+    expect(breakdown.stays).toBeLessThan(1350);
   });
 });

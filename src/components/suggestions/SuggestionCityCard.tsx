@@ -6,12 +6,14 @@ interface SuggestionCityCardProps {
   city: DrillDownCity;
   selected: boolean;
   onToggle: () => void;
+  loading?: boolean;
 }
 
 export default function SuggestionCityCard({
   city,
   selected,
   onToggle,
+  loading = false,
 }: SuggestionCityCardProps) {
   const displayName = city.city || city.destination.split(',')[0].trim();
   const country = city.country;
@@ -66,15 +68,24 @@ export default function SuggestionCityCard({
           </div>
         )}
 
-        {preview?.hotelBand && (
+            {preview?.hotelBand && (
           <div className="mt-3 bg-cream p-2 rounded-xl text-xs">
             <span className="text-muted">🏨 </span>
             <span className="font-semibold text-ink">
               ${preview.hotelBand.min}–${preview.hotelBand.max}/night
             </span>
+            {preview.hotelBand.style && (
+              <span className="text-muted ml-1">• {preview.hotelBand.style}</span>
+            )}
             {preview.hotelBand.area && (
               <span className="text-muted ml-1">• {preview.hotelBand.area}</span>
             )}
+          </div>
+        )}
+        {(loading || !preview) && !preview?.description && (
+          <div className="mt-3 space-y-2" aria-hidden="true">
+            <div className="h-3 rounded bg-cream" />
+            <div className="h-3 w-2/3 rounded bg-cream" />
           </div>
         )}
       </div>

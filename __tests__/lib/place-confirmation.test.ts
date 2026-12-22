@@ -62,7 +62,7 @@ describe('gateForValidation', () => {
     expect(gate.type).toBe('edit');
     if (gate.type === 'edit') {
       expect(gate.message).toContain('ziploite');
-      expect(gate.message.toLowerCase()).toContain('edit');
+      expect(gate.message).toContain('Try a city or town');
     }
   });
 });

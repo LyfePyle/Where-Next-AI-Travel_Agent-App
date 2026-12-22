@@ -35,7 +35,7 @@ export type BroadFillRoute = {
   stops: string[];
 };
 
-const REGION_TOWNS: Record<string, { country: string; towns: string[] }> = {
+const REGION_TOWNS: Record<string, { country: string; countries?: string[]; towns: string[] }> = {
   bali: {
     country: 'Indonesia',
     towns: [
@@ -80,6 +80,11 @@ const REGION_TOWNS: Record<string, { country: string; towns: string[] }> = {
     country: 'Italy',
     towns: ['Positano', 'Amalfi', 'Ravello', 'Sorrento', 'Capri'],
   },
+  patagonia: {
+    country: 'Argentina',
+    countries: ['Argentina', 'Chile'],
+    towns: ['El Calafate', 'El Chaltén', 'Bariloche', 'Puerto Natales', 'Punta Arenas'],
+  },
   thailand: {
     country: 'Thailand',
     towns: ['Bangkok', 'Chiang Mai', 'Phuket', 'Krabi', 'Koh Lanta'],
@@ -116,6 +121,7 @@ const DISPLAY_NAMES: Record<string, string> = {
   toscana: 'Tuscany',
   'swiss alps': 'Swiss Alps',
   'amalfi coast': 'Amalfi Coast',
+  patagonia: 'Patagonia',
   phuket: 'Phuket',
   maui: 'Maui',
   'koh samui': 'Koh Samui',
@@ -208,7 +214,15 @@ function titleForStops(stops: string[]): string {
   return `${stops.slice(0, -1).join(', ')} and ${stops[stops.length - 1]}`;
 }
 
-function townsForPlace(destination: string): { country: string; towns: string[] } | null {
+export function listedTownsForPlace(
+  destination: string
+): { country: string; countries?: string[]; towns: string[] } | null {
+  return townsForPlace(destination);
+}
+
+function townsForPlace(
+  destination: string
+): { country: string; countries?: string[]; towns: string[] } | null {
   const names = destinationMatchNames(destination);
   const canonical = broadPlaceName(destination);
   if (canonical) names.unshift(canonical);
@@ -255,7 +269,8 @@ export function stopFitsRegion(destination: string, stop: string, country?: stri
   });
   if (!allowed) return false;
   if (!country?.trim()) return true;
-  return foldTown(country) === foldTown(listed.country);
+  const allowedCountries = listed.countries?.length ? listed.countries : [listed.country];
+  return allowedCountries.some((name) => foldTown(country) === foldTown(name));
 }
 
 export function routeFitsRegion(

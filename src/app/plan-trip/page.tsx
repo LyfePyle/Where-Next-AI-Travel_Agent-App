@@ -13,6 +13,7 @@ import type { PlaceSuggestion } from '@/lib/place-suggest';
 import type { HomePlace } from '@/lib/trip-context';
 import StopsBuilder, { makeEmptyStop } from '@/components/StopsBuilder';
 import { cleanDestinationText, isRegionDestination } from '@/lib/home-trip-hints';
+import { regionTownsFor } from '@/lib/region-places';
 import { parsePlanTripSearchParams } from '@/lib/plan-trip-params';
 import { appendDateSearchParams, type AppliedDates, type FlexibleLength } from '@/lib/date-range';
 import DateRangePicker from '@/components/DateRangePicker';
@@ -35,6 +36,7 @@ type ConfirmGate = {
   label: string;
   message: string;
   candidates: ValidatedPlace[];
+  region?: boolean;
 };
 
 const VIBES = [
@@ -99,6 +101,7 @@ export default function PlanTripPage() {
   const [originError, setOriginError] = useState('');
   const [placeGate, setPlaceGate] = useState<ConfirmGate | null>(null);
   const pendingStopsRef = useRef<TripStop[] | null>(null);
+  const acceptedRegions = useRef(new Set<string>());
   const [multiStops, setMultiStops] = useState<TripStop[]>(() => [
     makeEmptyStop(0),
     makeEmptyStop(4),
@@ -262,13 +265,19 @@ export default function PlanTripPage() {
       destination: cleanDestinationText(stop.destination),
     }));
     for (const stop of next) {
-      if (stopAlreadyConfirmed(stop) || isRegionDestination(stop.destination)) continue;
+      if (stopAlreadyConfirmed(stop)) continue;
+      if (acceptedRegions.current.has(stop.destination.trim().toLowerCase())) continue;
+      if (isRegionDestination(stop.destination) && !regionTownsFor(stop.destination)) continue;
       const res = await fetch('/api/places/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ destination: stop.destination }),
       });
       const data = (await res.json().catch(() => ({}))) as PlaceValidationBody;
+      if (data.region && data.ok) {
+        acceptedRegions.current.add(stop.destination.trim().toLowerCase());
+        continue;
+      }
       const gate = gateForValidation(data, stop.destination);
       if (gate.type === 'confident') {
         Object.assign(stop, applyConfirmedPlace(stop, gate.place));
@@ -282,8 +291,11 @@ export default function PlanTripPage() {
             kind: 'choose',
             stopId: stop.id,
             label: stop.destination,
-            message: 'Is this the place you meant?',
+            message: data.region
+              ? `${stop.destination} covers a few towns. Pick one, or plan the whole area.`
+              : 'Is this the place you meant?',
             candidates: gate.candidates,
+            region: Boolean(data.region),
           },
         };
       }
@@ -980,9 +992,7 @@ export default function PlanTripPage() {
               }}
             >
               <p style={{ margin: 0, fontSize: 15, fontWeight: 600, color: '#92400E' }}>
-                {placeGate.kind === 'choose'
-                  ? 'Is this the place you meant?'
-                  : placeGate.message}
+                {placeGate.kind === 'choose' ? placeGate.message : placeGate.message}
               </p>
               {placeGate.kind === 'choose' && (
                 <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--wn-muted)' }}>
@@ -1009,6 +1019,30 @@ export default function PlanTripPage() {
                       {candidate.place}, {candidate.country}
                     </button>
                   ))}
+                  {placeGate.region && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        acceptedRegions.current.add(placeGate.label.trim().toLowerCase());
+                        const pending = pendingStopsRef.current ?? [];
+                        setSubmitting(true);
+                        setPlaceGate(null);
+                        void continueWith(pending);
+                      }}
+                      style={{
+                        textAlign: 'left',
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        border: '1px solid var(--wn-ink)',
+                        background: 'var(--wn-ink)',
+                        color: '#fff',
+                        cursor: 'pointer',
+                        fontFamily: 'inherit',
+                      }}
+                    >
+                      Plan the whole area
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() =>
@@ -1016,7 +1050,9 @@ export default function PlanTripPage() {
                         kind: 'edit',
                         stopId: placeGate.stopId,
                         label: placeGate.label,
-                        message: `None of these match "${placeGate.label}". Edit the name and try again.`,
+                        message: placeGate.region
+                          ? `Pick a town in ${placeGate.label}, or plan the whole area.`
+                          : `None of these match "${placeGate.label}". Edit the name and try again.`,
                         candidates: [],
                       })
                     }

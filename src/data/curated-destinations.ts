@@ -2,6 +2,16 @@
  * Static curated homepage destinations — generated once, no per-visit AI cost.
  * Matches the shape used on AI suggestion cards (highlights + itineraryTeaser + vibes).
  */
+import { datesFromTripDuration } from '@/lib/plan-trip-params';
+
+export interface CuratedStop {
+  name: string;
+  country: string;
+  nights: number;
+  lat: number;
+  lng: number;
+}
+
 export interface CuratedDestination {
   id: string;
   destination: string;
@@ -12,6 +22,8 @@ export interface CuratedDestination {
   itineraryTeaser: string[];
   /** Values must match plan-trip VIBES (e.g. nature, adventure). */
   vibes: string[];
+  /** Exact towns for a region pick, so Plan Trip does not geocode the region name. */
+  stops?: CuratedStop[];
 }
 
 export const CURATED_DESTINATIONS: CuratedDestination[] = [
@@ -28,6 +40,11 @@ export const CURATED_DESTINATIONS: CuratedDestination[] = [
       'Day 3: Zermatt village stroll & cable car',
     ],
     vibes: ['nature', 'adventure', 'hiking'],
+    stops: [
+      { name: 'Lucerne', country: 'Switzerland', nights: 5, lat: 47.0502, lng: 8.3093 },
+      { name: 'Interlaken', country: 'Switzerland', nights: 5, lat: 46.6863, lng: 7.8632 },
+      { name: 'Zermatt', country: 'Switzerland', nights: 4, lat: 46.0207, lng: 7.7491 },
+    ],
   },
   {
     id: 'bali',
@@ -115,9 +132,52 @@ export const CURATED_DESTINATIONS: CuratedDestination[] = [
   },
 ];
 
-export function planTripHref(dest: CuratedDestination): string {
+function addUtcDays(iso: string, days: number): string {
+  const date = new Date(`${iso}T12:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Places this card asks Plan Trip to use, in order. */
+export function curatedPlaceNames(dest: CuratedDestination): string[] {
+  if (dest.stops && dest.stops.length >= 2) {
+    return dest.stops.map((stop) => `${stop.name}, ${stop.country}`);
+  }
+  return [dest.destination];
+}
+
+export function planTripHref(dest: CuratedDestination, now: Date = new Date()): string {
   const params = new URLSearchParams();
-  params.set('destination', dest.destination);
+  if (dest.stops && dest.stops.length >= 2) {
+    const nights = dest.stops.reduce((sum, stop) => sum + stop.nights, 0);
+    const { startDate } = datesFromTripDuration(nights, now);
+    let cursor = startDate;
+    const stops = dest.stops.map((stop, index) => {
+      const start = cursor;
+      const end = addUtcDays(cursor, stop.nights);
+      cursor = end;
+      return {
+        id: `stop-${index}`,
+        destination: `${stop.name}, ${stop.country}`,
+        city: stop.name,
+        country: stop.country,
+        lat: stop.lat,
+        lng: stop.lng,
+        startDate: start,
+        endDate: end,
+      };
+    });
+    params.set('tripType', 'multi');
+    params.set('tripDuration', String(nights));
+    params.set('numberOfStops', String(stops.length));
+    params.set('destination', dest.stops.map((stop) => stop.name).join(' → '));
+    params.set('startDate', startDate);
+    params.set('endDate', cursor);
+    params.set('stops', JSON.stringify(stops));
+  } else {
+    params.set('destination', dest.destination);
+    params.set('tripType', 'single');
+  }
   if (dest.vibes.length) {
     params.set('vibes', dest.vibes.join(','));
   }

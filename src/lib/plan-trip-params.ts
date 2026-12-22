@@ -23,7 +23,16 @@ export type PlanTripPrefill = {
   numberOfStops?: number;
   adults?: number;
   kids?: number;
-  stops?: { id: string; destination: string; startDate: string; endDate: string }[];
+  stops?: {
+    id: string;
+    destination: string;
+    startDate: string;
+    endDate: string;
+    city?: string;
+    country?: string;
+    lat?: number;
+    lng?: number;
+  }[];
   localRange?: 'in-town' | 'day' | 'weekend';
 };
 
@@ -165,7 +174,16 @@ export function parsePlanTripSearchParams(
 
 function parseNamedStopsParam(
   raw: string | null
-): { id: string; destination: string; startDate: string; endDate: string }[] {
+): {
+  id: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  city?: string;
+  country?: string;
+  lat?: number;
+  lng?: number;
+}[] {
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw) as unknown;
@@ -176,14 +194,28 @@ function parseNamedStopsParam(
         const s = item as Record<string, unknown>;
         const destination = typeof s.destination === 'string' ? cleanPlaceLabel(s.destination) : '';
         if (!destination) return null;
-        return {
+        const stop: {
+          id: string;
+          destination: string;
+          startDate: string;
+          endDate: string;
+          city?: string;
+          country?: string;
+          lat?: number;
+          lng?: number;
+        } = {
           id: typeof s.id === 'string' && s.id ? s.id : `stop-${i}`,
           destination,
           startDate: typeof s.startDate === 'string' ? s.startDate : '',
           endDate: typeof s.endDate === 'string' ? s.endDate : '',
         };
+        if (typeof s.city === 'string' && s.city.trim()) stop.city = cleanPlaceLabel(s.city);
+        if (typeof s.country === 'string' && s.country.trim()) stop.country = s.country.trim();
+        if (typeof s.lat === 'number' && Number.isFinite(s.lat)) stop.lat = s.lat;
+        if (typeof s.lng === 'number' && Number.isFinite(s.lng)) stop.lng = s.lng;
+        return stop;
       })
-      .filter((s): s is { id: string; destination: string; startDate: string; endDate: string } => s != null)
+      .filter((s): s is NonNullable<typeof s> => s != null)
       .slice(0, MAX_STOPS);
   } catch {
     return [];

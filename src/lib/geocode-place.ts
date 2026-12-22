@@ -12,6 +12,7 @@ import {
 import { englishCountryName } from '@/lib/english-country';
 import { geocodeQueryForCity } from '@/lib/place-display-name';
 import { isZooOrGarden } from '@/lib/place-suggest';
+import { isGeographicRegion } from '@/lib/region-places';
 
 export interface GeocodeResult {
   name: string;
@@ -133,6 +134,7 @@ interface NominatimRow {
   place_rank?: number;
   class?: string;
   type?: string;
+  addresstype?: string;
   importance?: number;
   namedetails?: Record<string, string>;
   address?: {
@@ -719,6 +721,37 @@ function mergeCandidates(lists: PlaceCandidate[][]): PlaceCandidate[] {
     }
   }
   return [...merged.values()].sort((a, b) => b.score - a.score);
+}
+
+/** True when Nominatim's best hit is an area (range, coast, state), not a town. */
+export async function nominatimLooksLikeRegion(place: string): Promise<boolean> {
+  const query = place.trim();
+  if (!query) return false;
+  const url = `${NOMINATIM_BASE}?q=${encodeURIComponent(query)}&format=json&limit=5&addressdetails=1&accept-language=en`;
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': NOMINATIM_USER_AGENT, 'Accept-Language': 'en' },
+      next: { revalidate: 86400 },
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as NominatimRow[];
+    if (!Array.isArray(data) || data.length === 0) return false;
+    const top = data[0];
+    const addressType = (top.addresstype || '').toLowerCase();
+    if (['city', 'town', 'village', 'municipality', 'hamlet'].includes(addressType)) {
+      return false;
+    }
+    const cityLike = data.some(
+      (row) =>
+        isSettlementRow(row) &&
+        ['city', 'town', 'village', 'municipality'].includes((row.type || '').toLowerCase()) &&
+        namesMatch(query, row.name || '')
+    );
+    if (cityLike) return false;
+    return isGeographicRegion(top);
+  } catch {
+    return false;
+  }
 }
 
 /** Search geocoders and merge ranked place candidates (for bare-city disambiguation). */

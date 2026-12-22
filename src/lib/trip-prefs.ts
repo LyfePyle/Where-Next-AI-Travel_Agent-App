@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cleanPlaceLabel } from '@/lib/place-display-name';
 
 /**
  * Single source of truth for trip preferences schema
@@ -85,6 +86,11 @@ export function normalizePrefs(p: TripPrefs) {
     additionalDetails: p.additionalDetails ?? null,
     tripType,
     numberOfStops,
+    destination: p.destination ? cleanPlaceLabel(p.destination) : p.destination,
+    stops: p.stops?.map((stop) => ({
+      ...stop,
+      destination: cleanPlaceLabel(stop.destination),
+    })),
   };
 }
 

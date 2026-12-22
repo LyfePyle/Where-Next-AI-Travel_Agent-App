@@ -6,6 +6,7 @@ import type { ValidatedPlace } from '@/lib/validate-place';
 export type PlaceValidationBody = {
   ok?: boolean;
   ambiguous?: boolean;
+  region?: boolean;
   error?: string;
   validated?: ValidatedPlace;
   candidates?: ValidatedPlace[];
@@ -46,14 +47,15 @@ export function gateForValidation(
   if (result.ok && result.validated && Number.isFinite(result.validated.lat)) {
     return { type: 'confident', place: result.validated };
   }
-  const candidates = (result.candidates ?? []).filter((c) => Number.isFinite(c.lat)).slice(0, 3);
+  const limit = result.region ? 4 : 3;
+  const candidates = (result.candidates ?? []).filter((c) => Number.isFinite(c.lat)).slice(0, limit);
   if (result.ambiguous && candidates.length > 0) {
     return { type: 'choose', candidates };
   }
   const label = typedName.trim() || 'that place';
   return {
     type: 'edit',
-    message: `We couldn't find "${label}". Edit the name and try again.`,
+    message: `We couldn't find "${label}". Try a city or town, e.g. Interlaken.`,
   };
 }
 

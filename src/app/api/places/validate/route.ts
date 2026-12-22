@@ -32,18 +32,22 @@ export async function POST(req: NextRequest) {
       : await validatePlace(body.place!, body.country!);
 
     if (!result.ok) {
+      if (result.region && !result.candidates?.length) {
+        return NextResponse.json({ ok: true, region: true });
+      }
       return NextResponse.json(
         {
           ok: false,
           error: result.error,
           ambiguous: result.ambiguous ?? false,
+          region: result.region ?? false,
           candidates: result.candidates,
         },
         { status: result.ambiguous ? 409 : 400 }
       );
     }
 
-    return NextResponse.json({ ok: true, validated: result.validated });
+    return NextResponse.json({ ok: true, validated: result.validated, region: result.region ?? false });
   } catch (err) {
     if (err instanceof z.ZodError) {
       return NextResponse.json({ ok: false, error: 'Invalid input' }, { status: 400 });

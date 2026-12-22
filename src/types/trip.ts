@@ -5,6 +5,8 @@
  * Both the plan-trip form and TripDetailsAlacarte use these.
  */
 
+import { cleanPlaceLabel } from '@/lib/place-display-name';
+
 export interface TripStop {
   /** Unique key for React list rendering */
   id: string;
@@ -118,12 +120,18 @@ export function stopsFromSearchParams(searchParams: URLSearchParams): TripStop[]
   if (raw) {
     try {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map((stop) =>
+          stop && typeof stop === 'object' && typeof stop.destination === 'string'
+            ? { ...stop, destination: cleanPlaceLabel(stop.destination) }
+            : stop
+        );
+      }
     } catch {}
   }
 
   // Legacy fallback
-  const destination = searchParams.get('destination') ?? '';
+  const destination = cleanPlaceLabel(searchParams.get('destination') ?? '');
   const startDate = searchParams.get('startDate') ?? '';
   const endDate = searchParams.get('endDate') ?? '';
   if (destination || startDate) {

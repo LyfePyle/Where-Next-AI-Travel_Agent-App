@@ -11,10 +11,13 @@ import {
 } from '@/lib/geocode-disambiguation';
 import {
   distanceKm,
+  nominatimLooksLikeRegion,
   searchPlaceCandidates,
   type PlaceCandidate,
   resolvePlace,
 } from '@/lib/geocode-place';
+import { regionTownsFor } from '@/lib/region-places';
+import { isTravelPlaceName } from '@/lib/travel-places';
 
 export interface ValidatedPlace {
   /** City name, plus region when several places in one country matched. */
@@ -29,9 +32,27 @@ export interface ValidatedPlace {
 }
 
 export type ValidatePlaceResult =
-  | { ok: true; validated: ValidatedPlace }
-  | { ok: false; error: string; ambiguous?: false; candidates?: undefined }
-  | { ok: false; error: string; ambiguous: true; candidates: ValidatedPlace[] };
+  | { ok: true; validated: ValidatedPlace; region?: boolean }
+  | { ok: false; error: string; ambiguous?: false; region?: false; candidates?: undefined }
+  | { ok: false; error: string; ambiguous: true; region?: false; candidates: ValidatedPlace[] }
+  | { ok: false; error: string; region: true; ambiguous: true; candidates: ValidatedPlace[] }
+  | { ok: false; error: string; region: true; ambiguous: false; candidates?: undefined };
+
+const UNKNOWN_PLACE_HINT = 'Try a city or town, e.g. Interlaken.';
+
+function unknownPlaceError(name: string): string {
+  return `We couldn't find "${name}". ${UNKNOWN_PLACE_HINT}`;
+}
+
+function regionChoice(name: string, towns: ValidatedPlace[]): ValidatePlaceResult {
+  return {
+    ok: false,
+    region: true,
+    ambiguous: true,
+    candidates: towns,
+    error: `"${name}" covers a few towns. Pick one, or plan the whole area.`,
+  };
+}
 
 const CONFIDENT_SCORE_GAP = 80;
 const CLOSE_SCORE_MARGIN = 40;
@@ -140,7 +161,7 @@ export async function validatePlace(
   if (!resolved) {
     return {
       ok: false,
-      error: `Could not find "${city}, ${countryName}" — please check the spelling or be more specific.`,
+      error: unknownPlaceError(`${city}, ${countryName}`),
     };
   }
 
@@ -167,9 +188,28 @@ export async function validateDestinationInput(
     return { ok: false, error: 'Enter a destination.' };
   }
 
+  const knownTowns = regionTownsFor(trimmed);
+  if (knownTowns) {
+    return regionChoice(trimmed.split(',')[0]?.trim() || trimmed, knownTowns);
+  }
+
   const { city, country } = parseDestinationParts(trimmed);
   if (!city) {
     return { ok: false, error: 'Enter a destination.' };
+  }
+
+  const cityTowns = regionTownsFor(city);
+  if (cityTowns) {
+    return regionChoice(city, cityTowns);
+  }
+
+  if (isTravelPlaceName(trimmed) || isTravelPlaceName(city)) {
+    return {
+      ok: false,
+      region: true,
+      ambiguous: false,
+      error: `"${city}" is a region.`,
+    };
   }
 
   if (country) {
@@ -204,8 +244,19 @@ export async function validateDestinationInput(
     };
   }
 
+  if (await nominatimLooksLikeRegion(city)) {
+    const towns = regionTownsFor(city);
+    if (towns?.length) return regionChoice(city, towns);
+    return {
+      ok: false,
+      region: true,
+      ambiguous: false,
+      error: `"${city}" is a region.`,
+    };
+  }
+
   return {
     ok: false,
-    error: `Could not find "${city}" — try adding a country (e.g. "${city}, Germany").`,
+    error: unknownPlaceError(city),
   };
 }

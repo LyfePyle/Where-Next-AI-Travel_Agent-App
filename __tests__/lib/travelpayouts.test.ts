@@ -112,6 +112,20 @@ describe('travelpayouts links', () => {
     })).toEqual({ params: 'YVR1607ZRH24072', dated: true });
     expect(aviasalesParams({
       originCode: 'YVR',
+      destinationCode: 'OSA',
+      departDate: '2027-06-01',
+      returnDate: '2027-06-08',
+      adults: 2,
+    })).toEqual({ params: 'YVR0106OSA08062', dated: true });
+    expect(aviasalesParams({
+      originCode: 'YVR',
+      destinationCode: 'REK',
+      departDate: '2027-06-01',
+      returnDate: '2027-06-08',
+      adults: 2,
+    })).toEqual({ params: 'YVR0106REK08062', dated: true });
+    expect(aviasalesParams({
+      originCode: 'YVR',
       destinationCode: 'BUD',
       departDate: '2027-09-17',
       returnDate: '2027-09-17',
@@ -135,6 +149,12 @@ describe('travelpayouts links', () => {
     expect(pickFlightableCode('London', 'GB', CITIES, null).code).toBe('LON');
     expect(pickFlightableCode('Nowhere', null, CITIES, { lat: 0, lon: 0 }).code).toBeNull();
     expect(countryNameToIso('Switzerland')).toBe('CH');
+    expect(countryNameToIso('France')).toBe('FR');
+    expect(countryNameToIso('United Kingdom')).toBe('GB');
+    expect(countryNameToIso('UK')).toBe('GB');
+    expect(countryNameToIso('USA')).toBe('US');
+    expect(countryNameToIso('United States')).toBe('US');
+    expect(countryNameToIso('Turkey')).toBe('TR');
   });
 
   it('skips an eSIM for a stay-local trip in the home country', () => {

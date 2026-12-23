@@ -33,6 +33,7 @@ import BudgetFitBanner from '@/components/trip-hub/BudgetFitBanner';
 import { forgetStops, rememberedStops, rememberStops, stopsFingerprint } from '@/lib/remember-stops';
 import TripGettingThere from '@/components/trip-hub/TripGettingThere';
 import { legWithMode, resolveTripContext, type HomePlace, type TravelMode, type TripContext } from '@/lib/trip-context';
+import { installFlightableCities, type FlightableCity } from '@/lib/nearest-airport';
 import { flyHomeAirportCity } from '@/lib/island-places';
 import { flyHomeNote, returnCityFromTrip } from '@/lib/return-city';
 import { useTripEditState } from '@/components/trip-hub/useTripEditState';
@@ -93,6 +94,7 @@ interface TripHubProps {
   chatMessages?: ChatMessageRow[];
   undoAvailable?: boolean;
   undoExpiresAt?: string | null;
+  flightableCities?: FlightableCity[];
 }
 
 function fmt(d: string, opts?: Intl.DateTimeFormatOptions) {
@@ -133,7 +135,14 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'budget', label: 'Budget' },
 ];
 
-function TripHubContent({ trip, chatMessages = [], undoAvailable = false, undoExpiresAt = null }: TripHubProps) {
+function TripHubContent({
+  trip,
+  chatMessages = [],
+  undoAvailable = false,
+  undoExpiresAt = null,
+  flightableCities,
+}: TripHubProps) {
+  if (flightableCities?.length) installFlightableCities(flightableCities);
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toasts, addToast, removeToast } = useToast();

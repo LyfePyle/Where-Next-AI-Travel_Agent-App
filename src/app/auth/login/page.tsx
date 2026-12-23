@@ -9,6 +9,7 @@ import { createClient } from '@/utils/supabase/client';
 import { SIGN_IN_INCOMPLETE_MESSAGE } from '@/lib/auth-return';
 import {
   destinationAfterPendingSave,
+  getPendingTripSave,
   resumePendingTripSaveOnce,
 } from '@/lib/pending-trip-save';
 
@@ -54,6 +55,10 @@ export default function LoginPage() {
     const pendingDest = destinationAfterPendingSave(pendingResult);
     if (pendingDest) {
       window.location.assign(pendingDest);
+      return;
+    }
+    if (pendingResult.status === 'duplicate') {
+      window.location.assign(getPendingTripSave()?.returnPath || getPostLoginPath(window.location.search));
       return;
     }
     window.location.assign(getPostLoginPath(window.location.search));

@@ -17,7 +17,7 @@
 
 import { analyticsOptInGranted } from '@/lib/analytics-consent';
 import { CJ_BOOKING_UK, CJ_CARLA, CJ_WORLD_NOMADS, cjDeepLink, cjPublisherId } from '@/lib/cj';
-import { knownAirportCode } from '@/lib/flight-airports';
+import { expediaAirportCode, knownAirportCode } from '@/lib/flight-airports';
 import { airaloLink, klookLink } from '@/lib/travelpayouts';
 
 const IDS = {
@@ -161,7 +161,11 @@ export function bookingHotelLink(
 }
 
 function flightAirport(label: string, fallback: string): string {
-  return knownAirportCode(label) || label.trim() || fallback;
+  const known = knownAirportCode(label);
+  if (known) return expediaAirportCode(known);
+  const raw = label.trim().toUpperCase();
+  if (/^[A-Z]{3}$/.test(raw)) return expediaAirportCode(raw);
+  return fallback;
 }
 
 function expediaLeg(from: string, to: string, date: string): string {
@@ -182,10 +186,17 @@ export function expediaFlightLink(
   returnDate = '',
   adults = 1
 ): AffiliateLink {
-  const to = flightAirport(dest, dest.trim().split(',')[0]?.trim() || dest.trim());
-  const from = flightAirport(origin, origin.trim() || 'YVR');
-  if (!to) {
-    return expediaLink('flights', `Flights to ${dest}`, '✈️', expediaFallbackUrl());
+  const to = flightAirport(dest, '');
+  const from = flightAirport(origin, '');
+  if (!to || !from) {
+    const params: Record<string, string | undefined> = {
+      'flight-type': 'on',
+      mode: 'search',
+      passengers: `adults:${adults || 1},children:0,infantinlap:Y`,
+    };
+    if (isIsoDate(departDate)) params.starDate = departDate;
+    if (isIsoDate(returnDate) && returnDate !== departDate) params.endDate = returnDate;
+    return expediaLink('flights', `Flights to ${dest}`, '✈️', expediaSearchUrl('/Flights-Search', params));
   }
 
   const roundtrip = isIsoDate(returnDate) && returnDate !== departDate;
@@ -218,8 +229,9 @@ export function expediaOpenJawFlightLink(
   adults = 1
 ): AffiliateLink {
   const from = flightAirport(home, 'YVR');
-  const into = flightAirport(arrive, arrive);
-  const out = flightAirport(leave, leave);
+  const into = flightAirport(arrive, '');
+  const out = flightAirport(leave, '');
+  if (!into || !out) return expediaFlightLink(home, arrive || leave, departDate, returnDate, adults);
   const params: Record<string, string | undefined> = {
     'flight-type': 'on',
     mode: 'search',

@@ -5,8 +5,6 @@ import { parseDestinationToStops } from '@/lib/stop-parser';
 import {
   attachSuggestionPlaceToStops,
   serializeStopsForDb,
-  stopSetFingerprint,
-  fingerprintFromStopsJson,
   suggestionPlaceFields,
   assignDatesAcrossStops,
   prepareStopsForSave,
@@ -19,6 +17,11 @@ import { insertTripRow, tripContextColumns, type HomePlace } from '@/lib/trip-co
 import { isStayLocalTripType, parseLocalRange } from '@/lib/stay-local';
 import { namedReturnCity, parseReturnCity, settleReturnStop } from '@/lib/return-city';
 import { tripEndDate, tripStartDate } from '@/types/trip';
+import {
+  distinctSavedTitle,
+  findExactSavedDuplicate,
+  type SavedTripRow,
+} from '@/lib/saved-trip-duplicate';
 
 interface SavedTrip {
   id: string;
@@ -169,7 +172,6 @@ export async function POST(request: NextRequest) {
     }
 
     const isMultiStopSave = Array.isArray(body.stops) && body.stops.length > 1;
-
     if (isMultiStopSave) {
       const incomingStops = serializeStopsForDb(body.stops);
       if (!incomingStops?.length) {
@@ -178,52 +180,9 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
-      const incomingFingerprint = stopSetFingerprint(incomingStops);
-      const proposedTitle =
-        typeof body.title === 'string' && body.title.trim()
-          ? body.title.trim()
-          : null;
-
-      const { data: userTrips } = await supabase
-        .from('trips')
-        .select('id, title, stops')
-        .eq('user_id', user.id);
-
-      for (const trip of userTrips ?? []) {
-        if (
-          proposedTitle &&
-          trip.title?.trim().toLowerCase() === proposedTitle.toLowerCase()
-        ) {
-          return NextResponse.json(
-            { error: 'This trip is already in your saved trips' },
-            { status: 409 }
-          );
-        }
-        const existingFingerprint = fingerprintFromStopsJson(trip.stops);
-        if (existingFingerprint && existingFingerprint === incomingFingerprint) {
-          return NextResponse.json(
-            { error: 'This trip is already in your saved trips' },
-            { status: 409 }
-          );
-        }
-      }
-    } else {
-      const { data: existingTrip } = await supabase
-        .from('trips')
-        .select('id')
-        .eq('user_id', user.id)
-        .ilike('destination', destination)
-        .maybeSingle();
-
-      if (existingTrip) {
-        return NextResponse.json(
-          { error: 'This destination is already in your saved trips' },
-          { status: 409 }
-        );
-      }
     }
 
-    const title =
+    const proposedTitle =
       typeof body.title === 'string' && body.title.trim()
         ? body.title.trim()
         : `${destination.split(',')[0]?.trim() || destination} Trip`;
@@ -283,6 +242,37 @@ export async function POST(request: NextRequest) {
       );
     }
     const stopsForDb = prepared.stops;
+    const savedStart = tripStartDate(stopsForDb) || startDate;
+    const savedEnd = tripEndDate(stopsForDb) || endDate;
+
+    const { data: userTrips } = await supabase
+      .from('trips')
+      .select('id, title, destination, start_date, end_date, stops')
+      .eq('user_id', user.id);
+    const existingTrips = (userTrips ?? []) as SavedTripRow[];
+    const duplicate = findExactSavedDuplicate(existingTrips, {
+      title: proposedTitle,
+      destination,
+      startDate: savedStart,
+      endDate: savedEnd,
+      stops: stopsForDb,
+    });
+    if (duplicate && body.saveAnyway !== true) {
+      return NextResponse.json(
+        {
+          error: 'This trip is already in your saved trips',
+          duplicate: true,
+          tripId: duplicate.id,
+          title: duplicate.title || proposedTitle,
+        },
+        { status: 409 }
+      );
+    }
+    const title = distinctSavedTitle(
+      proposedTitle,
+      existingTrips.map((trip) => trip.title),
+      savedStart
+    );
 
     // Persist AI preview content (including per-stop previews for multi-city trips)
     // so trip hub / trip-details render fully when reopened by ID.
@@ -349,8 +339,8 @@ export async function POST(request: NextRequest) {
         user_id: user.id,
         title,
         destination,
-        start_date: tripStartDate(stopsForDb) || startDate,
-        end_date: tripEndDate(stopsForDb) || endDate,
+        start_date: savedStart,
+        end_date: savedEnd,
         budget_amount: budgetCents != null ? budgetCents / 100 : null,
         adults: adultsCount,
         kids: kidsCount,

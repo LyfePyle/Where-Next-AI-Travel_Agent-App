@@ -130,13 +130,18 @@ let isoByName: Map<string, string> | null = null;
 export function countryNameToIso(name: string): string | null {
   const key = name.trim().toLowerCase();
   if (!key) return null;
-  if (/^[a-z]{2}$/.test(key)) return key.toUpperCase();
+  if (/^[a-z]{2}$/.test(key)) return key === 'uk' ? 'GB' : key.toUpperCase();
   if (!isoByName) {
     isoByName = new Map();
     const display = new Intl.DisplayNames(['en'], { type: 'region' });
+    // Later obsolete codes reuse the same English name: FX after FR, UK after GB.
+    const obsolete = new Set([
+      'AN', 'BU', 'CS', 'DD', 'DY', 'FX', 'HV', 'NH', 'RH', 'SU', 'TP', 'UK', 'VD', 'YD', 'YU', 'ZR',
+    ]);
     for (let i = 65; i <= 90; i += 1) {
       for (let j = 65; j <= 90; j += 1) {
         const code = String.fromCharCode(i) + String.fromCharCode(j);
+        if (obsolete.has(code)) continue;
         const label = display.of(code);
         if (!label || label.toUpperCase() === code) continue;
         isoByName.set(label.toLowerCase(), code);
@@ -145,6 +150,8 @@ export function countryNameToIso(name: string): string | null {
     isoByName.set('uk', 'GB');
     isoByName.set('usa', 'US');
     isoByName.set('united states of america', 'US');
+    isoByName.set('turkey', 'TR');
+    isoByName.set('czechia', 'CZ');
   }
   return isoByName.get(key) ?? null;
 }
@@ -224,6 +231,7 @@ export async function nearestFlightableCode(place: string, country?: string): Pr
   if (airportCache.has(key)) return airportCache.get(key) ?? null;
   try {
     const cities = await loadFlightableCities();
+    if (cities.length === 0) return null;
     let pick = pickFlightableCode(city, countryNameToIso(hinted), cities, null);
     if (pick.needsCoords) {
       const coords = await geocodeCity(city, hinted || undefined);

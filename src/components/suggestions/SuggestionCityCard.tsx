@@ -55,9 +55,9 @@ export default function SuggestionCityCard({
           )}
         </div>
 
-        {preview?.highlights && preview.highlights.length > 0 && (
+        {preview?.highlights && preview.highlights.filter((h) => !/highlights$/i.test(h) && !/^local food$/i.test(h) && !/^getting around$/i.test(h)).length > 0 && (
           <div className="flex flex-wrap gap-1.5 mt-3">
-            {preview.highlights.slice(0, 3).map((h) => (
+            {preview.highlights.filter((h) => !/highlights$/i.test(h) && !/^local food$/i.test(h) && !/^getting around$/i.test(h)).slice(0, 3).map((h) => (
               <span
                 key={h}
                 className="wn-chip"

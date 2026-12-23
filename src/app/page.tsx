@@ -57,6 +57,7 @@ export default function NewHomePage() {
   const [currentCurrencyPair, setCurrentCurrencyPair] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveConflictId, setSaveConflictId] = useState<string | null>(null);
 
   const planHints = useMemo(() => {
     const hints = guessHomeTripHints(prompt, aiResponse || '');
@@ -203,6 +204,7 @@ export default function NewHomePage() {
 
     setSaving(true);
     setSaveError(null);
+    setSaveConflictId(null);
 
     try {
       const destMatch =
@@ -235,7 +237,7 @@ export default function NewHomePage() {
         return;
       }
       if (res.status === 409) {
-        router.push('/dashboard');
+        setSaveConflictId(typeof data.tripId === 'string' ? data.tripId : '');
         return;
       }
       if (res.status === 429) {
@@ -558,6 +560,51 @@ export default function NewHomePage() {
                                 </Link>
                               )}
                             </p>
+                          )}
+                          {saveConflictId !== null && (
+                            <div className="mt-2 text-sm text-ink">
+                              <p className="mb-2">This trip is already in your saved trips.</p>
+                              <div className="flex flex-wrap gap-2">
+                                {saveConflictId && (
+                                  <Link href={`/my-trip/${saveConflictId}`} className="wn-btn-outline">
+                                    Open saved trip
+                                  </Link>
+                                )}
+                                <button
+                                  type="button"
+                                  className="wn-btn"
+                                  onClick={async () => {
+                                    const destMatch =
+                                      prompt.match(/\bto\s+([A-Z][a-zA-Z\s,]+?)(?:\s+for|\s+under|\s+in|\s*$)/i) ??
+                                      prompt.match(/([A-Z][a-zA-Z\s]+)/);
+                                    const destination = destMatch?.[1]?.trim() ?? prompt.slice(0, 60);
+                                    const budgetMatch = prompt.match(/\$\s*([\d,]+)/);
+                                    const estimatedCost = budgetMatch
+                                      ? parseInt(budgetMatch[1].replace(/,/g, ''), 10)
+                                      : 2000;
+                                    const retry = await fetch('/api/trips/saved', {
+                                      method: 'POST',
+                                      headers: { 'Content-Type': 'application/json' },
+                                      credentials: 'include',
+                                      body: JSON.stringify({
+                                        destination,
+                                        estimatedCost,
+                                        source: 'ai_home',
+                                        reason: (aiResponse || '').slice(0, 500),
+                                        title: `AI trip to ${destination}`,
+                                        saveAnyway: true,
+                                      }),
+                                    });
+                                    const retryData = await retry.json().catch(() => ({}));
+                                    if (retry.ok && retryData.trip?.id) {
+                                      router.push(`/trip-details/${retryData.trip.id}`);
+                                    }
+                                  }}
+                                >
+                                  Save anyway
+                                </button>
+                              </div>
+                            </div>
                           )}
                         </div>
                       </div>

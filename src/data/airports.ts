@@ -35,6 +35,7 @@ export const airports: Airport[] = [
   { code: 'FCO', name: 'Leonardo da Vinci International Airport', city: 'Rome', country: 'Italy', searchTerm: 'rome fco italy' },
   { code: 'MXP', name: 'Milan Malpensa Airport', city: 'Milan', country: 'Italy', searchTerm: 'milan mxp italy' },
   { code: 'ZRH', name: 'Zurich Airport', city: 'Zurich', country: 'Switzerland', searchTerm: 'zurich zrh switzerland' },
+  { code: 'GVA', name: 'Geneva Airport', city: 'Geneva', country: 'Switzerland', searchTerm: 'geneva gva switzerland' },
   { code: 'VIE', name: 'Vienna International Airport', city: 'Vienna', country: 'Austria', searchTerm: 'vienna vie austria' },
   { code: 'CPH', name: 'Copenhagen Airport', city: 'Copenhagen', country: 'Denmark', searchTerm: 'copenhagen cph denmark' },
   { code: 'ARN', name: 'Stockholm Arlanda Airport', city: 'Stockholm', country: 'Sweden', searchTerm: 'stockholm arn sweden' },

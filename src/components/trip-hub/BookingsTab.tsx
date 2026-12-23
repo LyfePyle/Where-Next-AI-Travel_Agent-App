@@ -62,7 +62,8 @@ function partnerButtons(
   showAviasales?: boolean,
   kids = 0
 ) {
-  if (!item.link || !item.destination) return null;
+  if (!item.link) return null;
+  if (!item.destination && item.link !== 'flights') return null;
   const shared = {
     destination: item.destination,
     startDate: item.startDate,
@@ -506,6 +507,8 @@ export default function BookingsTab({
                             ? 'Ferry'
                             : item.kind === 'car'
                               ? 'Car'
+                              : item.kind === 'train'
+                                ? 'Train'
                               : item.kind === 'insurance'
                                 ? 'Insurance'
                                 : item.kind === 'activity'

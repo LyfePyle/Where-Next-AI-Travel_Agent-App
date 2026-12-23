@@ -82,29 +82,44 @@ export function YourTripBar({
   };
 
   return (
-    <div className="fixed bottom-0 inset-x-0 z-30 border-t border-line bg-cream px-4 py-3">
+    <div
+      className="fixed bottom-0 inset-x-0 z-30 border-t border-line bg-cream px-4 py-3"
+      style={{ paddingBottom: 'max(12px, calc(env(safe-area-inset-bottom) + 12px))' }}
+    >
       <div className="max-w-7xl mx-auto flex items-end gap-3">
         <div className="flex-1 min-w-0">
           <p className="text-xs text-muted mb-1.5">
             {stops.length} selected · drag to reorder
           </p>
-          <div className="flex flex-wrap gap-1.5">
-            {stops.map((stop) => {
+          <div className="flex flex-wrap gap-1.5" data-reorder-chips="">
+            {stops.map((stop, index) => {
               const name = cityLabel(stop);
               return (
+                <span key={stop.id} className="inline-flex items-center gap-0.5">
                 <button
-                  key={stop.id}
+                  type="button"
+                  aria-label={`Move ${name} left`}
+                  disabled={index === 0}
+                  className="min-h-[44px] min-w-[32px] text-sm text-ink disabled:opacity-30"
+                  onClick={() => {
+                    if (index === 0) return;
+                    onReorder(reorderIds(stops.map((item) => item.id), stop.id, stops[index - 1].id));
+                  }}
+                >
+                  ‹
+                </button>
+                <button
                   type="button"
                   data-city-id={stop.id}
                   aria-label={`Drag to reorder ${name}`}
-                  className="rounded-full border border-line bg-white px-3 py-1 text-sm font-medium text-ink touch-none cursor-grab"
+                  className="rounded-full border border-line bg-white px-3 py-1 text-sm font-medium text-ink touch-none cursor-grab min-h-[44px]"
                   onPointerDown={(event) => {
                     event.currentTarget.setPointerCapture(event.pointerId);
                     dragId.current = stop.id;
                   }}
                   onPointerMove={(event) => {
-                    const parent = event.currentTarget.parentElement;
-                    if (!parent) return;
+                    const parent = event.currentTarget.closest('[data-reorder-chips]');
+                    if (!(parent instanceof HTMLElement)) return;
                     moveToChip(parent, event.clientX, event.clientY);
                   }}
                   onPointerUp={() => {
@@ -113,6 +128,19 @@ export function YourTripBar({
                 >
                   {name}
                 </button>
+                <button
+                  type="button"
+                  aria-label={`Move ${name} right`}
+                  disabled={index === stops.length - 1}
+                  className="min-h-[44px] min-w-[32px] text-sm text-ink disabled:opacity-30"
+                  onClick={() => {
+                    if (index === stops.length - 1) return;
+                    onReorder(reorderIds(stops.map((item) => item.id), stop.id, stops[index + 1].id));
+                  }}
+                >
+                  ›
+                </button>
+                </span>
               );
             })}
           </div>

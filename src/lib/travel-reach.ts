@@ -68,6 +68,13 @@ function railRegion(label: string): string | null {
   return null;
 }
 
+/** Both ends are in Europe, Japan, South Korea, or Taiwan, so a train is the ground hop. */
+export function sameRailRegion(fromLabel: string, toLabel: string): boolean {
+  const left = railRegion(fromLabel);
+  const right = railRegion(toLabel);
+  return Boolean(left && left === right);
+}
+
 /** Neighbouring cities in Europe, Japan, South Korea, or Taiwan. */
 export function shortRailHop(
   fromLabel: string,

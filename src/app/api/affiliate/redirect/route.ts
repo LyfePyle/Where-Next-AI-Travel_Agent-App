@@ -13,7 +13,7 @@ import {
 } from '@/lib/affiliates';
 import { cjTrackedClick } from '@/lib/cj';
 import { resolveBookableDestination } from '@/lib/bookable-place';
-import { resolveAirportCode } from '@/lib/flight-airports';
+import { ensureFlightableCities, resolveAirportCode } from '@/lib/flight-airports';
 import { airaloLink, aviasalesTrackedLink, DEFAULT_FLIGHT_ORIGIN } from '@/lib/travelpayouts';
 import {
   clipClickText,
@@ -96,7 +96,7 @@ export async function GET(req: NextRequest) {
   const flightTrip = clipClickText(sp.get('flightTrip'), 20);
   const returnFrom = clipClickText(sp.get('returnFrom'), 80);
 
-  if (!type || !destination) {
+  if (!type || (!destination && type !== 'flights')) {
     return NextResponse.json({ error: 'type and destination are required' }, { status: 400 });
   }
 
@@ -110,9 +110,14 @@ export async function GET(req: NextRequest) {
     }
     link = airaloLink(destination);
   } else if (type === 'flights') {
-    const fromCode = (await resolveAirportCode(origin)) || origin;
-    const toCode = (await resolveAirportCode(destination, country)) || destination;
-    const leaveCode = returnFrom ? (await resolveAirportCode(returnFrom)) || returnFrom : '';
+    await ensureFlightableCities();
+    const fromCode = (await resolveAirportCode(origin)) || (/^[A-Za-z]{3}$/.test(origin) ? origin.toUpperCase() : '');
+    const toCode =
+      (await resolveAirportCode(destination, country)) ||
+      (/^[A-Za-z]{3}$/.test(destination) ? destination.toUpperCase() : '');
+    const leaveCode = returnFrom
+      ? (await resolveAirportCode(returnFrom)) || (/^[A-Za-z]{3}$/.test(returnFrom) ? returnFrom.toUpperCase() : '')
+      : '';
     const oneWay = flightTrip === 'oneway' || !endDate || endDate === startDate;
     const returnDate = oneWay ? '' : endDate;
     const openJawFrom = !oneWay && (flightTrip === 'openjaw' || Boolean(leaveCode)) ? leaveCode : '';

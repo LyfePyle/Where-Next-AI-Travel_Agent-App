@@ -14,6 +14,7 @@ import { shortStopLabel } from '@/lib/place-names';
 import { geocodeContextForStop, formatTripDate } from '@/lib/trip-stops';
 import { nightsOnStop } from '@/lib/split-stop-nights';
 import { rememberStops } from '@/lib/remember-stops';
+import { installFlightableCities, type FlightableCity } from '@/lib/nearest-airport';
 import { useToast, ToastContainer } from '@/hooks/useToast';
 import type { TripStop } from '@/types/trip';
 
@@ -31,7 +32,16 @@ interface StopTrip {
   stops: TripStop[];
 }
 
-export default function StopPage({ trip, stopId }: { trip: StopTrip; stopId: string }) {
+export default function StopPage({
+  trip,
+  stopId,
+  flightableCities,
+}: {
+  trip: StopTrip;
+  stopId: string;
+  flightableCities?: FlightableCity[];
+}) {
+  if (flightableCities?.length) installFlightableCities(flightableCities);
   const router = useRouter();
   const { toasts, addToast, removeToast } = useToast();
   const [stops, setStops] = useState(trip.stops);

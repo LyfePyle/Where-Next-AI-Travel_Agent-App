@@ -63,6 +63,8 @@ const CATALOG: CatalogPlace[] = [
   entry({ names: ['bunaken'], island: 'bunaken', city: 'Bunaken', country: 'Indonesia', lat: 1.623, lng: 124.762, airport: 'MDC', airportName: 'Manado' }),
   entry({ names: ['manado'], island: 'sulawesi', city: 'Manado', country: 'Indonesia', lat: 1.474, lng: 124.842, airport: 'MDC', airportName: 'Manado' }),
   entry({ names: ['tangkoko'], island: 'sulawesi', city: 'Tangkoko', country: 'Indonesia', lat: 1.57, lng: 125.16, airport: 'MDC', airportName: 'Manado' }),
+  entry({ names: ['mykonos', 'mikonos'], island: 'mykonos', city: 'Mykonos', country: 'Greece', lat: 37.4467, lng: 25.3289, airport: 'JMK', airportName: 'Mykonos' }),
+  entry({ names: ['santorini', 'thira', 'fira'], island: 'santorini', city: 'Santorini', country: 'Greece', lat: 36.3932, lng: 25.4615, airport: 'JTR', airportName: 'Santorini' }),
 ].map((place) => place);
 
 const BY_KEY = new Map<string, CatalogPlace>();

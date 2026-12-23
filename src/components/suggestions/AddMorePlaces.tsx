@@ -55,7 +55,7 @@ export default function AddMorePlaces({
             onAddOwn(place);
             setQuery('');
           }}
-          placeholder="Krabi"
+          placeholder={country ? `A town in ${country}` : 'A town'}
           aria-label={`Add your own city in ${country}`}
           className="mt-1 w-full"
         />

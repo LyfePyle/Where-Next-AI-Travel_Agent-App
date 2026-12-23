@@ -7,9 +7,10 @@
  */
 
 import { englishCountryName, englishPlaceLabel } from '@/lib/english-country';
-import { airportForLabel, islandGateway, islandHop, sameIslandAirport } from '@/lib/island-places';
+import { airportForLabel, islandGateway, islandHop, lookupIslandPlace, sameIslandAirport } from '@/lib/island-places';
+import { nearbyMajorAirport, ownAirportCode } from '@/lib/flight-airports';
 import { countryKey } from '@/lib/stay-local';
-import { continentOfPlace, groundLegIsImpossible, shortRailHop } from '@/lib/travel-reach';
+import { continentOfPlace, groundLegIsImpossible, sameRailRegion, shortRailHop } from '@/lib/travel-reach';
 import type { TripStop } from '@/types/trip';
 
 export type TravelScope = 'local' | 'domestic' | 'international';
@@ -446,7 +447,7 @@ export function suggestTripLegs(input: {
     const suggested = suggestBetween(from.label, to.label, legId(from.id, to.id));
     legs.push(withReachableMode(suggested, from, to));
   }
-  return legs.flatMap(expandIslandFlight);
+  return legs.flatMap(expandIslandFlight).flatMap((leg) => expandAirportGateway(leg, points));
 }
 
 /** A flight that starts or ends on an island with no airport goes boat, then fly. */
@@ -489,6 +490,146 @@ function expandIslandFlight(leg: TripLeg): TripLeg[] {
     ];
   }
   return [leg];
+}
+
+function gatewayForPlace(
+  label: string,
+  point?: LegPoint | null
+): { code: string; city: string; label: string } | null {
+  if (ownAirportCode(label)) return null;
+  const known = recognizePlace(label);
+  const country = placeCountry(label);
+  const countryName = label.split(',').slice(1).join(',').trim() || known?.country || '';
+  if (known?.gateway) {
+    const city = known.gatewayName || known.gateway;
+    return {
+      code: known.gateway,
+      city,
+      label: countryName ? `${city}, ${countryName}` : city,
+    };
+  }
+  const coord = pointCoord(point);
+  if (!coord) return null;
+  const near = nearbyMajorAirport(coord.lat, coord.lng, country);
+  if (!near) return null;
+  return {
+    code: near.code,
+    city: near.city,
+    label: `${near.city}, ${countryName || near.country}`,
+  };
+}
+
+function groundFromAirport(
+  fromLabel: string,
+  toLabel: string,
+  from?: LegPoint | null,
+  to?: LegPoint | null
+): TravelMode | null {
+  const fromCoord = pointCoord(from);
+  const toCoord = pointCoord(to);
+  if (groundLegIsImpossible(fromLabel, toLabel, fromCoord, toCoord)) return null;
+  const fromIsland = lookupIslandPlace(fromLabel);
+  const toIsland = lookupIslandPlace(toLabel);
+  if ((fromIsland || toIsland) && fromIsland?.island !== toIsland?.island) return null;
+  if (shortRailHop(fromLabel, toLabel, fromCoord, toCoord)) return 'train';
+  if (sameRailRegion(fromLabel, toLabel)) return 'train';
+  return 'drive';
+}
+
+/** A flight into a town with no airport uses a nearby major airport, then a ground leg. */
+function expandAirportGateway(leg: TripLeg, points: LegPoint[]): TripLeg[] {
+  if (leg.mode !== 'fly') return [leg];
+  if (islandGateway(leg.fromLabel) || islandGateway(leg.toLabel)) return [leg];
+  const fromPoint = points.find((point) => point.label === leg.fromLabel) ?? null;
+  const toPoint = points.find((point) => point.label === leg.toLabel) ?? null;
+  const fromGate = gatewayForPlace(leg.fromLabel, fromPoint);
+  const toGate = gatewayForPlace(leg.toLabel, toPoint);
+  if (!fromGate && !toGate) {
+    if (leg.gateway) return [leg];
+    const [, toId] = leg.id.split('→');
+    const goingHome = toId === 'home' || toId === 'return';
+    const own = goingHome
+      ? ownAirportCode(leg.fromLabel) || ownAirportCode(leg.toLabel)
+      : ownAirportCode(leg.toLabel) || ownAirportCode(leg.fromLabel);
+    if (!own) return [leg];
+    return [
+      blankLeg(
+        leg.id,
+        leg.fromLabel,
+        leg.toLabel,
+        'fly',
+        leg.note || `Fly into ${own}`,
+        own,
+        leg.gatewayName
+      ),
+    ];
+  }
+
+  const [fromId, toId] = leg.id.split('→');
+  const legs: TripLeg[] = [];
+  let flyFrom = leg.fromLabel;
+  let flyFromId = fromId;
+  if (fromGate) {
+    const gateId = `gate:${fromId || 'home'}`;
+    const mode = groundFromAirport(leg.fromLabel, fromGate.label, fromPoint, {
+      id: gateId,
+      label: fromGate.label,
+    });
+    if (mode) {
+      legs.push(
+        blankLeg(
+          `${fromId}→${gateId}`,
+          leg.fromLabel,
+          fromGate.label,
+          mode,
+          mode === 'train' ? `Train to ${fromGate.city} (${fromGate.code}).` : `Drive to ${fromGate.city} (${fromGate.code}).`,
+          null,
+          null
+        )
+      );
+      flyFrom = fromGate.label;
+      flyFromId = gateId;
+    }
+  }
+  const flyTo = toGate ? toGate.label : leg.toLabel;
+  const flyToId = toGate ? `gate:${toId || 'home'}` : toId;
+  const arriveCode = toGate?.code || ownAirportCode(leg.toLabel) || leg.gateway;
+  const leaveCode = fromGate?.code || ownAirportCode(leg.fromLabel);
+  const goingHome = toId === 'home' || toId === 'return';
+  const gateway = goingHome ? leaveCode || arriveCode : arriveCode || leaveCode;
+  const gatewayName = goingHome
+    ? fromGate?.city || leg.gatewayName
+    : toGate?.city || leg.gatewayName;
+  legs.push(
+    blankLeg(
+      `${flyFromId}→${flyToId}`,
+      flyFrom,
+      flyTo,
+      'fly',
+      arriveCode
+        ? `Fly ${leaveCode ? `${leaveCode}→` : ''}${arriveCode}`
+        : leg.note,
+      gateway,
+      gatewayName
+    )
+  );
+  if (toGate) {
+    const mode = groundFromAirport(toGate.label, leg.toLabel, { id: flyToId ?? null, label: toGate.label }, toPoint);
+    if (mode) {
+      legs.push(
+        blankLeg(
+          `${flyToId}→${toId}`,
+          toGate.label,
+          leg.toLabel,
+          mode,
+          mode === 'train' ? `Train from ${toGate.city} (${toGate.code}).` : `Drive from ${toGate.city} (${toGate.code}).`,
+          null,
+          null
+        )
+      );
+    }
+  }
+  return legs;
 }
 
 function isMode(value: unknown): value is TravelMode {
@@ -642,7 +783,9 @@ export function resolveTripContext(input: {
   ];
   return {
     scope,
-    legs: mergeLegOverrides(suggested, parseStoredLegs(input.storedLegs), points),
+    legs: mergeLegOverrides(suggested, parseStoredLegs(input.storedLegs), points).flatMap((leg) =>
+      expandAirportGateway(leg, points)
+    ),
     originLabel,
     originCountry: input.originCountry?.trim() || placeCountry(originLabel),
   };

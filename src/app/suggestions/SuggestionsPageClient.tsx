@@ -33,6 +33,8 @@ import {
 } from '@/lib/city-board';
 import { orderCitiesByRoute, orderWithLock, routePoint, suggestCityCoord } from '@/lib/city-route';
 import { redirectToLoginForTripSave } from '@/lib/pending-trip-save';
+import { tripTitleForSave } from '@/lib/trip-title';
+import { hotelBandForPlace } from '@/lib/budget-fit';
 import { planTripHrefFromSearchParams } from '@/lib/plan-trip-params';
 import {
   flexibleSummary,
@@ -43,10 +45,11 @@ import {
 import { formatGroundTravel, parseLocalRange } from '@/lib/stay-local';
 import { planCostBreakdown } from '@/lib/budget-fit';
 import { cleanPlaceLabel } from '@/lib/place-display-name';
-function searchedTripTitle(destination: string): string {
-  const cleaned = cleanPlaceLabel(destination);
-  const head = cleaned.split(',')[0]?.trim() || cleaned.trim();
-  return head ? `${head} Trip` : 'Your Trip';
+function searchedTripTitle(
+  destination: string,
+  stops: Array<{ city?: string; country?: string; destination?: string }> = []
+): string {
+  return tripTitleForSave(destination, stops);
 }
 
 function suggestionPlanStops(
@@ -337,6 +340,10 @@ function SuggestionsContent({
   const [citiesBusy, setCitiesBusy] = useState(false);
   const [cityNote, setCityNote] = useState('');
   const [isSavingSelection, setIsSavingSelection] = useState(false);
+  const [saveConflict, setSaveConflict] = useState<{
+    tripId: string;
+    body: object;
+  } | null>(null);
   const seededFor = useRef<string | null>(null);
   const seenRef = useRef<Set<string>>(new Set());
   const readyAtFetch = useRef(0);
@@ -426,7 +433,7 @@ function SuggestionsContent({
     }
 
     const destination = tripDestinationSummary(serialized);
-    const title = searchedTripTitle(searchParams.get('destination') || destination);
+    const title = searchedTripTitle(searchParams.get('destination') || destination, serialized);
     const suggestionPayload = suggestionPayloadForSelection(primarySuggestion, serialized);
 
     const saveBody = {
@@ -488,9 +495,10 @@ function SuggestionsContent({
 
       const errorData = await response.json().catch(() => ({}));
       if (response.status === 409) {
-        alert(
-          `ℹ️ ${errorData.error || 'A similar trip is already saved.'}\n\nCheck your Saved Trips page.`
-        );
+        setSaveConflict({
+          tripId: typeof errorData.tripId === 'string' ? errorData.tripId : '',
+          body: saveBody,
+        });
       } else if (response.status === 429) {
         alert(`🚫 ${errorData.error || 'Save limit reached. Please try again later.'}`);
       } else {
@@ -1094,6 +1102,37 @@ function SuggestionsContent({
           </div>
         )}
 
+        {saveConflict && (
+          <div className="wn-card mb-4 p-4 text-sm text-ink">
+            <p className="mb-3">This trip is already in your saved trips.</p>
+            <div className="flex flex-wrap gap-2">
+              {saveConflict.tripId && (
+                <a className="wn-btn-outline" href={`/my-trip/${saveConflict.tripId}`}>
+                  Open saved trip
+                </a>
+              )}
+              <button
+                type="button"
+                className="wn-btn"
+                onClick={async () => {
+                  const response = await fetch('/api/trips/saved', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...saveConflict.body, saveAnyway: true }),
+                  });
+                  if (response.ok) {
+                    window.location.href = '/dashboard';
+                    return;
+                  }
+                  setSaveConflict(null);
+                }}
+              >
+                Save anyway
+              </button>
+            </div>
+          </div>
+        )}
+
         {compareSummary && (
           <CompareSummaryBlock
             summary={compareSummary}
@@ -1274,18 +1313,24 @@ function SuggestionsContent({
                       </>
                     ) : null}
                   </div>
-                  {suggestion.hotelBand && (
+                  {(() => {
+                    const hotelBand = hotelBandForPlace(
+                      [suggestion.city, suggestion.country || suggestion.destination].filter(Boolean).join(', '),
+                      'mid'
+                    );
+                    return (
                   <div className="bg-cream p-2 rounded-xl">
                     <div className="text-muted text-xs mb-1">
                       {suggestion.localRange === 'in-town' ? 'Optional hotel' : '🏨 Hotel'}
                     </div>
                     <div className="font-semibold text-sm text-ink">
-                      {formatMoney(suggestion.hotelBand.min, suggestion.currency ?? 'USD')}-
-                      {formatMoney(suggestion.hotelBand.max, suggestion.currency ?? 'USD')}/night
+                      {formatMoney(hotelBand.min, suggestion.currency ?? 'USD')}-
+                      {formatMoney(hotelBand.max, suggestion.currency ?? 'USD')}/night
                     </div>
-                    <div className="text-[11px] text-body line-clamp-1">{suggestion.hotelBand.style} • {suggestion.hotelBand.area}</div>
+                    <div className="text-[11px] text-body line-clamp-1">{hotelBand.style} • {hotelBand.area}</div>
                   </div>
-                  )}
+                    );
+                  })()}
                   {!suggestion.localRange && (
                   <div className="bg-cream p-2 rounded-xl">
                     <div className="text-muted text-xs mb-1">🚗 Transport</div>
@@ -1399,7 +1444,10 @@ function SuggestionsContent({
                         );
                         const saveBody = {
                           destination: suggestion.destination,
-                          title: searchedTripTitle(searchParams.get('destination') || suggestion.destination),
+                          title: searchedTripTitle(
+                            searchParams.get('destination') || suggestion.destination,
+                            resolvedStops
+                          ),
                           budgetAmount: tripBudget,
                           estimatedCost: suggestionPlanTotal(
                             suggestion,
@@ -1473,7 +1521,10 @@ function SuggestionsContent({
                           }
                         } else if (response.status === 409) {
                           const errorData = await response.json().catch(() => ({}));
-                          alert(`ℹ️ ${errorData.error || 'This destination is already saved.'}\n\nCheck your Saved Trips page.`);
+                          setSaveConflict({
+                            tripId: typeof errorData.tripId === 'string' ? errorData.tripId : '',
+                            body: saveBody,
+                          });
                           if (button) {
                             button.disabled = false;
                             button.textContent = originalText || '💾 Save Trip';

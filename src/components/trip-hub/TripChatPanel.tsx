@@ -381,7 +381,7 @@ export default function TripChatPanel({
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="wn-chat-fab fixed bottom-24 right-3 z-30 flex items-center gap-2 min-h-[44px] rounded-full bg-[#1C1917] px-4 py-3 text-sm font-semibold text-white shadow-lg touch-manipulation lg:hidden"
+        className="wn-chat-fab fixed bottom-28 right-3 z-30 flex items-center gap-2 min-h-[44px] rounded-full bg-[#1C1917] px-4 py-3 text-sm font-semibold text-white shadow-lg touch-manipulation lg:hidden"
         aria-label="Open trip assistant chat"
       >
         <MessageCircle className="h-5 w-5" />

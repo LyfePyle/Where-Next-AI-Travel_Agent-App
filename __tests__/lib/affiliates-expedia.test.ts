@@ -100,6 +100,28 @@ describe('expediaFlightLink', () => {
     expect(bali.url).not.toContain('YCD');
   });
 
+  it('sends Expedia the main airport when the place uses a city code', () => {
+    const osaka = expediaFlightLink('YVR', 'OSA', '2027-06-01', '2027-06-08', 2);
+    const reykjavik = expediaFlightLink('YVR', 'REK', '2027-06-01', '2027-06-08', 2);
+    const tokyo = expediaFlightLink('YVR', 'TYO', '2027-06-01', '2027-06-08', 2);
+    expect(destParam(osaka.url, 'leg1')).toContain('to:KIX');
+    expect(destParam(osaka.url, 'leg2')).toContain('from:KIX');
+    expect(destParam(reykjavik.url, 'leg1')).toContain('to:KEF');
+    expect(destParam(reykjavik.url, 'leg2')).toContain('from:KEF');
+    expect(destParam(tokyo.url, 'leg1')).toContain('to:NRT');
+    expect(osaka.url).not.toContain('to:OSA');
+    expect(reykjavik.url).not.toContain('to:REK');
+  });
+
+  it('uses a plain dated search when the place has no airport code', () => {
+    const link = expediaFlightLink('Vancouver', 'A town with no airport', '2027-06-01', '2027-06-08', 2);
+    expect(expediaPage(link.url).pathname).toBe('/Flights-Search');
+    expect(destParam(link.url, 'starDate')).toBe('2027-06-01');
+    expect(destParam(link.url, 'endDate')).toBe('2027-06-08');
+    expect(link.url).not.toContain('A town with no airport');
+    expect(destParam(link.url, 'leg1')).toBeNull();
+  });
+
   it('keeps a one-way as one-way when the return date is missing or the same day', () => {
     const hop = expediaFlightLink('LOP', 'LBJ', '2027-06-13', '2027-06-13', 2);
     expect(destParam(hop.url, 'trip')).toBe('oneway');

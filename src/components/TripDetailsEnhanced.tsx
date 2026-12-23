@@ -82,6 +82,8 @@ export default function TripDetailsEnhanced({
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveConflictId, setSaveConflictId] = useState<string | null>(null);
+  const [lastSaveBody, setLastSaveBody] = useState<Record<string, unknown> | null>(null);
 
   const tripNights = nights(startDate, endDate);
   const totalTravelers = (travelers.adults ?? 1) + (travelers.kids ?? 0);
@@ -142,8 +144,9 @@ export default function TripDetailsEnhanced({
         return;
       }
       if (res.status === 409) {
-        setSaved(true);
-        setTimeout(() => router.push('/saved'), 800);
+        const conflict = await res.json().catch(() => ({}));
+        setLastSaveBody(saveBody);
+        setSaveConflictId(typeof conflict.tripId === 'string' ? conflict.tripId : '');
         return;
       }
       if (!res.ok) {
@@ -458,6 +461,56 @@ export default function TripDetailsEnhanced({
             >
               {saved ? '✅ Saved! Opening My trips…' : saving ? 'Saving…' : '💾 Save to My trips'}
             </button>
+
+            {saveConflictId !== null && (
+              <div style={{ marginBottom: 10, fontSize: 14, color: '#1C1917' }}>
+                <p style={{ marginBottom: 8 }}>This trip is already in your saved trips.</p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {saveConflictId && (
+                    <Link
+                      href={`/my-trip/${saveConflictId}`}
+                      style={{
+                        padding: '10px 14px',
+                        border: '1px solid #E5E7EB',
+                        borderRadius: 10,
+                        textDecoration: 'none',
+                        color: '#1C1917',
+                      }}
+                    >
+                      Open saved trip
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!lastSaveBody) return;
+                      const retry = await fetch('/api/trips/saved', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'include',
+                        body: JSON.stringify({ ...lastSaveBody, saveAnyway: true }),
+                      });
+                      const retryData = await retry.json().catch(() => ({}));
+                      if (retry.ok) {
+                        setSaved(true);
+                        const realId = retryData?.trip?.id as string | undefined;
+                        router.push(realId && isValidHubTripId(realId) ? `/my-trip/${realId}` : '/saved');
+                      }
+                    }}
+                    style={{
+                      padding: '10px 14px',
+                      background: '#1C1917',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: 10,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Save anyway
+                  </button>
+                </div>
+              </div>
+            )}
 
             {hubTripId && (
               <Link

@@ -47,7 +47,7 @@ export default function TripGettingThere({
   const [returnDraft, setReturnDraft] = useState(returnFrom ?? '');
 
   return (
-    <section style={{ marginBottom: '1.75rem' }} aria-label="Getting there">
+    <section style={{ marginBottom: '1.75rem', paddingBottom: '4.5rem' }} aria-label="Getting there">
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
         <h2 className="wn-h2">Getting there</h2>
         {scope && (

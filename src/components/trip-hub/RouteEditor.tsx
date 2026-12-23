@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import PlaceSuggestInput from '@/components/PlaceSuggestInput';
 import ChoiceSheet from '@/components/trip-hub/ChoiceSheet';
 import { stopFromOwnPlace } from '@/lib/city-board';
@@ -35,6 +35,8 @@ export default function RouteEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
+  const dragIdRef = useRef<string | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
 
   function giftFor(id: string): number {
     return gifts.find((gift) => gift.stopId === id)?.nights ?? 0;
@@ -49,14 +51,42 @@ export default function RouteEditor({
   }
 
   function dropOn(targetId: string) {
-    if (!dragId || dragId === targetId) return;
-    const from = draft.findIndex((stop) => stop.id === dragId);
+    const moving = dragIdRef.current;
+    if (!moving || moving === targetId) return;
+    const from = draft.findIndex((stop) => stop.id === moving);
     const to = draft.findIndex((stop) => stop.id === targetId);
     if (from < 0 || to < 0) return;
     const next = draft.slice();
     const [row] = next.splice(from, 1);
     next.splice(to, 0, row);
     setDraft(next);
+  }
+
+  function stopIdAtPoint(clientY: number): string | null {
+    const rows = listRef.current?.querySelectorAll<HTMLElement>('[data-stop-id]');
+    if (!rows) return null;
+    for (const row of rows) {
+      const box = row.getBoundingClientRect();
+      if (clientY >= box.top && clientY <= box.bottom) return row.dataset.stopId || null;
+    }
+    return null;
+  }
+
+  function onHandlePointerDown(event: PointerEvent<HTMLSpanElement>, stopId: string) {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragIdRef.current = stopId;
+    setDragId(stopId);
+  }
+
+  function onHandlePointerMove(event: PointerEvent<HTMLSpanElement>) {
+    if (!dragIdRef.current) return;
+    const targetId = stopIdAtPoint(event.clientY);
+    if (targetId) dropOn(targetId);
+  }
+
+  function onHandlePointerUp() {
+    dragIdRef.current = null;
     setDragId(null);
   }
 
@@ -79,25 +109,30 @@ export default function RouteEditor({
 
   return (
     <div>
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <ul ref={listRef} style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
         {draft.map((stop, index) => (
           <li
             key={stop.id}
-            draggable
-            onDragStart={() => setDragId(stop.id)}
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={() => dropOn(stop.id)}
+            data-stop-id={stop.id}
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: 8,
               padding: '8px 10px',
-              background: '#fff',
+              background: dragId === stop.id ? '#F5F0E8' : '#fff',
               border: '1px solid #EAE3D5',
               borderRadius: 10,
             }}
           >
-            <span aria-hidden="true" style={{ color: '#A8A29E', cursor: 'grab' }} title="Drag to reorder">
+            <span
+              aria-label={`Drag to reorder ${shortStopLabel(stop)}`}
+              onPointerDown={(event) => onHandlePointerDown(event, stop.id)}
+              onPointerMove={onHandlePointerMove}
+              onPointerUp={onHandlePointerUp}
+              onPointerCancel={onHandlePointerUp}
+              style={{ color: '#A8A29E', cursor: 'grab', touchAction: 'none', minWidth: 44, minHeight: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+              title="Drag to reorder"
+            >
               ⋮⋮
             </span>
             <span style={{ width: 18, fontSize: 13, color: '#78716C' }}>{index + 1}</span>
@@ -271,8 +306,8 @@ const iconButton: CSSProperties = {
   border: '1px solid #E7E0D4',
   background: '#fff',
   borderRadius: 6,
-  minWidth: 28,
-  height: 28,
+  minWidth: 44,
+  height: 44,
   cursor: 'pointer',
   fontSize: 13,
 };

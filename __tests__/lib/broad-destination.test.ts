@@ -111,7 +111,7 @@ describe('trip length and region bounds', () => {
     expect(stopCountRange(24)).toEqual({ min: 4, max: 5, target: 4 });
     expect(splitNightsAcrossStops(20, 4)).toEqual([5, 5, 5, 5]);
     expect(splitNightsAcrossStops(20, ['Seminyak', 'Ubud', 'Amed'], 'Ubud')).toEqual([6, 8, 6]);
-    expect(splitNightsAcrossStops(5, ['Ubud', 'Canggu'], 'Ubud')).toEqual([3, 2]);
+    expect(splitNightsAcrossStops(5, ['Ubud', 'Canggu'], 'Ubud')).toEqual([2, 3]);
     expect(splitNightsAcrossStops(20, ['Canggu', 'Ubud', 'Sanur', 'Nusa Lembongan'], 'Canggu')).toEqual([4, 6, 4, 6]);
     const baliFour = splitNightsAcrossStops(20, ['Ubud', 'Seminyak', 'Amed', 'Nusa Dua'], 'Ubud');
     expect(baliFour.reduce((sum, n) => sum + n, 0)).toBe(20);

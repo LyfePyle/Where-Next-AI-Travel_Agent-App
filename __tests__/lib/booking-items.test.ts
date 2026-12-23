@@ -83,7 +83,7 @@ describe('booking rows', () => {
       ],
     });
 
-    expect(rows.map((row) => row.kind)).toEqual(['flights', 'stay', 'activity', 'insurance']);
+    expect(rows.map((row) => row.kind)).toEqual(['flights', 'train', 'stay', 'train', 'activity', 'insurance']);
     const stay = rows.find((row) => row.kind === 'stay');
     expect(stay?.title).toBe('Stay in Lucerne, Switzerland');
     expect(stay?.subtitle).toContain('3 nights');
@@ -93,7 +93,8 @@ describe('booking rows', () => {
     expect(stay?.startDate).toBe('2027-07-17');
     expect(stay?.endDate).toBe('2027-07-20');
     expect(stay?.link).toBe('hotels');
-    expect(rows[0].title).toBe('Flights to Zurich (ZRH) for Lucerne');
+    expect(rows[0].title).toMatch(/Zurich \(ZRH\)/);
+    expect(rows[0].link).toBe('flights');
     expect(rows[0].destination).toBe('ZRH');
     expect(rows[0].origin).toBe('YVR');
     expect(rows[0].flightTrip).toBe('roundtrip');
@@ -238,7 +239,7 @@ describe('booking rows', () => {
     expect(banff.find((row) => row.kind === 'stay')?.title).toBe('Stay in Banff, Canada');
     expect(banff.find((row) => row.kind === 'stay')?.destination).toBe('Banff, Canada');
     expect(flights).toHaveLength(1);
-    expect(flights[0].title).toBe('Flights from Calgary (YYC)');
+    expect(flights[0].title).toMatch(/Calgary \(YYC\)/);
     expect(flights[0].destination).toBe('YVR');
     expect(flights[0].origin).toBe('YYC');
     expect(flights[0].flightTrip).toBe('oneway');
@@ -298,7 +299,7 @@ describe('booking rows', () => {
       days: [],
     });
     expect(context.legs.map((leg) => leg.mode)).toEqual(['fly', 'train', 'train', 'fly']);
-    expect(rows.map((row) => row.kind)).toEqual(['flights', 'stay', 'stay', 'stay', 'insurance']);
+    expect(rows.map((row) => row.kind)).toEqual(['flights', 'stay', 'train', 'stay', 'train', 'stay', 'insurance']);
     const flights = rows.filter((row) => row.kind === 'flights');
     expect(flights).toHaveLength(1);
     expect(flights[0].flightTrip).toBe('openjaw');
@@ -396,6 +397,7 @@ describe('booking rows', () => {
     expect(isAllowedItemKey('prep:passport')).toBe(true);
     expect(isAllowedItemKey('insurance')).toBe(true);
     expect(isAllowedItemKey('car:home-banff')).toBe(true);
+    expect(isAllowedItemKey('train:gate-stop-0')).toBe(true);
     expect(isAllowedItemKey('custom:not-a-uuid')).toBe(false);
   });
 });

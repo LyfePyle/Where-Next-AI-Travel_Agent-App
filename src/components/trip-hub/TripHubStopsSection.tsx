@@ -155,21 +155,20 @@ export default function TripHubStopsSection({
 
   return (
     <div style={{ marginBottom: '1.75rem' }}>
-      {((!isEditing && onSaveRoute && !editingRoute) || (undoVisible && onUndo)) && (
-        <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-          {!isEditing && onSaveRoute && !editingRoute && (
-            <button type="button" onClick={() => setEditingRoute(true)} className="wn-btn-outline">
-              Edit route
-            </button>
-          )}
-          {undoVisible && onUndo && (
-            <button type="button" onClick={onUndo} className="wn-btn-outline">
-              Undo
-            </button>
-          )}
-        </div>
-      )}
-      <SectionTitle>{sectionLabel}</SectionTitle>
+      <div className="wn-kicker mb-[0.65rem] flex items-center gap-2">
+        <span>{sectionLabel}</span>
+        <span style={{ flex: 1, height: 1, background: '#EAE3D5' }} />
+        {!isEditing && onSaveRoute && !editingRoute && (
+          <button type="button" onClick={() => setEditingRoute(true)} className="wn-btn-outline" style={{ minHeight: 44 }}>
+            Reorder, add or remove stops
+          </button>
+        )}
+        {undoVisible && onUndo && (
+          <button type="button" onClick={onUndo} className="wn-btn-outline" style={{ minHeight: 44 }}>
+            Undo
+          </button>
+        )}
+      </div>
       {editingRoute && onSaveRoute && (
         <RouteEditor
           stops={stops}
@@ -335,6 +334,16 @@ export default function TripHubStopsSection({
           </div>
         );
       })}
+      {!isEditing && onSaveRoute && !editingRoute && (
+        <button
+          type="button"
+          onClick={() => setEditingRoute(true)}
+          className="wn-btn-outline"
+          style={{ marginTop: 10, minHeight: 44 }}
+        >
+          + Add a stop
+        </button>
+      )}
       </>
       )}
     </div>

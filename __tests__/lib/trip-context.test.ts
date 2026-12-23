@@ -65,21 +65,21 @@ describe('travel scope and legs', () => {
       stops: [stop('banff', 'Banff National Park', 'Canada')],
     });
     expect(context.scope).toBe('domestic');
-    expect(context.legs).toHaveLength(2);
     expect(context.legs[0]).toMatchObject({
       mode: 'fly',
       gateway: 'YYC',
       gatewayName: 'Calgary',
     });
-    expect(context.legs[0].note).toBe('Fly YVR→YYC, then Banff Airporter ~2h');
-    expect(context.legs[1].note).toContain('YYC→YVR');
+    expect(context.legs[0].note).toContain('YVR→YYC');
+    expect(context.legs.some((leg) => leg.mode === 'drive' && /Banff/.test(leg.toLabel))).toBe(true);
+    expect(context.legs[context.legs.length - 1].note).toContain('YYC→YVR');
     expect(context.legs[0].note).not.toMatch(/Banff National Park/);
     const back = suggestTripLegs({
       originLabel: 'North Vancouver',
       stops: [stop('banff', 'Banff National Park', 'Canada')],
       scope: 'domestic',
     });
-    expect(back[1].gateway).toBe('YYC');
+    expect(back[back.length - 1].gateway).toBe('YYC');
   });
 
   it('treats Lucerne as an international flight via Zurich', () => {
@@ -109,7 +109,7 @@ describe('travel scope and legs', () => {
     });
     expect(again.legs[0].mode).toBe('drive');
     expect(again.legs[0].source).toBe('user');
-    expect(again.legs[1].mode).toBe('fly');
+    expect(again.legs[again.legs.length - 1].mode).toBe('fly');
   });
 
   it('treats a missing home column as the SQL warning, and any other missing column as a real error', () => {

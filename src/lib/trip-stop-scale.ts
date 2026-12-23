@@ -161,9 +161,13 @@ export function splitNightsAcrossStops(
     sum += 1;
   }
   while (sum > total) {
-    const next = cutOrder.find(({ index }) => assigned[index] > minEach);
-    if (!next) break;
-    assigned[next.index] -= 1;
+    let longest = -1;
+    for (let index = 0; index < assigned.length; index += 1) {
+      if (assigned[index] <= minEach) continue;
+      if (longest < 0 || assigned[index] > assigned[longest]) longest = index;
+    }
+    if (longest < 0) break;
+    assigned[longest] -= 1;
     sum -= 1;
   }
   return assigned;

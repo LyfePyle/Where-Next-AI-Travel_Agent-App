@@ -38,14 +38,14 @@ const UUID =
   '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
 const ITEM_KEY = new RegExp(
-  `^(stay:[A-Za-z0-9_-]{1,80}|flights(?::[A-Za-z0-9_-]{1,80})?|ferry:[A-Za-z0-9_-]{1,80}|car:[A-Za-z0-9_-]{1,80}|activity:[A-Za-z0-9_-]{1,80}:[A-Za-z0-9_-]{1,80}|insurance|prep:[a-z0-9-]{1,40}|custom:${UUID})$`
+  `^(stay:[A-Za-z0-9_-]{1,80}|flights(?::[A-Za-z0-9_-]{1,80})?|ferry:[A-Za-z0-9_-]{1,80}|car:[A-Za-z0-9_-]{1,80}|train:[A-Za-z0-9_-]{1,80}|activity:[A-Za-z0-9_-]{1,80}:[A-Za-z0-9_-]{1,80}|insurance|prep:[a-z0-9-]{1,40}|custom:${UUID})$`
 );
 
 /** Schedule lookup only. Where Next does not earn a commission on this link. */
 export const BC_FERRIES_URL = 'https://www.bcferries.com/';
 
 export type BookingStatus = 'to_book' | 'booked' | 'done';
-export type BookingKind = 'stay' | 'flights' | 'ferry' | 'car' | 'insurance' | 'activity' | 'custom';
+export type BookingKind = 'stay' | 'flights' | 'ferry' | 'car' | 'train' | 'insurance' | 'activity' | 'custom';
 export type BookingLink = 'hotels' | 'flights' | 'tours' | 'ferry' | 'cars' | 'insurance';
 
 export interface ItineraryDayInput {
@@ -231,7 +231,7 @@ export function dateDriftNote(item: BookingListItem, saved?: SavedBooking): stri
 
 export function bookingIsForStop(item: BookingListItem, stopId: string): boolean {
   if (item.kind === 'stay') return item.stopId === stopId || item.itemKey === `stay:${stopId}`;
-  if (item.kind !== 'flights' && item.kind !== 'car' && item.kind !== 'ferry') return false;
+  if (item.kind !== 'flights' && item.kind !== 'car' && item.kind !== 'ferry' && item.kind !== 'train') return false;
   return item.legFromId === stopId || item.legToId === stopId;
 }
 
@@ -250,9 +250,15 @@ function driveStartsAtHome(fromLabel: string, origin?: string): boolean {
   return Boolean(home && from && home === from);
 }
 
+function stopIdFromLegEnd(id: string | null): string | null {
+  if (!id || id === 'home' || id === 'return') return null;
+  return id.replace(/^(gate|port):/, '') || null;
+}
+
 function stopById(stops: TripStop[], id: string | null): TripStop | undefined {
-  if (!id || id === 'home') return undefined;
-  return stops.find((stop) => stop.id === id);
+  const stopId = stopIdFromLegEnd(id);
+  if (!stopId) return undefined;
+  return stops.find((stop) => stop.id === stopId);
 }
 
 function legTravelRaw(leg: TripLeg, stops: TripStop[]): string {
@@ -261,6 +267,9 @@ function legTravelRaw(leg: TripLeg, stops: TripStop[]): string {
   const from = stopById(stops, parts[0] ?? null);
   if (parts[1] === 'return') return from?.endDate || '';
   if (parts[0] === 'return') return stops[stops.length - 1]?.endDate || '';
+  // A gateway id is the same town's airport hop. Leaving for that airport
+  // happens on checkout day, not the day the stay starts.
+  if ((parts[1] || '').startsWith('gate:')) return from?.endDate || to?.endDate || '';
   return to?.startDate || from?.endDate || '';
 }
 
@@ -316,7 +325,7 @@ function flightCopy(leg: TripLeg): { title: string; destination: string; origin:
   if (/park/i.test(toName)) {
     return { title: `Flights for ${toName}`, destination: '', origin };
   }
-  return { title: `Flights to ${toName}`, destination: code || toName, origin };
+  return { title: `Flights to ${toName}`, destination: code || '', origin: /^[A-Z]{3}$/.test(origin) ? origin : '' };
 }
 
 function homeLeg(leg: TripLeg): boolean {
@@ -420,8 +429,8 @@ export function deriveBookingItems(input: {
     const ends = flightEnds(leg);
     const travelDay = legTravelRaw(leg, input.stops) || undefined;
     const [rawFrom, rawTo] = leg.id.split('→');
-    const legFromId = rawFrom && rawFrom !== 'home' && rawFrom !== 'return' ? rawFrom : null;
-    const legToId = rawTo && rawTo !== 'home' && rawTo !== 'return' ? rawTo : null;
+    const legFromId = stopIdFromLegEnd(rawFrom ?? null);
+    const legToId = stopIdFromLegEnd(rawTo ?? null);
     items.push(
       blankItem({
         itemKey: itemKey ?? `flights:${safeLegToken(leg.id)}`,
@@ -436,7 +445,7 @@ export function deriveBookingItems(input: {
         adults,
         origin: ends.origin,
         flightTrip: 'oneway',
-        link: ends.destination ? 'flights' : null,
+        link: 'flights',
         legFromId,
         legToId,
         asiaRegional: isAsiaRegionalFlight(leg),
@@ -487,7 +496,7 @@ export function deriveBookingItems(input: {
         origin: homeCode,
         returnFrom: openJaw ? leaveCode : undefined,
         flightTrip: openJaw ? 'openjaw' : 'roundtrip',
-        link: arriveCode ? 'flights' : null,
+        link: 'flights',
         legFromId: last?.id ?? null,
         legToId: first?.id ?? null,
       })
@@ -499,8 +508,8 @@ export function deriveBookingItems(input: {
     if (pushedLegs.has(leg.id)) return;
     pushedLegs.add(leg.id);
     const [rawFrom, rawTo] = leg.id.split('→');
-    const legFromId = rawFrom && rawFrom !== 'home' ? rawFrom : null;
-    const legToId = rawTo && rawTo !== 'home' ? rawTo : null;
+    const legFromId = stopIdFromLegEnd(rawFrom ?? null);
+    const legToId = stopIdFromLegEnd(rawTo ?? null);
     if (leg.mode === 'fly') {
       const ends = flightEnds(leg);
       if (ends.origin && ends.destination && ends.origin === ends.destination) {
@@ -535,6 +544,7 @@ export function deriveBookingItems(input: {
     }
     if (leg.mode === 'drive') {
       if (driveStartsAtHome(leg.fromLabel, input.origin)) return;
+      if (leg.id.includes('gate:')) return;
       const place = shortPlace(leg.toLabel) || shortPlace(leg.fromLabel);
       const travelDay = legTravelRaw(leg, input.stops) || undefined;
       const driver = privateDriverHop(leg, input.stops);
@@ -550,6 +560,26 @@ export function deriveBookingItems(input: {
           adults,
           origin: input.origin,
           link: driver ? 'tours' : 'cars',
+          legFromId,
+          legToId,
+        })
+      );
+      return;
+    }
+    if (leg.mode === 'train' || leg.mode === 'bus') {
+      const travelDay = legTravelRaw(leg, input.stops) || undefined;
+      items.push(
+        blankItem({
+          itemKey: `train:${safeLegToken(leg.id)}`,
+          kind: 'train',
+          title: leg.mode === 'bus' ? 'Bus' : 'Train',
+          subtitle: [legRoute(leg, input.stops), leg.note].filter(Boolean).join(' · '),
+          destination: shortPlace(leg.toLabel) || shortPlace(leg.fromLabel),
+          startDate: travelDay,
+          endDate: travelDay,
+          adults,
+          origin: input.origin,
+          link: null,
           legFromId,
           legToId,
         })
@@ -610,7 +640,8 @@ export function deriveBookingItems(input: {
   if (!local && input.stops.length > 0) {
     for (const leg of context.legs) {
       pushLeg(leg);
-      const toId = leg.id.split('→')[1];
+      const rawTo = leg.id.split('→')[1] ?? '';
+      const toId = /^(gate|port):/.test(rawTo) ? null : stopIdFromLegEnd(rawTo);
       const arrived = input.stops.find((stop) => stop.id === toId);
       if (arrived) pushStay(arrived);
     }

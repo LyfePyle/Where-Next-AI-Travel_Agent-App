@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import TripHub from '@/components/trip-hub/TripHub';
 import { normalizeTripStopsFromRow } from '@/lib/trip-stops';
+import { ensureFlightableCities } from '@/lib/flight-airports';
 
 export const metadata: Metadata = {
   title: 'Trip Hub — Where Next',
@@ -110,6 +111,7 @@ export default async function MyTripPage({
         chatMessages={chatError ? [] : chatMessages ?? []}
         undoAvailable={undoAvailable}
         undoExpiresAt={undoAvailable ? undoExpiresAt : null}
+        flightableCities={await ensureFlightableCities()}
       />
     </Suspense>
   );

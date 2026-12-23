@@ -30,6 +30,17 @@ export interface DrillDownView {
 }
 
 /** Strip compare lane labels down to a place name, e.g. "Costa Rica, in depth" → "Costa Rica". */
+export function realHighlights(highlights: string[] | undefined): string[] {
+  return (highlights ?? []).filter((item) => {
+    const text = item.trim();
+    if (!text) return false;
+    if (/highlights$/i.test(text)) return false;
+    if (/^local food$/i.test(text)) return false;
+    if (/^getting around$/i.test(text)) return false;
+    return true;
+  });
+}
+
 function cleanLaneLabel(label: string): string {
   return label
     .replace(/,?\s*in depth$/i, '')
@@ -156,7 +167,7 @@ function previewForCity(
   const fallback = (): StopPreview => ({
     destination: cityName,
     description: `${cityName} is one of the stops on this route.`,
-    highlights: [`${cityName} highlights`, 'Local food', 'Getting around'],
+    highlights: [],
     hotelBand: hotelBandForPlace([cityName, country].filter(Boolean).join(', '), 'mid'),
   });
   const priced = (band: StopPreview['hotelBand'] | undefined) => {
@@ -176,7 +187,7 @@ function previewForCity(
     ...fallback(),
     ...matched,
     hotelBand: priced(matched.hotelBand),
-    highlights: matched.highlights?.length ? matched.highlights : fallback().highlights,
+    highlights: realHighlights(matched.highlights),
     description: matched.description || fallback().description,
   };
 }
@@ -339,7 +350,7 @@ function previewsFromSuggestions(suggestions: TripSuggestion[], primary: TripSug
       rows.push({
         destination: city,
         description: `${city} is one of the stops on this route.`,
-        highlights: [`${city} highlights`, 'Local food', 'Getting around'],
+        highlights: [],
         hotelBand: {
           ...hotelBandForPlace([city, suggestion.country].filter(Boolean).join(', '), 'mid'),
           area: city,
@@ -498,10 +509,7 @@ export function buildMultiStopSelectionPreview(
     return `${city} — ${nights} ${nights === 1 ? 'night' : 'nights'}`;
   });
 
-  const highlights = previews
-    .flatMap((preview) => preview.highlights ?? [])
-    .filter(Boolean)
-    .slice(0, 6);
+  const highlights = realHighlights(previews.flatMap((preview) => preview.highlights ?? [])).slice(0, 6);
 
   const selectedNames = builtStops.map(
     (stop) => stop.city || stop.destination.split(',')[0].trim()
@@ -564,7 +572,7 @@ export function suggestionPayloadForSelection(
     whyItFits,
     stopPreviews: stopPreviews ?? [],
     highlights: stopPreviews?.length
-      ? stopPreviews.flatMap((p) => p.highlights ?? []).filter(Boolean).slice(0, 6)
+      ? realHighlights(stopPreviews.flatMap((p) => p.highlights ?? [])).slice(0, 6)
       : [],
   };
 }

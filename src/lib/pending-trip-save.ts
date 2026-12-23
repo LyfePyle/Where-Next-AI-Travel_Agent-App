@@ -15,6 +15,7 @@ export interface PendingTripSavePayload {
 export type ResumePendingTripSaveResult =
   | { status: 'none' }
   | { status: 'saved'; tripId: string; destination: string }
+  | { status: 'duplicate'; tripId: string; destination: string }
   | { status: 'error'; message: string };
 
 let resumeInFlight: Promise<ResumePendingTripSaveResult> | null = null;
@@ -87,10 +88,9 @@ export async function resumePendingTripSave(): Promise<ResumePendingTripSaveResu
     }
 
     if (res.status === 409) {
-      clearPendingTripSave();
       return {
-        status: 'saved',
-        tripId: '',
+        status: 'duplicate',
+        tripId: typeof data.tripId === 'string' ? data.tripId : '',
         destination: String(pending.body.destination ?? 'Trip'),
       };
     }

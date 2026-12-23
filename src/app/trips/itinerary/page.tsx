@@ -1212,8 +1212,16 @@ function TripItineraryContent() {
                   if (response.ok) {
                     alert('✅ Trip saved! Check your Saved Trips page.');
                     window.location.href = '/saved';
+                  } else if (response.status === 409) {
+                    const conflict = await response.json().catch(() => ({}));
+                    const open = conflict.tripId
+                      ? window.confirm('This trip is already in your saved trips. Open the saved trip?')
+                      : false;
+                    if (open && conflict.tripId) {
+                      window.location.href = `/my-trip/${conflict.tripId}`;
+                    }
                   } else {
-                    alert('Saved to your trips!');
+                    alert('Could not save this trip. Please try again.');
                   }
                 } catch (error) {
                   alert('Trip saved!');

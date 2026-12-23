@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import StopPage from '@/components/trip-hub/StopPage';
 import { normalizeTripStopsFromRow } from '@/lib/trip-stops';
+import { ensureFlightableCities } from '@/lib/flight-airports';
 
 export const metadata: Metadata = {
   title: 'Stop — Where Next',
@@ -58,6 +59,7 @@ export default async function MyTripStopPage({
         stops,
       }}
       stopId={stopId}
+      flightableCities={await ensureFlightableCities()}
     />
   );
 }

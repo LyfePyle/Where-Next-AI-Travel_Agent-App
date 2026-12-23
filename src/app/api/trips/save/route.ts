@@ -11,6 +11,11 @@ import {
   prepareStopsForSave,
 } from '@/lib/trip-stops';
 import { namedReturnCity, parseReturnCity, settleReturnStop } from '@/lib/return-city';
+import {
+  distinctSavedTitle,
+  findExactSavedDuplicate,
+  type SavedTripRow,
+} from '@/lib/saved-trip-duplicate';
 
 /**
  * POST /api/trips/save — writes to `trips` (must match /saved page query).
@@ -95,6 +100,34 @@ export async function POST(req: NextRequest) {
     const destination = body.title ?? tripDestinationSummary(stopsForDb);
     const startDate = tripStartDate(stopsForDb);
     const endDate = tripEndDate(stopsForDb);
+    const { data: userTrips } = await supabase
+      .from('trips')
+      .select('id, title, destination, start_date, end_date, stops')
+      .eq('user_id', userId);
+    const existingTrips = (userTrips ?? []) as SavedTripRow[];
+    const duplicate = findExactSavedDuplicate(existingTrips, {
+      title: destination,
+      destination: tripDestinationSummary(stopsForDb),
+      startDate,
+      endDate,
+      stops: stopsForDb,
+    });
+    if (duplicate && body.saveAnyway !== true) {
+      return NextResponse.json(
+        {
+          error: 'This trip is already in your saved trips',
+          duplicate: true,
+          tripId: duplicate.id,
+          title: duplicate.title || destination,
+        },
+        { status: 409 }
+      );
+    }
+    const title = distinctSavedTitle(
+      destination,
+      existingTrips.map((trip) => trip.title),
+      startDate
+    );
     const prefs = body.preferences ?? body;
     const detailsText = String(prefs?.additionalDetails ?? body.additionalDetails ?? '').trim();
     const parsedReturn = parseReturnCity(detailsText);
@@ -102,8 +135,8 @@ export async function POST(req: NextRequest) {
       settled.returnFrom ?? (parsedReturn ? namedReturnCity(parsedReturn, stopsForDb) : null);
 
     const insertPayload: Record<string, unknown> = {
-      title: destination,
-      destination,
+      title,
+      destination: tripDestinationSummary(stopsForDb),
       start_date: startDate || null,
       end_date: endDate || null,
       travelers: (body.adults ?? prefs?.adults ?? 1) + (body.kids ?? prefs?.kids ?? 0),

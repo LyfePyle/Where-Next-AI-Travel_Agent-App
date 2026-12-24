@@ -75,6 +75,124 @@ describe('itineraryDayMapPoints', () => {
     ]);
   });
 
+  it('keeps day 8 and days 12-15 pins, and drops an Oaxaca pin on a Puerto day', () => {
+    const day8 = itineraryDayMapPoints(
+      {
+        id: 'day-8',
+        blocks: [
+          block({
+            id: 'market',
+            title: 'Breakfast at Mercado de Tlacolula',
+            lat: 16.9543088,
+            lng: -96.4785439,
+          }),
+          block({
+            id: 'hierve',
+            title: 'Relax at Hierve el Agua',
+            lat: 16.8678,
+            lng: -96.2682,
+          }),
+        ],
+      },
+      { lat: 16.955778, lon: -96.4757598, city: 'Tlacolula' },
+      { lat: 16.955778, lng: -96.4757598 },
+      [
+        { lat: 17.0604663, lng: -96.7253575 },
+        { lat: 15.8693331, lng: -97.0726428 },
+        { lat: 15.6661137, lng: -96.5446368 },
+      ]
+    );
+    expect(day8.map((point) => point.id)).toEqual(['market', 'hierve']);
+
+    const day12 = itineraryDayMapPoints(
+      {
+        id: 'day-12',
+        blocks: [
+          block({
+            id: 'termita',
+            title: 'Lunch at La Termita',
+            lat: 15.6654872,
+            lng: -96.544712,
+          }),
+          block({
+            id: 'beach',
+            title: 'Sunset at Playa San Agustinillo',
+            lat: 15.663,
+            lng: -96.554,
+          }),
+        ],
+      },
+      { lat: 15.6661137, lon: -96.5446368, city: 'San Agustinillo' },
+      { lat: 15.6661137, lng: -96.5446368 },
+      [
+        { lat: 17.0604663, lng: -96.7253575 },
+        { lat: 16.955778, lng: -96.4757598 },
+        { lat: 15.8693331, lng: -97.0726428 },
+      ]
+    );
+    expect(day12.map((point) => point.id)).toEqual(['termita', 'beach']);
+
+    const puertoWithOaxaca = itineraryDayMapPoints(
+      {
+        id: 'day-9',
+        blocks: [
+          block({
+            id: 'wrong-oaxaca',
+            title: 'Explore Mercado Benito Juárez',
+            lat: 17.0589356,
+            lng: -96.7266807,
+          }),
+        ],
+      },
+      { lat: 15.8693331, lon: -97.0726428, city: 'Puerto Escondido' },
+      { lat: 15.8693331, lng: -97.0726428 },
+      [
+        { lat: 17.0604663, lng: -96.7253575 },
+        { lat: 16.955778, lng: -96.4757598 },
+        { lat: 15.6661137, lng: -96.5446368 },
+      ]
+    );
+    expect(puertoWithOaxaca).toEqual([
+      {
+        id: 'city-day-9',
+        lat: 15.8693331,
+        lng: -97.0726428,
+        label: 'Puerto Escondido',
+        sublabel: 'City center',
+        kind: 'city',
+      },
+    ]);
+  });
+
+  it('drops a Puerto Escondido pin from an Oaxaca day and falls back to Oaxaca', () => {
+    const points = itineraryDayMapPoints(
+      {
+        id: 'day-oaxaca',
+        blocks: [
+          block({
+            id: 'wrong-coast',
+            title: 'Playa Zicatela',
+            lat: 15.853,
+            lng: -97.067,
+          }),
+        ],
+      },
+      { lat: 17.0605, lon: -96.7254, city: 'Oaxaca City' },
+      { lat: 17.0605, lng: -96.7254 }
+    );
+
+    expect(points).toEqual([
+      {
+        id: 'city-day-oaxaca',
+        lat: 17.0605,
+        lng: -96.7254,
+        label: 'Oaxaca City',
+        sublabel: 'City center',
+        kind: 'city',
+      },
+    ]);
+  });
+
   it('drops a block pin in another country when the stop has stored coordinates', () => {
     const points = itineraryDayMapPoints(
       {

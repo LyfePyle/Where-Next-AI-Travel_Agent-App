@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { dayMapCamera } from '@/lib/day-map-view';
 import { mapLabelForCity } from '@/lib/place-names';
 import { offsetCollidingXY } from '@/lib/offset-colliding-pins';
 import type { ItineraryMapPoint } from '@/lib/itinerary-map-points';
@@ -89,14 +90,17 @@ function MapViewport({
 
   useEffect(() => {
     if (positions.length === 0) return;
+    map.invalidateSize();
 
     if (mode === 'points') {
-      if (positions.length === 1) {
-        map.setView(positions[0], 13, { animate: true });
+      const camera = dayMapCamera(positions.map(([lat, lng]) => ({ lat, lng })));
+      if (!camera) return;
+      if (camera.kind === 'street') {
+        map.setView([camera.lat, camera.lng], camera.zoom, { animate: true });
         return;
       }
       const bounds = L.latLngBounds(positions);
-      map.fitBounds(bounds, { padding: [28, 28], maxZoom: 15, animate: true });
+      map.fitBounds(bounds, { padding: [28, 28], maxZoom: camera.maxZoom, animate: true });
       return;
     }
 

@@ -4,8 +4,8 @@ import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef } from 'react';
 import { shortStopLabel } from '@/lib/place-names';
 import { tripDayNumberById } from '@/lib/trip-day-count';
+import { cityPinForDay } from '@/lib/day-map-view';
 import { itineraryDayMapPoints } from '@/lib/itinerary-map-points';
-import { storedStopCoords } from '@/lib/place-confirmation';
 import { useRouteMapPins } from '@/components/maps/useRouteMapPins';
 import type { TripItineraryDay } from '@/types/itinerary';
 import type { TripStop } from '@/types/trip';
@@ -49,28 +49,35 @@ export default function TripItineraryMap({
 }: TripItineraryMapProps) {
   const { pins, unresolved, loading, error } = useRouteMapPins(tripId, stops);
   const selectedDay = days.find((d) => d.id === selectedDayId) ?? null;
-  const selectedStop = stops.find((s) => s.id === selectedDay?.stop_id) ?? stops[0];
-  const stored = selectedStop ? storedStopCoords(selectedStop) : null;
-  const apiPin = pins.find((p) => p.stopId === selectedStop?.id) ?? null;
-  const cityName =
-    selectedStop?.city?.trim() ||
-    selectedStop?.destination.split(',')[0]?.trim() ||
-    apiPin?.city ||
-    'Stop';
-  const cityPin = stored
-    ? { lat: stored.lat, lon: stored.lon, city: cityName }
-    : apiPin
-      ? { lat: apiPin.lat, lon: apiPin.lon, city: apiPin.city }
-      : null;
+  const dayPlace = cityPinForDay(stops, selectedDay?.stop_id, pins);
+  const selectedStop = dayPlace.stop;
+  const cityPin = dayPlace.cityPin;
+  const cityName = cityPin?.city || selectedStop?.city?.trim() || 'Stop';
+  const stored = dayPlace.anchor
+    ? { lat: dayPlace.anchor.lat, lon: dayPlace.anchor.lng }
+    : null;
+
+  const otherStops = useMemo(
+    () =>
+      stops
+        .filter((stop) => stop.id !== selectedStop?.id)
+        .map((stop) => {
+          const coords = cityPinForDay(stops, stop.id, pins).anchor;
+          return coords;
+        })
+        .filter((coords): coords is { lat: number; lng: number } => coords != null),
+    [stops, selectedStop?.id, pins]
+  );
 
   const points = useMemo(
     () =>
       itineraryDayMapPoints(
         selectedDay,
         cityPin,
-        stored ? { lat: stored.lat, lng: stored.lon } : null
+        stored ? { lat: stored.lat, lng: stored.lon } : null,
+        otherStops
       ),
-    [selectedDay, cityPin, stored]
+    [selectedDay, cityPin, stored, otherStops]
   );
 
   const orderedDays = useMemo(

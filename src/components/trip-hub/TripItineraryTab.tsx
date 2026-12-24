@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { newBlankBlock } from '@/lib/generate-itinerary-days';
 import { sortBlocksByTimeOfDay } from '@/lib/itinerary-blocks';
+import { dayIdAfterScroll, dayIdNearestMap } from '@/lib/day-map-view';
 import { mapPointIdForBlock } from '@/lib/itinerary-map-points';
 import { travelNoteTitle } from '@/lib/itinerary-travel-note';
 import { pickTourSuggestionDays } from '@/lib/itinerary-free-time';
@@ -70,6 +71,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal, onl
   const [selectedDayId, setSelectedDayId] = useState<string | null>(null);
   const [planningLast, setPlanningLast] = useState(false);
   const ignoreScrollSync = useRef(false);
+  const lockedDayId = useRef<string | null>(null);
   const [mapPlacement, setMapPlacement] = useState<'pending' | 'inline' | 'rail'>('pending');
   const [mapSlot, setMapSlot] = useState<HTMLElement | null>(null);
 
@@ -254,35 +256,33 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal, onl
 
   useEffect(() => {
     if (!active || orderedDays.length === 0) return;
-    const nodes = orderedDays
-      .map((day) => document.querySelector(`[data-itinerary-day="${day.id}"]`))
-      .filter((node): node is Element => node instanceof Element);
-    if (nodes.length === 0) return;
 
-    const visible = new Map<string, number>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (ignoreScrollSync.current) return;
-        for (const entry of entries) {
-          const id = (entry.target as HTMLElement).dataset.itineraryDay;
-          if (!id) continue;
-          visible.set(id, entry.isIntersecting ? entry.intersectionRatio : 0);
-        }
-        let bestId: string | null = null;
-        let best = 0;
-        for (const [id, ratio] of visible) {
-          if (ratio > best) {
-            best = ratio;
-            bestId = id;
-          }
-        }
-        if (bestId) setSelectedDayId(bestId);
-      },
-      { threshold: [0.2, 0.45, 0.7] }
-    );
-    for (const node of nodes) observer.observe(node);
-    return () => observer.disconnect();
-  }, [active, orderedDays]);
+    const syncFromScroll = () => {
+      if (ignoreScrollSync.current) return;
+      lockedDayId.current = null;
+      const map = document.querySelector('.leaflet-container');
+      const mapBottom = map?.getBoundingClientRect().bottom ?? 220;
+      const measured = orderedDays.map((day) => {
+        const node = document.querySelector(`[data-itinerary-day="${day.id}"]`);
+        const box = node?.getBoundingClientRect();
+        return {
+          id: day.id,
+          top: box?.top ?? Number.POSITIVE_INFINITY,
+          bottom: box?.bottom ?? Number.NEGATIVE_INFINITY,
+        };
+      });
+      const visibleDayId = dayIdNearestMap(measured, mapBottom);
+      const next = dayIdAfterScroll({
+        lockedDayId: lockedDayId.current,
+        visibleDayId,
+        currentDayId: selectedDayId,
+      });
+      if (next) setSelectedDayId(next);
+    };
+
+    window.addEventListener('scroll', syncFromScroll, { passive: true });
+    return () => window.removeEventListener('scroll', syncFromScroll);
+  }, [active, orderedDays, selectedDayId]);
 
   useEffect(() => {
     const ordered = stops.flatMap((stop) =>
@@ -332,6 +332,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal, onl
   );
 
   const selectDay = (dayId: string) => {
+    lockedDayId.current = dayId;
     setSelectedDayId(dayId);
     setSelectedBlockId(null);
   };
@@ -639,7 +640,14 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal, onl
       {mapSlot
         ? createPortal(map, mapSlot)
         : mapPlacement === 'inline'
-          ? <div style={{ marginBottom: 16 }}>{map}</div>
+          ? (
+            <div
+              className="sticky z-20 -mx-4 mb-4 bg-[#F5F0E8] px-4 pt-1 lg:static lg:mx-0 lg:bg-transparent lg:px-0"
+              style={{ top: '6.5rem' }}
+            >
+              {map}
+            </div>
+          )
           : null}
 
       {stayLocal === 'in-town' && stops[0] && (
@@ -868,7 +876,7 @@ export default function TripItineraryTab({ tripId, stops, active, stayLocal, onl
                   <button
                     type="button"
                     aria-pressed={selected}
-                    onClick={() => selectDay(day.id)}
+                    onClick={() => selectDayFromMap(day.id)}
                     className={selected ? 'wn-chip is-selected' : 'wn-chip'}
                   >
                     Day {dayNumber.get(day.id) ?? day.day_index}

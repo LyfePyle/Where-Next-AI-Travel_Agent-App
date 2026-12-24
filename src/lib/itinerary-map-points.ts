@@ -3,22 +3,8 @@
  * Located blocks become markers; any block without coords shares a single city pin.
  */
 
+import { dayPinFitsStop, type DayMapLatLng } from '@/lib/day-map-view';
 import { hasBlockCoords, sortBlocksByTimeOfDay } from '@/lib/itinerary-blocks';
-
-/** Same radius as venue geocoding: a block pin farther than this is not this stop. */
-const STOP_PIN_RADIUS_KM = 80;
-
-function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const lat1 = toRad(a.lat);
-  const lat2 = toRad(b.lat);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
 import type { ItineraryBlock } from '@/types/itinerary';
 
 export type ItineraryMapPointKind = 'block' | 'city';
@@ -56,24 +42,30 @@ export function itineraryDayMapPoints(
   day: { id: string; blocks: ItineraryBlock[] } | null | undefined,
   cityPin: CityPinInput | null | undefined,
   /** Stored stop coordinates. Block pins far from this point are dropped. */
-  anchor?: { lat: number; lng: number } | null
+  anchor?: { lat: number; lng: number } | null,
+  /** Other stops on the trip. A far cluster near one of these is dropped. */
+  otherStops: DayMapLatLng[] = []
 ): ItineraryMapPoint[] {
   const points: ItineraryMapPoint[] = [];
   const blocks = day ? sortBlocksByTimeOfDay(day.blocks) : [];
   let missingCoords = !day || blocks.length === 0;
+  const locatedPins = blocks.map((block) =>
+    hasBlockCoords(block) ? { lat: block.lat, lng: block.lng } : null
+  );
 
   let blockOrder = 0;
-  for (const block of blocks) {
-    const located = hasBlockCoords(block);
-    const nearAnchor =
-      located &&
-      (!anchor || kmBetween(anchor, { lat: block.lat, lng: block.lng }) <= STOP_PIN_RADIUS_KM);
-    if (located && nearAnchor) {
+  for (let index = 0; index < blocks.length; index += 1) {
+    const block = blocks[index];
+    const pin = locatedPins[index];
+    const nearStop =
+      pin != null &&
+      dayPinFitsStop(pin, index, locatedPins, anchor ?? null, otherStops);
+    if (pin && nearStop) {
       blockOrder += 1;
       points.push({
         id: block.id,
-        lat: block.lat,
-        lng: block.lng,
+        lat: pin.lat,
+        lng: pin.lng,
         label: block.title || 'Untitled',
         sublabel: block.time_of_day,
         kind: 'block',

@@ -12,7 +12,7 @@ import { nightsBetween } from '@/lib/trip-stops';
 import { EXPENSE_CATEGORIES } from '@/types/trip-expense';
 import TravelingExpenseTracker from '@/components/trip-hub/TravelingExpenseTracker';
 import BudgetFitBanner from '@/components/trip-hub/BudgetFitBanner';
-import type { BudgetFitState } from '@/lib/budget-fit';
+import { budgetLeftoverUsd, type BudgetFitState } from '@/lib/budget-fit';
 import type { TripStop } from '@/types/trip';
 
 interface TripBudgetTabProps {
@@ -76,8 +76,14 @@ export default function TripBudgetTab({
     budgeted.food = Math.round(dailyEstimate * 0.6);
     budgeted.activities = Math.round(dailyEstimate * 0.25);
     budgeted.other = Math.max(0, Math.round(dailyEstimate) - budgeted.food - budgeted.activities);
+  } else {
+    budgeted.food = 0;
+    budgeted.activities = 0;
+    budgeted.other = 0;
   }
   const hasBudget = typeof budgetAmount === 'number' && budgetAmount > 0;
+  const planTotal = Math.round((hotelEstimate ?? 0) + (flightEstimate ?? 0) + (dailyEstimate ?? 0));
+  const leftover = budgetLeftoverUsd(budgetAmount, planTotal);
 
   return (
     <div>
@@ -108,10 +114,13 @@ export default function TripBudgetTab({
         {(hotelEstimate || flightEstimate || dailyEstimate) && (
           <p className="mt-2 mb-0 text-sm text-[#57534E]">
             Plan estimate{' '}
-            {formatUsd(
-              Math.round((hotelEstimate ?? 0) + (flightEstimate ?? 0) + (dailyEstimate ?? 0))
-            )}
+            {formatUsd(planTotal)}
             {flightEstimate ? ` · flights for ${Math.max(1, adults + kids)}` : ''}
+          </p>
+        )}
+        {leftover != null && leftover > 0 && (
+          <p className="mt-2 mb-0 text-sm text-[#57534E]">
+            About {formatUsd(leftover)} left over after this plan.
           </p>
         )}
       </div>

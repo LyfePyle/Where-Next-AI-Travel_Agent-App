@@ -9,7 +9,7 @@ import { clientIpKey } from '@/lib/client-ip';
 import { rateLimit } from '@/lib/rate-limit';
 import { hasCompareIntent } from '@/lib/compare-intent';
 import { fetchCompareSummary } from '@/lib/compare-summary';
-import { applyStayTierToSuggestions } from '@/lib/budget-fit';
+import { applyStayTierToSuggestions, planningBudgetUsd } from '@/lib/budget-fit';
 import seedSuggestions from '@/data/seed/suggestions.json';
 import {
   broadPlaceName,
@@ -392,6 +392,25 @@ export async function POST(req: Request) {
   }
 
   const totalTravelers = prefs.adults + prefs.kids;
+  const planningStops =
+    prefs.stops?.filter((stop) => stop.destination?.trim()) ??
+    (prefs.destination?.trim()
+      ? [{ destination: prefs.destination.trim(), startDate: prefs.startDate, endDate: prefs.endDate }]
+      : []);
+  const planningBudget = planningBudgetUsd({
+    budget: prefs.budgetAmount,
+    stops: planningStops.map((stop) => ({
+      destination: stop.destination,
+      startDate: stop.startDate ?? undefined,
+      endDate: stop.endDate ?? undefined,
+    })),
+    travelers: totalTravelers,
+    origin: prefs.from,
+  });
+  const leftoverBudget =
+    prefs.budgetAmount && planningBudget && prefs.budgetAmount > planningBudget
+      ? prefs.budgetAmount - planningBudget
+      : 0;
   const budgetBreakdown = prefs.budgetDaily && prefs.budgetFlights && prefs.budgetHotels
     ? { daily: prefs.budgetDaily, flights: prefs.budgetFlights, hotels: prefs.budgetHotels, total: prefs.budgetAmount }
     : null;
@@ -522,8 +541,10 @@ Each object must have: id, destination, country, city, fitScore, description, we
     `Budget style: ${prefs.budgetStyle ?? 'comfortable'}`,
     budgetBreakdown
       ? `Budget: $${budgetBreakdown.flights}/person flights, $${budgetBreakdown.hotels}/night hotel, $${budgetBreakdown.daily}/day expenses`
-      : prefs.budgetAmount
-        ? `Total budget for all ${totalTravelers} traveler${totalTravelers === 1 ? '' : 's'} combined: $${prefs.budgetAmount} (NOT per person)`
+      : planningBudget
+        ? leftoverBudget > 0
+          ? `Price a realistic mid-range trip for all ${totalTravelers} traveler${totalTravelers === 1 ? '' : 's'} at about $${planningBudget} (NOT per person). The traveller's saved budget is higher, with about $${leftoverBudget} left over. Do not raise hotel, food, or activity prices to spend that leftover.`
+          : `Total budget for all ${totalTravelers} traveler${totalTravelers === 1 ? '' : 's'} combined: $${planningBudget} (NOT per person)`
         : `No trip budget was set. Estimate realistic costs for all ${totalTravelers} traveler${totalTravelers === 1 ? '' : 's'}.`,
     `Interests: ${prefs.vibes?.length ? prefs.vibes.join(', ') : 'general travel'}`,
     prefs.additionalDetails ? `Special requests: ${prefs.additionalDetails}` : '',

@@ -14,7 +14,7 @@ import {
 } from '@/lib/trip-stops';
 import type { TripStop } from '@/types/trip';
 import type { TripSuggestion } from '@/hooks/useStreamingSuggestions';
-import { hotelBandForPlace } from '@/lib/budget-fit';
+import { hotelBandForPlace, planCostBreakdown, type PlanCostBreakdown } from '@/lib/budget-fit';
 
 export type DrillDownMode = 'multi-country' | 'single-country';
 
@@ -453,6 +453,7 @@ export interface MultiStopSelectionPreview {
   stops: TripStop[];
   routeTitle: string;
   estimatedTotal: number;
+  breakdown: PlanCostBreakdown;
   currency: string;
   fitScore?: number;
   crowdLevel?: string;
@@ -466,6 +467,11 @@ export interface MultiStopSelectionPreview {
   hotelBand?: TripSuggestion['hotelBand'];
 }
 
+export type MultiStopPreviewCostInput = {
+  travelers?: number;
+  origin?: string | null;
+};
+
 /** Client-side composite preview for multi-stop selection (no extra API). */
 export function buildMultiStopSelectionPreview(
   countryGroups: CountryStopGroup[],
@@ -473,7 +479,8 @@ export function buildMultiStopSelectionPreview(
   primary: TripSuggestion | null,
   tripStart: string,
   tripEnd: string,
-  orderedIds?: string[]
+  orderedIds?: string[],
+  cost?: MultiStopPreviewCostInput
 ): MultiStopSelectionPreview | null {
   if (selectedCityIds.size < 2 || !primary) return null;
 
@@ -524,11 +531,18 @@ export function buildMultiStopSelectionPreview(
     .map((stop) => stop.city || stop.destination.split(',')[0].trim())
     .join(' → ');
 
+  const breakdown = planCostBreakdown({
+    stops: builtStops,
+    travelers: Math.max(1, Math.round(cost?.travelers ?? 1) || 1),
+    origin: cost?.origin,
+  });
+
   return {
     stops: builtStops,
     routeTitle,
-    estimatedTotal: primary.estimatedTotal ?? 0,
-    currency: primary.currency ?? 'USD',
+    estimatedTotal: breakdown.total,
+    breakdown,
+    currency: 'USD',
     fitScore: primary.fitScore,
     crowdLevel: primary.crowdLevel,
     seasonality: primary.seasonality,
@@ -545,7 +559,8 @@ export function buildMultiStopSelectionPreview(
 /** Narrow primary suggestion stopPreviews to selected cities for storage. */
 export function suggestionPayloadForSelection(
   primary: TripSuggestion | null,
-  stops: TripStop[]
+  stops: TripStop[],
+  estimatedTotal?: number
 ): TripSuggestion | Record<string, unknown> {
   if (!primary) return {};
 
@@ -574,5 +589,7 @@ export function suggestionPayloadForSelection(
     highlights: stopPreviews?.length
       ? realHighlights(stopPreviews.flatMap((p) => p.highlights ?? [])).slice(0, 6)
       : [],
+    estimatedTotal:
+      estimatedTotal != null && estimatedTotal > 0 ? Math.round(estimatedTotal) : primary.estimatedTotal,
   };
 }

@@ -142,7 +142,7 @@ export async function POST(req: NextRequest) {
       travelers: (body.adults ?? prefs?.adults ?? 1) + (body.kids ?? prefs?.kids ?? 0),
       adults: body.adults ?? prefs?.adults ?? 1,
       kids: body.kids ?? prefs?.kids ?? 0,
-      budget_amount: body.budgetAmount ?? prefs?.budgetAmount ?? body.tripDetail?.estimatedTotal ?? null,
+      budget_amount: body.budgetAmount ?? prefs?.budgetAmount ?? null,
       vibe: body.vibe ?? prefs?.vibes?.[0] ?? null,
       stops: stopsForDb,
       status: 'saved',

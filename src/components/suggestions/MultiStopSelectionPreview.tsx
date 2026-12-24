@@ -57,7 +57,7 @@ export default function MultiStopSelectionPreview({
                   {formatMoney(preview.estimatedTotal, preview.currency)}
                 </div>
                 <div className="text-xs text-muted font-medium">
-                  est. total{travelerCount > 1 ? ` (${travelerCount} travellers)` : ''}
+                  flights + stays + daily{travelerCount > 1 ? ` (${travelerCount} travellers)` : ''}
                 </div>
                 {travelerCount > 1 && (
                   <div className="text-xs text-muted mt-1 font-medium">
@@ -71,7 +71,7 @@ export default function MultiStopSelectionPreview({
               </>
             )}
             <p className="text-[10px] text-muted mt-1 max-w-[140px] ml-auto leading-tight">
-              AI estimate — verify prices before booking
+              Planning estimate — verify prices before booking
             </p>
           </div>
         </div>

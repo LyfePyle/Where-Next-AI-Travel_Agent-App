@@ -27,6 +27,7 @@ import {
 } from '@/lib/place-confirmation';
 import { planTripStepNumber, type PlanTripStepId } from '@/lib/plan-trip-steps';
 import { suggestedTripBudgetUsd } from '@/lib/budget-fit';
+import BudgetAmountControl from '@/components/plan-trip/BudgetAmountControl';
 import type { ValidatedPlace } from '@/lib/validate-place';
 import type { TripStop } from '@/types/trip';
 
@@ -826,80 +827,25 @@ export default function PlanTripPage() {
           </FormSection>
 
           <FormSection step={step('budget')} title="What's your budget?" optional>
-            <div>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'baseline',
-                  marginBottom: 12,
-                }}
-              >
-                <span style={{ fontSize: 13, color: 'var(--wn-muted)' }}>
-                  Total budget (USD) for all travellers
-                  {!budgetTouched && budget != null ? ' · suggested' : ''}
-                </span>
-                <span
-                  style={{
-                    fontSize: 22,
-                    fontWeight: 700,
-                    fontFamily: SANS,
-                    color: 'var(--wn-ink)',
-                  }}
-                >
-                  {budget != null ? `$${budget.toLocaleString()}` : 'Optional'}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={500}
-                max={Math.max(20000, suggestedBudget ?? 20000, budget ?? 0)}
-                step={250}
-                value={budget ?? suggestedBudget ?? 500}
-                onChange={(e) => {
-                  setBudgetTouched(true);
-                  setBudget(Number(e.target.value));
-                }}
-                className="w-full cursor-pointer min-h-[44px]"
-                style={{ height: 6, opacity: 1 }}
-              />
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  marginTop: 6,
-                  fontSize: 11,
-                  color: 'var(--wn-muted)',
-                  fontFamily: SANS,
-                }}
-              >
-                <span>$500</span>
-                <span>${Math.max(20000, suggestedBudget ?? 20000).toLocaleString()}</span>
-              </div>
-              {budget != null && adults + kids > 0 && (
-                <div
-                  style={{
-                    marginTop: 8,
-                    fontSize: 12,
-                    color: 'var(--wn-muted)',
-                    fontFamily: SANS,
-                  }}
-                >
-                  ≈ ${Math.round(budget / (adults + kids)).toLocaleString()} per person
-                  {!budgetTouched ? ' · suggested for this trip length and destination' : ''}
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setBudgetTouched(true);
-                  setBudget(null);
-                }}
-                className="wn-btn-text mt-2"
-              >
-                Leave budget blank
-              </button>
-            </div>
+            <BudgetAmountControl
+              budget={budget}
+              suggestedBudget={suggestedBudget}
+              travelers={adults + kids}
+              budgetTouched={budgetTouched}
+              onChange={(value) => {
+                setBudgetTouched(true);
+                setBudget(value);
+              }}
+              onUseSuggested={() => {
+                if (suggestedBudget == null) return;
+                setBudgetTouched(false);
+                setBudget(suggestedBudget);
+              }}
+              onLeaveBlank={() => {
+                setBudgetTouched(true);
+                setBudget(null);
+              }}
+            />
           </FormSection>
 
           <FormSection

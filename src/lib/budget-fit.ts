@@ -263,6 +263,39 @@ export type PlanCostBreakdown = {
   total: number;
 };
 
+/** True when the saved budget is well above a realistic plan cost. */
+export function budgetFarAbovePlan(budget: number | null | undefined, planTotal: number): boolean {
+  if (budget == null || !(budget > 0) || !(planTotal > 0)) return false;
+  return budget > planTotal * 1.15 && budget - planTotal >= 500;
+}
+
+export function budgetLeftoverUsd(
+  budget: number | null | undefined,
+  planTotal: number
+): number | null {
+  if (budget == null || !(budget > 0) || !(planTotal > 0)) return null;
+  const leftover = Math.round(budget) - Math.round(planTotal);
+  return leftover > 0 ? leftover : null;
+}
+
+/** Keep a high leftover from becoming the AI's spending target. */
+export function planningBudgetUsd(input: {
+  budget?: number | null;
+  stops: Array<{ destination?: string; city?: string; country?: string; nights?: number; startDate?: string; endDate?: string }>;
+  travelers: number;
+  origin?: string | null;
+}): number | undefined {
+  const budget = input.budget != null && input.budget > 0 ? Math.round(input.budget) : undefined;
+  if (!budget) return undefined;
+  if (!input.stops.length) return budget;
+  const suggested = suggestedTripBudgetUsd({
+    stops: input.stops,
+    travelers: input.travelers,
+    origin: input.origin,
+  });
+  return budgetFarAbovePlan(budget, suggested) ? suggested : budget;
+}
+
 export function planCostBreakdown(input: {
   stops: TripStop[];
   travelers: number;

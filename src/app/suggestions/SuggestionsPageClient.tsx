@@ -434,15 +434,22 @@ function SuggestionsContent({
 
     const destination = tripDestinationSummary(serialized);
     const title = searchedTripTitle(searchParams.get('destination') || destination, serialized);
-    const suggestionPayload = suggestionPayloadForSelection(primarySuggestion, serialized);
+    const pickedCost = planCostBreakdown({
+      stops: serialized,
+      travelers: adults + kids,
+      origin: from,
+    });
+    const suggestionPayload = suggestionPayloadForSelection(
+      primarySuggestion,
+      serialized,
+      pickedCost.total
+    );
 
     const saveBody = {
       destination,
       title,
       budgetAmount: tripBudget,
-      estimatedCost: primarySuggestion
-        ? suggestionPlanTotal(primarySuggestion, adults + kids, from, startDate, tripDuration)
-        : tripBudget,
+      estimatedCost: pickedCost.total,
       reason: primarySuggestion?.whyItFits,
       fitScore: primarySuggestion?.fitScore,
       bestTime: primarySuggestion?.seasonality,
@@ -887,7 +894,7 @@ function SuggestionsContent({
         endDate: endDate || '',
         adults: adults.toString(),
         kids: kids.toString(),
-        budgetAmount: String(suggestion.estimatedTotal ?? tripBudget ?? ''),
+        budgetAmount: String(tripBudget ?? ''),
       });
       if (from) params.set('from', from);
       if (vibe) params.set('vibe', vibe);
@@ -1158,6 +1165,7 @@ function SuggestionsContent({
             tripStart={startDate}
             tripEnd={effectiveEndDate}
             travelerCount={travelerCount}
+            origin={from}
             cityReasons={cityReasons}
             citiesBusy={citiesBusy}
             atCityLimit={cityCalls >= MAX_CITY_REFRESHES}

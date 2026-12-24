@@ -38,6 +38,7 @@ interface SuggestionsDrillDownProps {
   tripStart: string;
   tripEnd: string;
   travelerCount: number;
+  origin?: string;
   cityReasons?: Record<string, string>;
   citiesBusy?: boolean;
   atCityLimit?: boolean;
@@ -83,24 +84,28 @@ export function YourTripBar({
 
   return (
     <div
-      className="fixed bottom-0 inset-x-0 z-30 border-t border-line bg-cream px-4 py-3"
+      className="fixed bottom-0 inset-x-0 z-30 border-t border-line bg-cream px-3 py-2"
       style={{ paddingBottom: 'max(12px, calc(env(safe-area-inset-bottom) + 12px))' }}
+      data-your-trip-bar=""
     >
-      <div className="max-w-7xl mx-auto flex items-end gap-3">
+      <div className="max-w-7xl mx-auto flex items-center gap-2">
         <div className="flex-1 min-w-0">
-          <p className="text-xs text-muted mb-1.5">
+          <p className="text-xs text-muted mb-1">
             {stops.length} selected · drag to reorder
           </p>
-          <div className="flex flex-wrap gap-1.5" data-reorder-chips="">
+          <div
+            className="flex flex-nowrap gap-1 overflow-x-auto overscroll-x-contain pb-0.5"
+            data-reorder-chips=""
+          >
             {stops.map((stop, index) => {
               const name = cityLabel(stop);
               return (
-                <span key={stop.id} className="inline-flex items-center gap-0.5">
+                <span key={stop.id} className="inline-flex shrink-0 items-center gap-0.5">
                 <button
                   type="button"
                   aria-label={`Move ${name} left`}
                   disabled={index === 0}
-                  className="min-h-[44px] min-w-[32px] text-sm text-ink disabled:opacity-30"
+                  className="min-h-[44px] min-w-[28px] text-sm text-ink disabled:opacity-30"
                   onClick={() => {
                     if (index === 0) return;
                     onReorder(reorderIds(stops.map((item) => item.id), stop.id, stops[index - 1].id));
@@ -112,7 +117,7 @@ export function YourTripBar({
                   type="button"
                   data-city-id={stop.id}
                   aria-label={`Drag to reorder ${name}`}
-                  className="rounded-full border border-line bg-white px-3 py-1 text-sm font-medium text-ink touch-none cursor-grab min-h-[44px]"
+                  className="rounded-full border border-line bg-white px-3 py-1 text-sm font-medium text-ink touch-none cursor-grab min-h-[44px] whitespace-nowrap"
                   onPointerDown={(event) => {
                     event.currentTarget.setPointerCapture(event.pointerId);
                     dragId.current = stop.id;
@@ -132,7 +137,7 @@ export function YourTripBar({
                   type="button"
                   aria-label={`Move ${name} right`}
                   disabled={index === stops.length - 1}
-                  className="min-h-[44px] min-w-[32px] text-sm text-ink disabled:opacity-30"
+                  className="min-h-[44px] min-w-[28px] text-sm text-ink disabled:opacity-30"
                   onClick={() => {
                     if (index === stops.length - 1) return;
                     onReorder(reorderIds(stops.map((item) => item.id), stop.id, stops[index + 1].id));
@@ -149,7 +154,7 @@ export function YourTripBar({
           type="button"
           onClick={onSave}
           disabled={isSaving}
-          className="wn-btn shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="wn-btn shrink-0 self-end disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isSaving ? 'Saving...' : 'Save trip'}
         </button>
@@ -185,6 +190,7 @@ export default function SuggestionsDrillDown({
   tripStart,
   tripEnd,
   travelerCount,
+  origin,
   cityReasons,
   citiesBusy = false,
   atCityLimit = false,
@@ -207,7 +213,8 @@ export default function SuggestionsDrillDown({
             primarySuggestion,
             tripStart,
             tripEnd,
-            selectedOrder
+            selectedOrder,
+            { travelers: travelerCount, origin }
           )
         : null,
     [
@@ -217,6 +224,8 @@ export default function SuggestionsDrillDown({
       primarySuggestion,
       tripStart,
       tripEnd,
+      travelerCount,
+      origin,
     ]
   );
 

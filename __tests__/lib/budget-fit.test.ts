@@ -6,8 +6,11 @@ import {
   heuristicFlightsUsd,
   hotelBandForPlace,
   planCostBreakdown,
+  planningBudgetUsd,
   shortenStopsToNights,
   suggestedTripBudgetUsd,
+  budgetFarAbovePlan,
+  budgetLeftoverUsd,
 } from '@/lib/budget-fit';
 import { flightsForPartyUsd, hotelsAloneUsd, tripPlanCosts } from '@/lib/hotel-budget-note';
 import type { TripStop } from '@/types/trip';
@@ -136,6 +139,25 @@ describe('budget fit', () => {
     });
     expect(suggested).toBeGreaterThan(5000);
     expect(suggested).not.toBe(3000);
+  });
+
+  it('does not treat a leftover budget as a higher plan cost', () => {
+    expect(budgetFarAbovePlan(14250, 6250)).toBe(true);
+    expect(budgetLeftoverUsd(14250, 6250)).toBe(8000);
+    expect(
+      planningBudgetUsd({
+        budget: 14250,
+        stops: budapest,
+        travelers: 2,
+        origin: 'Vancouver',
+      })
+    ).toBe(
+      suggestedTripBudgetUsd({
+        stops: budapest,
+        travelers: 2,
+        origin: 'Vancouver',
+      })
+    );
   });
 
   it('shortens nights without dropping a stop', () => {

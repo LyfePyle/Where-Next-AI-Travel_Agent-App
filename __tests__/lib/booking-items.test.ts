@@ -20,6 +20,8 @@ function swissStop(): TripStop {
     destination: 'Swiss Alps Nature Retreat',
     city: 'Lucerne',
     country: 'Switzerland',
+    lat: 47.0502,
+    lng: 8.3093,
     startDate: '2027-07-17',
     endDate: '2027-07-20',
     nights: 3,
@@ -67,6 +69,8 @@ describe('booking rows', () => {
       adults: 2,
       kids: 0,
       origin: 'Vancouver',
+      originLat: 49.2827,
+      originLng: -123.1207,
       days: [
         {
           id: 'day-1',
@@ -194,12 +198,16 @@ describe('booking rows', () => {
 
     const suggested = resolveTripContext({
       originLabel: 'North Vancouver',
+      originLat: 49.32,
+      originLng: -123.07,
       stops: [
         {
           id: 'banff',
           destination: 'Banff National Park, Canada',
           city: 'Banff National Park',
           country: 'Canada',
+          lat: 51.1784,
+          lng: -115.5708,
           startDate: '2027-06-12',
           endDate: '2027-06-19',
         },
@@ -213,6 +221,8 @@ describe('booking rows', () => {
           destination: 'Banff National Park, Canada',
           city: 'Banff National Park',
           country: 'Canada',
+          lat: 51.1784,
+          lng: -115.5708,
           startDate: '2027-06-12',
           endDate: '2027-06-19',
           nights: 7,
@@ -221,6 +231,8 @@ describe('booking rows', () => {
       adults: 2,
       kids: 0,
       origin: 'North Vancouver',
+      originLat: 49.32,
+      originLng: -123.07,
       storedLegs: [driven, suggested.legs[1]],
       days: [
         {

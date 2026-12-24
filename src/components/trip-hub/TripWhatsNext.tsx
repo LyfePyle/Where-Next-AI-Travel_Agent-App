@@ -8,6 +8,7 @@ import {
   type ItineraryDayInput,
   type SavedBooking,
 } from '@/lib/booking-items';
+import { ensureLandCrossings } from '@/lib/ensure-land-crossings';
 import type { LocalRange } from '@/lib/stay-local';
 import { typicalWeatherForMonth, type TypicalWeather } from '@/lib/typical-weather';
 import type { TripStop } from '@/types/trip';
@@ -60,6 +61,8 @@ export default function TripWhatsNext({
   const [days, setDays] = useState<ItineraryDayInput[]>([]);
   const [saved, setSaved] = useState<SavedBooking[]>([]);
   const [ready, setReady] = useState(false);
+  const [crossingsReady, setCrossingsReady] = useState(0);
+  const [crossingsLoaded, setCrossingsLoaded] = useState(false);
 
   const stopsKey = stops
     .map((stop) => `${stop.id}|${stop.city ?? ''}|${stop.startDate}|${stop.endDate}|${stop.nights ?? ''}`)
@@ -95,13 +98,30 @@ export default function TripWhatsNext({
     };
   }, [tripId, stopsKey]);
 
+  useEffect(() => {
+    let cancelled = false;
+    setCrossingsLoaded(false);
+    void ensureLandCrossings([
+      { lat: originLat, lng: originLng },
+      ...stops.map((stop) => ({ lat: stop.lat, lng: stop.lng })),
+    ]).finally(() => {
+      if (!cancelled) {
+        setCrossingsReady((count) => count + 1);
+        setCrossingsLoaded(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [originLat, originLng, stopsKey]);
+
   const items = useMemo(
     () =>
       listBookingItems(
         deriveBookingItems({ stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, returnFrom }),
         saved
       ),
-    [stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, returnFrom, saved]
+    [stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, returnFrom, saved, crossingsReady]
   );
 
   const bookingRows = items.filter((item) => !item.itemKey.startsWith('prep:'));
@@ -111,9 +131,9 @@ export default function TripWhatsNext({
   return (
     <section style={{ marginBottom: '1.75rem' }}>
       <p style={{ margin: '0 0 10px', fontSize: 13, color: '#78716C' }}>
-        {ready ? `${booked} of ${bookingRows.length} booked` : 'Checking what’s booked…'}
+        {ready && crossingsLoaded ? `${booked} of ${bookingRows.length} booked` : 'Checking what’s booked…'}
       </p>
-      {ready && next && (
+      {ready && crossingsLoaded && next && (
         <div
           className="wn-card"
           style={{
@@ -138,7 +158,7 @@ export default function TripWhatsNext({
           </button>
         </div>
       )}
-      {ready && !next && bookingRows.length === 0 && (
+      {ready && crossingsLoaded && !next && bookingRows.length === 0 && (
         <div
           className="wn-card"
           style={{
@@ -165,7 +185,7 @@ export default function TripWhatsNext({
           )}
         </div>
       )}
-      {ready && !next && bookingRows.length > 0 && (
+      {ready && crossingsLoaded && !next && bookingRows.length > 0 && (
         <div className="wn-card" style={{ fontSize: 16, fontWeight: 600 }}>
           Everything on your list is booked
         </div>

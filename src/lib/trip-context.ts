@@ -9,9 +9,30 @@
 import { englishCountryName, englishPlaceLabel } from '@/lib/english-country';
 import { airportForLabel, islandGateway, islandHop, lookupIslandPlace, sameIslandAirport } from '@/lib/island-places';
 import { nearbyMajorAirport, ownAirportCode } from '@/lib/flight-airports';
+import { AIRPORT_COORDS } from '@/lib/airport-coords';
+import { installedCities } from '@/lib/nearest-airport';
+import { distanceKm } from '@/lib/geocode-place';
+import { crossingBetween, landmassesConnected } from '@/lib/land-crossing';
 import { countryKey } from '@/lib/stay-local';
 import { continentOfPlace, groundLegIsImpossible, sameRailRegion, shortRailHop } from '@/lib/travel-reach';
 import type { TripStop } from '@/types/trip';
+
+const RAIL_LEG_KM = 500;
+const DRIVE_LEG_KM = 400;
+const FERRY_LEG_KM = 250;
+const ALT_MIN_KM = 300;
+const ALT_MAX_KM = 800;
+
+const RENTAL_BORDERS = [
+  new Set(['canada', 'united states', 'usa']),
+  new Set(['singapore', 'malaysia']),
+  new Set([
+    'united kingdom', 'england', 'scotland', 'wales', 'ireland', 'france', 'spain', 'portugal',
+    'italy', 'germany', 'switzerland', 'austria', 'hungary', 'slovakia', 'poland', 'czechia',
+    'czech republic', 'netherlands', 'belgium', 'luxembourg', 'sweden', 'norway', 'denmark',
+    'finland', 'greece', 'croatia', 'slovenia', 'romania', 'bulgaria',
+  ]),
+];
 
 export type TravelScope = 'local' | 'domestic' | 'international';
 export type TravelMode = 'fly' | 'ferry' | 'drive' | 'train' | 'bus';
@@ -316,8 +337,8 @@ export function deriveTravelScope(input: {
   if (labels.length === 0) return null;
   const home = recognizePlace(origin);
   if (home && labels.every((label) => recognizePlace(label)?.metro === home.metro)) return 'local';
-  const homeCountry = placeCountry(origin);
-  const stopCountries = labels.map(placeCountry);
+  const homeCountry = labelCountry(origin);
+  const stopCountries = labels.map(labelCountry);
   if (homeCountry && stopCountries.every((country) => country === homeCountry)) return 'domestic';
   if (homeCountry && stopCountries.some((country) => country && country !== homeCountry)) return 'international';
   const homeContinent = continentOfPlace(origin);
@@ -325,6 +346,7 @@ export function deriveTravelScope(input: {
   if (homeContinent && stopContinents.some((continent) => continent && continent !== homeContinent)) {
     return 'international';
   }
+  if (homeContinent && stopContinents.every((continent) => continent === homeContinent)) return 'domestic';
   return null;
 }
 
@@ -381,8 +403,73 @@ function withWaterCrossing(leg: TripLeg): TripLeg {
   return blankLeg(leg.id, leg.fromLabel, leg.toLabel, 'fly', hop.note, hop.gateway, hop.gatewayName);
 }
 
-/** Drive, train, and bus become a flight when the leg is too far or crosses an ocean. */
-function withReachableMode(leg: TripLeg, from?: LegPoint | null, to?: LegPoint | null): TripLeg {
+function labelCountry(label: string): string | null {
+  const known = placeCountry(label);
+  if (known) return known;
+  const tail = label.split(',').map((part) => part.trim()).filter(Boolean).pop();
+  const key = tail ? countryKey(tail) : '';
+  return key || null;
+}
+
+function rentalCanCross(fromLabel: string, toLabel: string): boolean {
+  const from = labelCountry(fromLabel);
+  const to = labelCountry(toLabel);
+  if (!from || !to || from === to) return true;
+  return RENTAL_BORDERS.some((group) => group.has(from) && group.has(to));
+}
+
+function altNote(mode: TravelMode, note: string, fromLabel: string, toLabel: string, km: number, land: boolean): string {
+  if (!land || km < ALT_MIN_KM || km > ALT_MAX_KM) return note;
+  const from = labelCountry(fromLabel);
+  const to = labelCountry(toLabel);
+  if (!from || !to || from === to) return note;
+  if (mode === 'train' && !/or fly/i.test(note)) return `${note} Or fly.`;
+  if (mode === 'fly' && !/or train/i.test(note)) return `${note} Or train.`;
+  return note;
+}
+
+const NO_TRAIN_COUNTRIES = new Set(['iceland', 'malta', 'cyprus', 'albania']);
+const NO_TRAIN_PLACES = new Set(['dubrovnik', 'positano', 'amalfi', 'ravello', 'praiano']);
+const BUS_NOT_TRAIN_PAIRS = [
+  ['zadar', 'split'],
+  ['inverness', 'portree'],
+];
+
+function placeKey(label: string): string {
+  return foldPlace(label.split(',')[0] ?? label);
+}
+
+function noTrainPlace(label: string): boolean {
+  if (NO_TRAIN_PLACES.has(placeKey(label))) return true;
+  const country = labelCountry(label);
+  return Boolean(country && NO_TRAIN_COUNTRIES.has(country));
+}
+
+function inHawaii(point: { lat: number; lng: number }): boolean {
+  return point.lat >= 18.5 && point.lat <= 22.5 && point.lng >= -161 && point.lng <= -154;
+}
+
+function busNotTrainPair(fromLabel: string, toLabel: string): boolean {
+  const from = placeKey(fromLabel);
+  const to = placeKey(toLabel);
+  return BUS_NOT_TRAIN_PAIRS.some(([left, right]) => (from === left && to === right) || (from === right && to === left));
+}
+
+function withoutTrain(leg: TripLeg): TripLeg {
+  if (leg.mode !== 'train') return leg;
+  if (busNotTrainPair(leg.fromLabel, leg.toLabel)) {
+    return blankLeg(leg.id, leg.fromLabel, leg.toLabel, 'bus', 'Bus or ferry. There is no train on this leg.', null, null);
+  }
+  if (!noTrainPlace(leg.fromLabel) && !noTrainPlace(leg.toLabel)) return leg;
+  const country = labelCountry(leg.fromLabel) || labelCountry(leg.toLabel);
+  if (country && NO_TRAIN_COUNTRIES.has(country)) {
+    return blankLeg(leg.id, leg.fromLabel, leg.toLabel, 'drive', 'Drive. There is no train on this leg.', null, null);
+  }
+  return blankLeg(leg.id, leg.fromLabel, leg.toLabel, 'bus', 'Bus or ferry. There is no train on this leg.', null, null);
+}
+
+/** The mode the live site gives today. */
+export function liveSiteMode(leg: TripLeg, from?: LegPoint | null, to?: LegPoint | null): TripLeg {
   const acrossWater = withWaterCrossing(leg);
   if (acrossWater.mode === 'fly' || acrossWater.mode === 'ferry') return acrossWater;
   const fromCoord = pointCoord(from);
@@ -402,6 +489,67 @@ function withReachableMode(leg: TripLeg, from?: LegPoint | null, to?: LegPoint |
       null
     )
   );
+}
+
+function crossBorderMode(fromLabel: string, toLabel: string, fromCoord: { lat: number; lng: number }, toCoord: { lat: number; lng: number }): TripLeg {
+  const km = distanceKm({ lat: fromCoord.lat, lon: fromCoord.lng }, { lat: toCoord.lat, lon: toCoord.lng });
+  const crossing = crossingBetween(fromCoord, toCoord);
+  if (crossing === 'unknown') {
+    return blankLeg('', fromLabel, toLabel, 'fly', 'Fly. Change this if a train or ferry is the real way.', null, null);
+  }
+  if (crossing !== 'land') {
+    if (crossing === 'water' && km <= FERRY_LEG_KM) {
+      return blankLeg('', fromLabel, toLabel, 'ferry', 'Ferry. The way crosses water.', null, null);
+    }
+    return blankLeg('', fromLabel, toLabel, 'fly', 'Fly. Change this if a train or ferry is the real way.', null, null);
+  }
+  if (sameRailRegion(fromLabel, toLabel) && km <= RAIL_LEG_KM) {
+    const note = altNote('train', 'Train.', fromLabel, toLabel, km, true);
+    return blankLeg('', fromLabel, toLabel, 'train', note, null, null);
+  }
+  if (km <= DRIVE_LEG_KM) {
+    if (!rentalCanCross(fromLabel, toLabel)) {
+      return blankLeg('', fromLabel, toLabel, 'bus', 'Bus or transfer. A rental car usually cannot cross this border.', null, null);
+    }
+    return blankLeg('', fromLabel, toLabel, 'drive', 'Drive. Switch to Fly if you would rather fly.', null, null);
+  }
+  const note = altNote('fly', 'Fly. Change this if a train or ferry is the real way.', fromLabel, toLabel, km, true);
+  return blankLeg('', fromLabel, toLabel, 'fly', note, null, null);
+}
+
+/** Drive, train, and bus become a flight when the leg is too far or crosses water. */
+function withReachableMode(leg: TripLeg, from?: LegPoint | null, to?: LegPoint | null): TripLeg {
+  const live = liveSiteMode(leg, from, to);
+  const fromCoord = pointCoord(from);
+  const toCoord = pointCoord(to);
+  if (!fromCoord || !toCoord) return withoutTrain(live);
+
+  const fromCountry = labelCountry(leg.fromLabel);
+  const toCountry = labelCountry(leg.toLabel);
+  const km = distanceKm({ lat: fromCoord.lat, lon: fromCoord.lng }, { lat: toCoord.lat, lon: toCoord.lng });
+
+  if (fromCountry && toCountry && fromCountry === toCountry) {
+    const connected = landmassesConnected(fromCoord, toCoord);
+    if (connected === false) {
+      if (inHawaii(fromCoord) && inHawaii(toCoord)) {
+        return blankLeg(leg.id, leg.fromLabel, leg.toLabel, 'fly', 'Fly. Change this if a train or ferry is the real way.', null, null);
+      }
+      if (km <= FERRY_LEG_KM) {
+        return withoutTrain(blankLeg(leg.id, leg.fromLabel, leg.toLabel, 'ferry', 'Ferry. The way crosses water.', null, null));
+      }
+      return blankLeg(leg.id, leg.fromLabel, leg.toLabel, 'fly', 'Fly. Change this if a train or ferry is the real way.', null, null);
+    }
+    return withoutTrain(live);
+  }
+
+  if (fromCountry && toCountry && fromCountry !== toCountry) {
+    if (crossingBetween(fromCoord, toCoord) === 'unknown') return withoutTrain(live);
+    const decided = crossBorderMode(leg.fromLabel, leg.toLabel, fromCoord, toCoord);
+    const next = blankLeg(leg.id, leg.fromLabel, leg.toLabel, decided.mode, decided.note, decided.gateway, decided.gatewayName);
+    return withoutTrain(next.mode === 'fly' ? flyIntoAirport(next) : next);
+  }
+
+  return withoutTrain(live);
 }
 
 export function suggestTripLegs(input: {
@@ -519,21 +667,28 @@ function gatewayForPlace(
   };
 }
 
+function airportPoint(code: string | null | undefined, label: string): LegPoint {
+  const local = code ? AIRPORT_COORDS[code] : null;
+  if (local) return { id: null, label, lat: local.lat, lng: local.lng };
+  const listed = code ? installedCities().find((city) => city.code === code) : null;
+  return { id: null, label, lat: listed?.lat ?? null, lng: listed?.lon ?? null };
+}
+
 function groundFromAirport(
   fromLabel: string,
   toLabel: string,
   from?: LegPoint | null,
   to?: LegPoint | null
 ): TravelMode | null {
-  const fromCoord = pointCoord(from);
-  const toCoord = pointCoord(to);
-  if (groundLegIsImpossible(fromLabel, toLabel, fromCoord, toCoord)) return null;
   const fromIsland = lookupIslandPlace(fromLabel);
   const toIsland = lookupIslandPlace(toLabel);
   if ((fromIsland || toIsland) && fromIsland?.island !== toIsland?.island) return null;
-  if (shortRailHop(fromLabel, toLabel, fromCoord, toCoord)) return 'train';
-  if (sameRailRegion(fromLabel, toLabel)) return 'train';
-  return 'drive';
+  const suggested = suggestBetween(fromLabel, toLabel, '');
+  const decided = withReachableMode(suggested, from, to);
+  if (decided.mode === 'train' || decided.mode === 'drive' || decided.mode === 'bus' || decided.mode === 'ferry') {
+    return decided.mode;
+  }
+  return null;
 }
 
 /** A flight into a town with no airport uses a nearby major airport, then a ground leg. */
@@ -548,9 +703,7 @@ function expandAirportGateway(leg: TripLeg, points: LegPoint[]): TripLeg[] {
     if (leg.gateway) return [leg];
     const [, toId] = leg.id.split('→');
     const goingHome = toId === 'home' || toId === 'return';
-    const own = goingHome
-      ? ownAirportCode(leg.fromLabel) || ownAirportCode(leg.toLabel)
-      : ownAirportCode(leg.toLabel) || ownAirportCode(leg.fromLabel);
+    const own = goingHome ? ownAirportCode(leg.fromLabel) : ownAirportCode(leg.toLabel);
     if (!own) return [leg];
     return [
       blankLeg(
@@ -571,10 +724,7 @@ function expandAirportGateway(leg: TripLeg, points: LegPoint[]): TripLeg[] {
   let flyFromId = fromId;
   if (fromGate) {
     const gateId = `gate:${fromId || 'home'}`;
-    const mode = groundFromAirport(leg.fromLabel, fromGate.label, fromPoint, {
-      id: gateId,
-      label: fromGate.label,
-    });
+    const mode = groundFromAirport(leg.fromLabel, fromGate.label, fromPoint, airportPoint(fromGate.code, fromGate.label));
     if (mode) {
       legs.push(
         blankLeg(
@@ -582,7 +732,11 @@ function expandAirportGateway(leg: TripLeg, points: LegPoint[]): TripLeg[] {
           leg.fromLabel,
           fromGate.label,
           mode,
-          mode === 'train' ? `Train to ${fromGate.city} (${fromGate.code}).` : `Drive to ${fromGate.city} (${fromGate.code}).`,
+          mode === 'train'
+            ? `Train to ${fromGate.city} (${fromGate.code}).`
+            : mode === 'bus'
+              ? `Bus or transfer to ${fromGate.city} (${fromGate.code}).`
+              : `Drive to ${fromGate.city} (${fromGate.code}).`,
           null,
           null
         )
@@ -596,7 +750,7 @@ function expandAirportGateway(leg: TripLeg, points: LegPoint[]): TripLeg[] {
   const arriveCode = toGate?.code || ownAirportCode(leg.toLabel) || leg.gateway;
   const leaveCode = fromGate?.code || ownAirportCode(leg.fromLabel);
   const goingHome = toId === 'home' || toId === 'return';
-  const gateway = goingHome ? leaveCode || arriveCode : arriveCode || leaveCode;
+  const gateway = goingHome ? leaveCode || null : arriveCode || null;
   const gatewayName = goingHome
     ? fromGate?.city || leg.gatewayName
     : toGate?.city || leg.gatewayName;
@@ -614,7 +768,7 @@ function expandAirportGateway(leg: TripLeg, points: LegPoint[]): TripLeg[] {
     )
   );
   if (toGate) {
-    const mode = groundFromAirport(toGate.label, leg.toLabel, { id: flyToId ?? null, label: toGate.label }, toPoint);
+    const mode = groundFromAirport(toGate.label, leg.toLabel, airportPoint(toGate.code, toGate.label), toPoint);
     if (mode) {
       legs.push(
         blankLeg(
@@ -622,7 +776,11 @@ function expandAirportGateway(leg: TripLeg, points: LegPoint[]): TripLeg[] {
           toGate.label,
           leg.toLabel,
           mode,
-          mode === 'train' ? `Train from ${toGate.city} (${toGate.code}).` : `Drive from ${toGate.city} (${toGate.code}).`,
+          mode === 'train'
+            ? `Train from ${toGate.city} (${toGate.code}).`
+            : mode === 'bus'
+              ? `Bus or transfer from ${toGate.city} (${toGate.code}).`
+              : `Drive from ${toGate.city} (${toGate.code}).`,
           null,
           null
         )
@@ -679,9 +837,12 @@ export function mergeLegOverrides(
     if (previous.mode !== 'fly' && previous.mode !== 'ferry') {
       const from = points?.find((point) => point.label === leg.fromLabel);
       const to = points?.find((point) => point.label === leg.toLabel);
+      const fromCoord = pointCoord(from);
+      const toCoord = pointCoord(to);
       if (
         islandHop(leg.fromLabel, leg.toLabel) ||
-        groundLegIsImpossible(leg.fromLabel, leg.toLabel, pointCoord(from), pointCoord(to))
+        groundLegIsImpossible(leg.fromLabel, leg.toLabel, fromCoord, toCoord) ||
+        landmassesConnected(fromCoord, toCoord) === false
       ) {
         return leg;
       }

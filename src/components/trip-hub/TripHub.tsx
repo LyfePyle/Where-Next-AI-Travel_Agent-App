@@ -33,6 +33,7 @@ import BudgetFitBanner from '@/components/trip-hub/BudgetFitBanner';
 import { forgetStops, rememberedStops, rememberStops, stopsFingerprint } from '@/lib/remember-stops';
 import TripGettingThere from '@/components/trip-hub/TripGettingThere';
 import { legWithMode, resolveTripContext, type HomePlace, type TravelMode, type TripContext } from '@/lib/trip-context';
+import { ensureLandCrossings } from '@/lib/ensure-land-crossings';
 import { installFlightableCities, type FlightableCity } from '@/lib/nearest-airport';
 import { flyHomeAirportCity } from '@/lib/island-places';
 import { flyHomeNote, returnCityFromTrip } from '@/lib/return-city';
@@ -527,23 +528,34 @@ function TripHubContent({
   const travelLocalRange = tripOverview.tripType === 'stay-local' ? tripOverview.localRange ?? null : null;
 
   useEffect(() => {
-    setTravelContext(
-      resolveTripContext({
-        originLabel: trip.origin_city?.trim() || tripOverview.from || '',
-        originCountry: trip.origin_country || tripOverview.originCountry || null,
-        originLat: trip.origin_lat,
-        originLng: trip.origin_lng,
-        stops: stopsRef.current,
-        localRange: travelLocalRange,
-        storedLegs:
-          restoredLegs ??
-          (stopsOverride &&
-          stopsOverride.map((stop) => stop.id).join('|') !== serverStops.map((stop) => stop.id).join('|')
-            ? []
-            : trip.legs),
-        returnFrom: returnCityFromTrip({ preferences: trip.preferences, stops }),
-      })
-    );
+    let cancelled = false;
+    const stopsNow = stopsRef.current;
+    void ensureLandCrossings([
+      { lat: trip.origin_lat, lng: trip.origin_lng },
+      ...stopsNow.map((stop) => ({ lat: stop.lat, lng: stop.lng })),
+    ]).finally(() => {
+      if (cancelled) return;
+      setTravelContext(
+        resolveTripContext({
+          originLabel: trip.origin_city?.trim() || tripOverview.from || '',
+          originCountry: trip.origin_country || tripOverview.originCountry || null,
+          originLat: trip.origin_lat,
+          originLng: trip.origin_lng,
+          stops: stopsRef.current,
+          localRange: travelLocalRange,
+          storedLegs:
+            restoredLegs ??
+            (stopsOverride &&
+            stopsOverride.map((stop) => stop.id).join('|') !== serverStops.map((stop) => stop.id).join('|')
+              ? []
+              : trip.legs),
+          returnFrom: returnCityFromTrip({ preferences: trip.preferences, stops: stopsNow }),
+        })
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [
     trip.id,
     trip.origin_city,
@@ -596,6 +608,10 @@ function TripHubContent({
 
   const changeTravelOrigin = useCallback(
     (place: HomePlace) => {
+      void ensureLandCrossings([
+        { lat: place.lat, lng: place.lng },
+        ...stopsRef.current.map((stop) => ({ lat: stop.lat, lng: stop.lng })),
+      ]).finally(() => {
       const next = resolveTripContext({
         originLabel: place.city,
         originCountry: place.country,
@@ -617,6 +633,7 @@ function TripHubContent({
         },
         next
       );
+      });
     },
     [saveTravel, travelContext?.legs, travelLocalRange]
   );
@@ -898,6 +915,11 @@ function TripHubContent({
                     lat: place.lat,
                     lng: place.lng,
                   };
+                  void ensureLandCrossings([
+                    { lat: trip.origin_lat, lng: trip.origin_lng },
+                    ...stops.map((stop) => ({ lat: stop.lat, lng: stop.lng })),
+                    { lat: place.lat, lng: place.lng },
+                  ]).finally(() => {
                   const next = resolveTripContext({
                     originLabel: travelContext?.originLabel || trip.origin_city || '',
                     originCountry: trip.origin_country,
@@ -916,6 +938,7 @@ function TripHubContent({
                     },
                     next
                   );
+                  });
                 }}
               />
             )}

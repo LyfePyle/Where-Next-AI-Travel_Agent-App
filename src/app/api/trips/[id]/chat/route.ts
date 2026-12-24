@@ -27,6 +27,7 @@ import { tripDestinationSummary, tripEndDate, tripStartDate } from '@/types/trip
 import type { TripStop } from '@/types/trip';
 import { validatePlace } from '@/lib/validate-place';
 import { namedReturnCity, parseReturnCity, settleReturnStop } from '@/lib/return-city';
+import '@/lib/land-crossing-server';
 import { tripContextColumns } from '@/lib/trip-context';
 import type { TripItineraryDay } from '@/types/itinerary';
 import { normalizeFromTrips } from '@/lib/trip-normalize';

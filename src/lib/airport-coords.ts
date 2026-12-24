@@ -1,6 +1,7 @@
 /** Coordinates for the major airports in the local catalog. */
 export const AIRPORT_COORDS: Record<string, { lat: number; lng: number }> = {
   YVR: { lat: 49.1947, lng: -123.1792 },
+  YYC: { lat: 51.1314, lng: -114.0103 },
   YYZ: { lat: 43.6777, lng: -79.6248 },
   YUL: { lat: 45.4706, lng: -73.7408 },
   JFK: { lat: 40.6413, lng: -73.7781 },

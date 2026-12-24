@@ -13,6 +13,7 @@ import {
   prepareStopsForSave,
 } from '@/lib/trip-stops';
 import { confirmUnpinnedStops } from '@/lib/confirm-stops-at-save';
+import '@/lib/land-crossing-server';
 import { insertTripRow, tripContextColumns } from '@/lib/trip-context';
 import { namedReturnCity, parseReturnCity, settleReturnStop } from '@/lib/return-city';
 import { isStayLocalTripType, parseLocalRange } from '@/lib/stay-local';

@@ -11,6 +11,7 @@ import { refreshChangedStopPreviews } from "@/lib/refresh-stop-preview";
 import { normalizeFromSavedTrips, normalizeFromTrips } from "@/lib/trip-normalize";
 import { tripDestinationSummary, tripEndDate, tripStartDate } from "@/types/trip";
 import type { TripStop } from "@/types/trip";
+import "@/lib/land-crossing-server";
 import { isMissingColumnError, isTravelScope, parseStoredLegs, tripContextColumns } from "@/lib/trip-context";
 import { settleReturnStop } from "@/lib/return-city";
 

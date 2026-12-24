@@ -12,6 +12,7 @@ import {
   type ItineraryDayInput,
   type SavedBooking,
 } from '@/lib/booking-items';
+import { ensureLandCrossings } from '@/lib/ensure-land-crossings';
 import type { LocalRange } from '@/lib/stay-local';
 import { DEFAULT_FLIGHT_ORIGIN, showTravelEsim, travelpayoutsEnabled } from '@/lib/travelpayouts';
 import type { TripStop } from '@/types/trip';
@@ -182,6 +183,8 @@ export default function BookingsTab({
   const [confirmRemoveFile, setConfirmRemoveFile] = useState<string | null>(null);
   const [findKey, setFindKey] = useState<string | null>(null);
   const [moreKey, setMoreKey] = useState<string | null>(null);
+  const [crossingsReady, setCrossingsReady] = useState(0);
+  const [crossingsLoaded, setCrossingsLoaded] = useState(false);
   const esimCountry = countryFromStops(stops, destinationCountry);
 
   const stopsKey = stops
@@ -218,13 +221,30 @@ export default function BookingsTab({
     };
   }, [tripId, stopsKey]);
 
+  useEffect(() => {
+    let cancelled = false;
+    setCrossingsLoaded(false);
+    void ensureLandCrossings([
+      { lat: originLat, lng: originLng },
+      ...stops.map((stop) => ({ lat: stop.lat, lng: stop.lng })),
+    ]).finally(() => {
+      if (!cancelled) {
+        setCrossingsReady((count) => count + 1);
+        setCrossingsLoaded(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [originLat, originLng, stopsKey]);
+
   const items = useMemo(
     () =>
       listBookingItems(
         deriveBookingItems({ stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, returnFrom }),
         saved
       ),
-    [stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, returnFrom, saved]
+    [stops, days, adults, kids, origin, originLat, originLng, stayLocal, storedLegs, returnFrom, saved, crossingsReady]
   );
   const visibleItems = focusStopId
     ? items.filter((item) => bookingIsForStop(item, focusStopId))
@@ -488,7 +508,7 @@ export default function BookingsTab({
       )}
       {setupError && <div className="bookings-banner">{setupError}</div>}
       {rowError && <p className="bookings-error">{rowError}</p>}
-      {loading ? (
+      {loading || !crossingsLoaded ? (
         <p className="bookings-lead">Loading bookings…</p>
       ) : (
         <div className="bookings-list">

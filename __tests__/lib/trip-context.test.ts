@@ -7,7 +7,7 @@ import {
 } from '@/lib/trip-context';
 import type { TripStop } from '@/types/trip';
 
-function stop(id: string, city: string, country: string): TripStop {
+function stop(id: string, city: string, country: string, lat?: number, lng?: number): TripStop {
   return {
     id,
     city,
@@ -15,6 +15,8 @@ function stop(id: string, city: string, country: string): TripStop {
     destination: `${city}, ${country}`,
     startDate: '2027-03-20',
     endDate: '2027-03-24',
+    lat,
+    lng,
   };
 }
 
@@ -53,7 +55,9 @@ describe('travel scope and legs', () => {
   it('drives from Calgary to Banff', () => {
     const legs = suggestTripLegs({
       originLabel: 'Calgary, Canada',
-      stops: [stop('banff', 'Banff', 'Canada')],
+      originLat: 51.0447,
+      originLng: -114.0719,
+      stops: [stop('banff', 'Banff', 'Canada', 51.1784, -115.5708)],
       scope: 'domestic',
     });
     expect(legs.every((leg) => leg.mode === 'drive')).toBe(true);
@@ -62,7 +66,7 @@ describe('travel scope and legs', () => {
   it('flies to Calgary for Banff and never names the park as an airport', () => {
     const context = resolveTripContext({
       originLabel: 'North Vancouver',
-      stops: [stop('banff', 'Banff National Park', 'Canada')],
+      stops: [stop('banff', 'Banff National Park', 'Canada', 51.1784, -115.5708)],
     });
     expect(context.scope).toBe('domestic');
     expect(context.legs[0]).toMatchObject({
@@ -76,7 +80,7 @@ describe('travel scope and legs', () => {
     expect(context.legs[0].note).not.toMatch(/Banff National Park/);
     const back = suggestTripLegs({
       originLabel: 'North Vancouver',
-      stops: [stop('banff', 'Banff National Park', 'Canada')],
+      stops: [stop('banff', 'Banff National Park', 'Canada', 51.1784, -115.5708)],
       scope: 'domestic',
     });
     expect(back[back.length - 1].gateway).toBe('YYC');
@@ -99,11 +103,18 @@ describe('travel scope and legs', () => {
   });
 
   it('keeps a saved mode override when the stops have not changed', () => {
-    const stops = [stop('banff', 'Banff National Park', 'Canada')];
-    const first = resolveTripContext({ originLabel: 'North Vancouver', stops });
+    const stops = [stop('banff', 'Banff National Park', 'Canada', 51.1784, -115.5708)];
+    const first = resolveTripContext({
+      originLabel: 'North Vancouver',
+      originLat: 49.32,
+      originLng: -123.07,
+      stops,
+    });
     const overridden = legWithMode(first.legs[0], 'drive');
     const again = resolveTripContext({
       originLabel: 'North Vancouver',
+      originLat: 49.32,
+      originLng: -123.07,
       stops,
       storedLegs: [overridden, first.legs[1]],
     });

@@ -13,6 +13,7 @@ import { buildMultiStopSuggestionsBlobAsync, isMultiStopBlob, isStoredSuggestion
 import { rememberExploreStyles } from '@/lib/explore-remember';
 import { confirmUnpinnedStops } from '@/lib/confirm-stops-at-save';
 import { orderCitiesByRoute } from '@/lib/city-route';
+import '@/lib/land-crossing-server';
 import { insertTripRow, tripContextColumns, type HomePlace } from '@/lib/trip-context';
 import { isStayLocalTripType, parseLocalRange } from '@/lib/stay-local';
 import { namedReturnCity, parseReturnCity, settleReturnStop } from '@/lib/return-city';

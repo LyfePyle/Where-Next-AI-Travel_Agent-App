@@ -81,6 +81,16 @@ function matchRank(name: string, query: string): number | null {
   return null;
 }
 
+/** Continents, regions, and countries, with the spellings travelers type. */
+export function travelPlaceNames(): { name: string; aliases: string[] }[] {
+  const rows = PLACES.map((place) => ({
+    name: place.name,
+    aliases: place.aliases ?? [],
+  }));
+  for (const name of COUNTRY_NAMES) rows.push({ name, aliases: [] });
+  return rows;
+}
+
 /** The whole typed destination is a continent, region, or country. */
 export function isTravelPlaceName(value: string): boolean {
   return travelPlaceKind(value) != null;

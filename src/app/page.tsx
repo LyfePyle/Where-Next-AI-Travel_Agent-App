@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CONTACT_EMAIL } from '@/lib/contact';
@@ -10,15 +10,10 @@ import {
   DollarSign, 
   MapPin, 
   Calendar,
-  Star,
   ArrowRight,
-  CheckCircle,
   Globe,
   Compass,
-  TrendingUp,
-  BarChart3,
   MessageCircle,
-  CreditCard,
   Heart,
 } from 'lucide-react';
 import { useApp } from '@/contexts/AppContext';
@@ -27,21 +22,10 @@ import PrivacyChoices from '@/components/PrivacyChoices';
 import {
   buildPlanTripHrefFromHints,
   guessHomeTripHints,
-  guessStylePaceFromText,
+  guessTripDurationNights,
+  statedStylePaceFromText,
+  typedBudgetLabel,
 } from '@/lib/home-trip-hints';
-
-function extractItineraryDays(aiText: string, maxRows = 5): { label: string; detail: string }[] {
-  const rows: { label: string; detail: string }[] = [];
-  const re = /(?:^|\n)\s*Day\s*(\d+)\s*[:.\-–—]\s*([^\n]+)/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(aiText)) !== null && rows.length < maxRows) {
-    const n = m[1];
-    const detail = m[2].trim();
-    if (detail.length < 3) continue;
-    rows.push({ label: `Day ${n}`, detail });
-  }
-  return rows;
-}
 
 export default function NewHomePage() {
   const router = useRouter();
@@ -55,31 +39,31 @@ export default function NewHomePage() {
   const [currencyData, setCurrencyData] = useState<any>(null);
   const [currentWeatherCity, setCurrentWeatherCity] = useState(0);
   const [currentCurrencyPair, setCurrentCurrencyPair] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saveConflictId, setSaveConflictId] = useState<string | null>(null);
+  const planCardRef = useRef<HTMLDivElement>(null);
 
-  const planHints = useMemo(() => {
-    const hints = guessHomeTripHints(prompt, aiResponse || '');
-    const { style, pace } = guessStylePaceFromText(`${prompt}\n${aiResponse || ''}`);
-    return {
-      ...hints,
-      tripLength: hints.tripLengthLabel,
-      budgetNum: hints.budgetAmount,
-      budgetLabel: `$${(hints.budgetAmount * 0.85).toLocaleString()}–$${(hints.budgetAmount * 1.15).toLocaleString()}`,
-      style,
-      pace,
-      itineraryRows: aiResponse ? extractItineraryDays(aiResponse) : [],
-    };
+  const snapshotItems = useMemo(() => {
+    const combined = `${prompt}\n${aiResponse || ''}`;
+    const items: { label: string; value: string }[] = [];
+    const nights = guessTripDurationNights(combined);
+    if (nights != null) {
+      const length =
+        nights % 7 === 0 && nights >= 14 ? `${nights / 7} weeks` : `${nights} days`;
+      items.push({ label: 'Trip Length', value: length });
+    }
+    const budget = typedBudgetLabel(combined);
+    if (budget) items.push({ label: 'Budget', value: budget });
+    const { style, pace } = statedStylePaceFromText(combined);
+    if (style) items.push({ label: 'Style', value: style });
+    if (pace) items.push({ label: 'Pace', value: pace });
+    return items;
   }, [prompt, aiResponse]);
 
-  const routeStops = useMemo(() => {
-    const d = planHints.destination;
-    if (!d || d === 'Your trip') {
-      return ['Start', 'Highlights', 'Neighborhoods', 'Finish'];
-    }
-    return [`Arrive ${d}`, `${d} core`, `Local gems`, `Wrap up`];
-  }, [planHints.destination]);
+  const buildTripHref = useMemo(() => {
+    const hints = guessHomeTripHints(prompt, aiResponse || '');
+    return buildPlanTripHrefFromHints(hints, {
+      additionalDetails: prompt.trim() || undefined,
+    });
+  }, [prompt, aiResponse]);
 
   const weatherCities = [
     { city: 'Paris', country: 'France' },
@@ -166,7 +150,6 @@ export default function NewHomePage() {
 
     setAiError(null);
     setAiResponse(null);
-    setSaveError(null);
     setIsGenerating(true);
 
     try {
@@ -190,79 +173,20 @@ export default function NewHomePage() {
     }
   };
 
-  const handleOpenRouteMap = () => {
-    const hints = guessHomeTripHints(prompt, aiResponse || '');
-    router.push(
-      buildPlanTripHrefFromHints(hints, {
-        additionalDetails: prompt.trim() || undefined,
-      })
-    );
+  useEffect(() => {
+    if (!aiResponse && !aiError) return;
+    const card = planCardRef.current;
+    if (!card) return;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    card.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  }, [aiResponse, aiError]);
+
+  const handleBuildTrip = () => {
+    router.push(buildTripHref);
   };
-
-  async function handleSaveTrip() {
-    if (!aiResponse || !prompt.trim()) return;
-
-    setSaving(true);
-    setSaveError(null);
-    setSaveConflictId(null);
-
-    try {
-      const destMatch =
-        prompt.match(/\bto\s+([A-Z][a-zA-Z\s,]+?)(?:\s+for|\s+under|\s+in|\s*$)/i) ??
-        prompt.match(/([A-Z][a-zA-Z\s]+)/);
-      const destination = destMatch?.[1]?.trim() ?? prompt.slice(0, 60);
-
-      const budgetMatch = prompt.match(/\$\s*([\d,]+)/);
-      const estimatedCost = budgetMatch
-        ? parseInt(budgetMatch[1].replace(/,/g, ''), 10)
-        : 2000;
-
-      const res = await fetch('/api/trips/saved', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          destination,
-          estimatedCost,
-          source: 'ai_home',
-          reason: aiResponse.slice(0, 500),
-          title: `AI trip to ${destination}`,
-        }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-
-      if (res.status === 401) {
-        setSaveError('Please sign in to save trips.');
-        return;
-      }
-      if (res.status === 409) {
-        setSaveConflictId(typeof data.tripId === 'string' ? data.tripId : '');
-        return;
-      }
-      if (res.status === 429) {
-        setSaveError('Free plan limit reached. Upgrade to save more trips.');
-        return;
-      }
-      if (!res.ok) {
-        setSaveError(data.error ?? 'Failed to save trip.');
-        return;
-      }
-
-      const id = data.trip?.id;
-      if (!id) {
-        setSaveError('Saved, but no trip id returned. Try your dashboard.');
-        return;
-      }
-      router.push(
-        `/trip-details/${id}?budgetAmount=${encodeURIComponent(String(estimatedCost))}`
-      );
-    } catch {
-      setSaveError('Something went wrong. Please try again.');
-    } finally {
-      setSaving(false);
-    }
-  }
 
   return (
     <div className="min-h-screen bg-cream">
@@ -372,7 +296,11 @@ export default function NewHomePage() {
               </form>
 
               {(aiResponse || aiError) && (
-                <div className="mt-10 max-w-5xl text-left">
+                <div
+                  ref={planCardRef}
+                  id="home-trip-plan"
+                  className="mt-10 max-w-5xl scroll-mt-20 text-left"
+                >
                   <div className="rounded-3xl border border-line bg-white shadow-lg overflow-hidden">
                     <div className="flex flex-col lg:flex-row">
                       <div className="flex-1 p-6 lg:p-8">
@@ -395,220 +323,33 @@ export default function NewHomePage() {
                         )}
                       </div>
 
-                      <div className="lg:w-80 bg-cream border-t lg:border-t-0 lg:border-l border-line p-6">
-                        <div className="text-xs font-semibold text-body mb-3">Quick Snapshot</div>
-                        <div className="grid grid-cols-2 gap-3">
-                          {[
-                            { label: 'Trip Length', value: planHints.tripLength },
-                            { label: 'Budget', value: planHints.budgetLabel },
-                            { label: 'Style', value: planHints.style },
-                            { label: 'Pace', value: planHints.pace }
-                          ].map((item) => (
-                            <div key={item.label} className="rounded-2xl bg-white border border-line p-3 shadow-sm">
-                              <div className="text-[11px] text-muted">{item.label}</div>
-                              <div className="text-sm font-semibold text-ink mt-1">{item.value}</div>
-                            </div>
-                          ))}
+                      {snapshotItems.length > 0 && (
+                        <div className="lg:w-80 bg-cream border-t lg:border-t-0 lg:border-l border-line p-6">
+                          <div className="text-xs font-semibold text-body mb-3">Quick Snapshot</div>
+                          <div className="grid grid-cols-2 gap-3">
+                            {snapshotItems.map((item) => (
+                              <div key={item.label} className="rounded-2xl bg-white border border-line p-3 shadow-sm">
+                                <div className="text-[11px] text-muted">{item.label}</div>
+                                <div className="text-sm font-semibold text-ink mt-1">{item.value}</div>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={handleOpenRouteMap}
-                          className="wn-btn min-h-[44px] mt-4 w-full px-4 py-3 text-sm text-center"
-                        >
-                          Suggested Route Map
-                        </button>
-                      </div>
+                      )}
                     </div>
 
-                    {!aiError && (
-                      <div className="border-t border-line bg-white px-6 lg:px-8 py-6">
-                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                          <div className="lg:col-span-2">
-                            <div className="flex items-center justify-between mb-3">
-                              <div className="text-sm font-semibold text-ink">Route Overview</div>
-                              <div className="text-xs text-muted">Map preview</div>
-                            </div>
-                            <div className="relative rounded-3xl bg-cream border border-line p-6 min-h-[220px] overflow-hidden">
-                              <div className="absolute inset-0 opacity-10">
-                                <div className="absolute left-8 top-10 h-24 w-24 rounded-full bg-ink"></div>
-                                <div className="absolute right-10 top-16 h-32 w-32 rounded-full bg-ink"></div>
-                                <div className="absolute left-1/2 bottom-8 h-20 w-20 rounded-full bg-emerald-300"></div>
-                              </div>
-                              <div className="relative">
-                                <div className="flex items-center justify-between text-xs text-body mb-4">
-                                  <span>Start</span>
-                                  <span>Highlights</span>
-                                  <span>Finish</span>
-                                </div>
-                                <div className="flex items-center gap-4">
-                                  {routeStops.map((stop, index) => (
-                                    <div key={`${stop}-${index}`} className="flex-1 min-w-0">
-                                      <div className="h-2 rounded-full bg-ink"></div>
-                                      <div className="mt-2 text-xs text-body font-medium truncate" title={stop}>
-                                        {index + 1}. {stop}
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
-                                <div className="mt-6 grid grid-cols-2 gap-3 text-xs text-body">
-                                  <div className="rounded-2xl bg-white border border-line px-3 py-2">
-                                    ✈️ Flights: 2 hops
-                                  </div>
-                                  <div className="rounded-2xl bg-white border border-line px-3 py-2">
-                                    🚉 Overland: 9 legs
-                                  </div>
-                                  <div className="rounded-2xl bg-white border border-line px-3 py-2">
-                                    🧭 Highlights: 6
-                                  </div>
-                                  <div className="rounded-2xl bg-white border border-line px-3 py-2">
-                                    ⛰️ Adventure score: 8.7
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="space-y-4">
-                            <div className="rounded-3xl border border-line bg-white p-5 shadow-sm">
-                              <div className="text-sm font-semibold text-ink mb-3">Budget Split</div>
-                              <div className="space-y-3">
-                                {[
-                                  { label: 'Flights', value: 45, color: 'bg-ink' },
-                                  { label: 'Stays', value: 30, color: 'bg-ink' },
-                                  { label: 'Experiences', value: 15, color: 'bg-emerald-500' },
-                                  { label: 'Food', value: 10, color: 'bg-amber-500' }
-                                ].map((item) => (
-                                  <div key={item.label}>
-                                    <div className="flex items-center justify-between text-xs text-body mb-1">
-                                      <span>{item.label}</span>
-                                      <span>{item.value}%</span>
-                                    </div>
-                                    <div className="h-2 rounded-full bg-cream">
-                                      <div className={`h-2 rounded-full ${item.color}`} style={{ width: `${item.value}%` }} />
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-
-                            <div className="rounded-3xl border border-line bg-white p-5 shadow-sm">
-                              <div className="text-sm font-semibold text-ink mb-3">Travel Energy</div>
-                              <div className="flex items-end gap-3 h-28">
-                                {[40, 65, 55, 80, 60].map((height, index) => (
-                                  <div key={`energy-${index}`} className="flex-1">
-                                    <div
-                                      className="w-full rounded-2xl bg-ink"
-                                      style={{ height: `${height}%` }}
-                                    />
-                                  </div>
-                                ))}
-                              </div>
-                              <div className="mt-3 text-xs text-muted">Daily activity rhythm</div>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="border-t border-line px-6 lg:px-8 py-5 bg-cream">
-                          <div className="flex flex-col sm:flex-row flex-wrap gap-3 sm:items-center sm:justify-between">
-                            <p className="text-sm text-body">
-                              Like this plan? Save it to your account or start booking.
-                            </p>
-                            <div className="flex flex-wrap gap-2 items-center">
-                              <button
-                                type="button"
-                                onClick={handleSaveTrip}
-                                disabled={saving || !aiResponse}
-                                className="wn-btn min-h-[44px] flex items-center gap-2 px-5 py-2.5 text-sm disabled:opacity-40 disabled:cursor-not-allowed"
-                              >
-                                {saving ? (
-                                  <>
-                                    <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden>
-                                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                                    </svg>
-                                    Saving…
-                                  </>
-                                ) : (
-                                  <>
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.75} aria-hidden>
-                                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-                                    </svg>
-                                    Save this trip
-                                  </>
-                                )}
-                              </button>
-                              <Link
-                                href="/plan-trip"
-                                className="wn-btn-outline min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 text-sm"
-                              >
-                                Book flights
-                              </Link>
-                              <Link
-                                href="/dashboard"
-                                className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold text-body hover:text-ink underline-offset-4 hover:underline"
-                              >
-                                View dashboard
-                              </Link>
-                            </div>
-                          </div>
-                          {saveError && (
-                            <p className="text-sm text-red-500 mt-2">
-                              {saveError}{' '}
-                              {/sign in/i.test(saveError) && (
-                                <Link href="/auth/login?next=/" className="font-semibold text-ink hover:underline">
-                                  Sign in
-                                </Link>
-                              )}
-                            </p>
-                          )}
-                          {saveConflictId !== null && (
-                            <div className="mt-2 text-sm text-ink">
-                              <p className="mb-2">This trip is already in your saved trips.</p>
-                              <div className="flex flex-wrap gap-2">
-                                {saveConflictId && (
-                                  <Link href={`/my-trip/${saveConflictId}`} className="wn-btn-outline">
-                                    Open saved trip
-                                  </Link>
-                                )}
-                                <button
-                                  type="button"
-                                  className="wn-btn"
-                                  onClick={async () => {
-                                    const destMatch =
-                                      prompt.match(/\bto\s+([A-Z][a-zA-Z\s,]+?)(?:\s+for|\s+under|\s+in|\s*$)/i) ??
-                                      prompt.match(/([A-Z][a-zA-Z\s]+)/);
-                                    const destination = destMatch?.[1]?.trim() ?? prompt.slice(0, 60);
-                                    const budgetMatch = prompt.match(/\$\s*([\d,]+)/);
-                                    const estimatedCost = budgetMatch
-                                      ? parseInt(budgetMatch[1].replace(/,/g, ''), 10)
-                                      : 2000;
-                                    const retry = await fetch('/api/trips/saved', {
-                                      method: 'POST',
-                                      headers: { 'Content-Type': 'application/json' },
-                                      credentials: 'include',
-                                      body: JSON.stringify({
-                                        destination,
-                                        estimatedCost,
-                                        source: 'ai_home',
-                                        reason: (aiResponse || '').slice(0, 500),
-                                        title: `AI trip to ${destination}`,
-                                        saveAnyway: true,
-                                      }),
-                                    });
-                                    const retryData = await retry.json().catch(() => ({}));
-                                    if (retry.ok && retryData.trip?.id) {
-                                      router.push(`/trip-details/${retryData.trip.id}`);
-                                    }
-                                  }}
-                                >
-                                  Save anyway
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
+                    <div className="border-t border-line px-6 lg:px-8 py-5 bg-cream">
+                      <p className="text-sm text-body mb-3">
+                        Turn this into a trip with dates, a map and bookings.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleBuildTrip}
+                        className="wn-btn min-h-[44px] w-full sm:w-auto px-5 py-2.5 text-sm"
+                      >
+                        Build this trip
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}

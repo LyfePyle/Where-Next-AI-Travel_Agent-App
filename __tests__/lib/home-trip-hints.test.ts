@@ -3,8 +3,11 @@ import {
   cleanDestinationText,
   guessDestinationFromText,
   guessHomeTripHints,
+  guessTripDurationNights,
   isRegionDestination,
   planTripHrefFromPrompt,
+  statedStylePaceFromText,
+  typedBudgetLabel,
 } from '@/lib/home-trip-hints';
 import {
   parsePlanTripSearchParams,
@@ -41,6 +44,72 @@ describe('guessHomeTripHints', () => {
   it('still picks a single city when the prompt is one destination', () => {
     expect(guessDestinationFromText('A week in Tokyo for food')).toBe('Tokyo');
     expect(guessHomeTripHints('A week in Tokyo for food').tripType).toBe('single');
+  });
+
+  it('matches real places and ignores the first capitalised word', () => {
+    expect(guessDestinationFromText('Two weeks in Portugal')).toBe('Portugal');
+    expect(guessDestinationFromText('two weeks in portugal')).toBe('Portugal');
+    expect(guessDestinationFromText('Plan a trip to Vietnam')).toBe('Vietnam');
+    expect(guessDestinationFromText('Looking for a beach holiday in Mexico')).toBe('Mexico');
+    expect(guessDestinationFromText('Honeymoon in the Maldives')).toBe('Maldives');
+    expect(guessDestinationFromText('Weekend in New Orleans')).toBe('New Orleans');
+    expect(guessDestinationFromText('Best places to dive in Egypt')).toBe('Egypt');
+    expect(guessDestinationFromText('10 days in Costa Rica with kids')).toBe('Costa Rica');
+    expect(guessDestinationFromText("I don't know where to go yet")).toBe('');
+    expect(
+      guessHomeTripHints("I don't know where to go yet", 'Start in Bali for a slower week.').destination
+    ).toBe('Bali');
+    expect(guessDestinationFromText('Looking for a nice beach holiday')).toBe('');
+    expect(guessDestinationFromText('I like reading travel books')).toBe('');
+    expect(guessDestinationFromText('family reunion trip next summer')).toBe('');
+    expect(guessDestinationFromText('I want a turkey sandwich')).toBe('');
+    expect(guessDestinationFromText('honeymoon in Reunion')).toBe('Réunion');
+    expect(guessDestinationFromText('holiday in Georgia')).toBe('Georgia');
+  });
+
+  it('keeps both countries when the request names Japan and South Korea', () => {
+    const hints = guessHomeTripHints('3 weeks in Japan and South Korea');
+    expect(hints.tripType).toBe('multi-city');
+    expect(hints.destination).toContain('Japan');
+    expect(hints.destination).toContain('South Korea');
+  });
+
+  it('keeps Indonesia from the prompt even when the plan mentions Bali', () => {
+    const hints = guessHomeTripHints(
+      '5 week trip to Indonesia with water activities',
+      'Start in Bali, then Java and Lombok.'
+    );
+    expect(hints.destination).toBe('Indonesia');
+    expect(hints.budgetStated).toBe(false);
+    const href = buildPlanTripHrefFromHints(hints, {
+      additionalDetails: '5 week trip to Indonesia with water activities',
+    });
+    const qs = new URLSearchParams(href.split('?')[1]);
+    expect(qs.get('destination')).toBe('Indonesia');
+    expect(qs.get('tripDuration')).toBe('35');
+    expect(qs.get('budgetAmount')).toBeNull();
+  });
+
+  it('reads week counts written as digits or words', () => {
+    expect(guessTripDurationNights('5 week trip to Indonesia with water activities')).toBe(35);
+    expect(guessTripDurationNights('Italy for two weeks')).toBe(14);
+    expect(guessTripDurationNights('6 countries in Southeast Asia, ~6 weeks')).toBe(42);
+  });
+
+  it('shows a typed dollar amount and hides a guessed budget', () => {
+    expect(typedBudgetLabel('Italy for two weeks')).toBeNull();
+    expect(typedBudgetLabel('Tokyo under $2,400')).toBe('$2,400');
+  });
+
+  it('shows style and pace only when those words appear', () => {
+    expect(statedStylePaceFromText('5 week trip to Indonesia with water activities')).toEqual({
+      style: null,
+      pace: null,
+    });
+    expect(statedStylePaceFromText('Italy for two weeks — romantic, not rushed')).toEqual({
+      style: null,
+      pace: 'Relaxed',
+    });
   });
 });
 

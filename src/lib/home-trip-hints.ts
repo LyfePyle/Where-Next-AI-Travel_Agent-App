@@ -1,4 +1,6 @@
-import { isTravelPlaceName } from '@/lib/travel-places';
+import { airports } from '@/data/airports';
+import { islandStayNames } from '@/lib/island-places';
+import { isTravelPlaceName, travelPlaceKind, travelPlaceNames } from '@/lib/travel-places';
 
 /**
  * Best-effort trip hints from homepage hero copy (chips + optional AI reply).
@@ -12,6 +14,7 @@ export type HomeTripHints = {
   tripType: HomeTripType;
   tripDurationNights: number | null;
   budgetAmount: number;
+  budgetStated: boolean;
   numberOfStops: number | null;
   tripLengthLabel: string;
 };
@@ -81,7 +84,75 @@ const KNOWN_CITIES = [
   'Toronto',
   'Montreal',
   'Bali',
+  'New Orleans',
 ];
+
+/** Place names that are also ordinary English words. Match them only after to, in, or around. */
+const AMBIGUOUS_PLACES = new Set([
+  'nice',
+  'reading',
+  'reunion',
+  'turkey',
+  'china',
+  'jersey',
+  'georgia',
+  'guinea',
+]);
+
+type CatalogPlace = {
+  name: string;
+  folded: string;
+  kind: 'country' | 'region' | 'city';
+};
+
+function foldPlace(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+const REGION_DISPLAY: Record<string, string> = {
+  'South East Asia': 'Southeast Asia',
+  'the Middle East': 'Middle East',
+  'the Caribbean': 'Caribbean',
+  'the Balkans': 'Balkans',
+  'the Alps': 'Alps',
+};
+
+function displayPlace(name: string): string {
+  return REGION_DISPLAY[name] ?? name;
+}
+
+let catalogCache: CatalogPlace[] | null = null;
+
+function placeCatalog(): CatalogPlace[] {
+  if (catalogCache) return catalogCache;
+  const rows: CatalogPlace[] = [];
+  const seen = new Set<string>();
+  const add = (name: string, kind: CatalogPlace['kind']) => {
+    const folded = foldPlace(name);
+    if (!folded || folded.length < 3 || seen.has(folded)) return;
+    seen.add(folded);
+    rows.push({ name: displayPlace(name), folded, kind });
+  };
+  for (const place of travelPlaceNames()) {
+    const kind = travelPlaceKind(place.name) === 'Country' ? 'country' : 'region';
+    add(place.name, kind);
+    for (const alias of place.aliases) add(alias, kind);
+  }
+  for (const city of KNOWN_CITIES) add(city, 'city');
+  for (const city of islandStayNames()) add(city, 'city');
+  for (const airport of airports) {
+    add(airport.city, 'city');
+    add(airport.country, 'country');
+  }
+  rows.sort((a, b) => b.folded.length - a.folded.length || a.folded.localeCompare(b.folded));
+  catalogCache = rows;
+  return rows;
+}
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -105,37 +176,80 @@ export function isRegionDestination(value: string): boolean {
   return isTravelPlaceName(cleanDestinationText(value));
 }
 
-const REGION_DISPLAY: Record<string, string> = {
-  'South East Asia': 'Southeast Asia',
-  'the Middle East': 'Middle East',
-  'the Caribbean': 'Caribbean',
-  'the Balkans': 'Balkans',
-  'the Alps': 'Alps',
-};
+type PlaceHit = { place: CatalogPlace; index: number };
 
-function matchRegion(text: string): string | null {
-  for (const region of KNOWN_REGIONS) {
-    if (new RegExp(`\\b${escapeRegExp(region)}\\b`, 'i').test(text)) {
-      return REGION_DISPLAY[region] ?? region;
+function findPlaceHits(text: string, allowAmbiguous: boolean): PlaceHit[] {
+  const folded = foldPlace(text);
+  if (!folded) return [];
+  const taken: Array<[number, number]> = [];
+  const hits: PlaceHit[] = [];
+  for (const place of placeCatalog()) {
+    if (!allowAmbiguous && AMBIGUOUS_PLACES.has(place.folded)) continue;
+    const pattern = new RegExp(
+      `(?:^|[^a-z0-9])((?:the\\s+)?${escapeRegExp(place.folded)})(?![a-z0-9])`,
+      'g'
+    );
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(folded))) {
+      const start = match.index + (match[0].length - match[1].length);
+      const end = start + match[1].length;
+      if (taken.some(([from, to]) => start >= from && end <= to)) continue;
+      taken.push([start, end]);
+      hits.push({ place, index: start });
     }
   }
-  const inRegion = text.match(/\b(?:in|around|across)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b/);
-  if (inRegion && isMultiCountryPrompt(text)) return inRegion[1];
-  return null;
+  hits.sort((a, b) => a.index - b.index);
+  return hits;
+}
+
+function prepositionSpans(text: string): Array<[number, number]> {
+  const folded = foldPlace(text);
+  const spans: Array<[number, number]> = [];
+  const pattern = /\b(?:to|in|around)\s+/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(folded))) {
+    const start = match.index + match[0].length;
+    spans.push([start, Math.min(folded.length, start + 48)]);
+  }
+  return spans;
+}
+
+function hitsInSpans(hits: PlaceHit[], spans: Array<[number, number]>): PlaceHit[] {
+  return hits.filter((hit) => spans.some(([start, end]) => hit.index >= start && hit.index < end));
+}
+
+/** Real place names found in the text, longest names first, case ignored. */
+export function guessPlacesFromText(text: string): CatalogPlace[] {
+  const spans = prepositionSpans(text);
+  const ordinary = findPlaceHits(text, false);
+  const preferred = hitsInSpans(ordinary, spans);
+  if (preferred.length) return preferred.map((hit) => hit.place);
+
+  const ambiguous = hitsInSpans(findPlaceHits(text, true), spans).filter((hit) =>
+    AMBIGUOUS_PLACES.has(hit.place.folded)
+  );
+  if (ambiguous.length) return ambiguous.map((hit) => hit.place);
+  return ordinary.map((hit) => hit.place);
+}
+
+function uniquePlaceNames(places: CatalogPlace[]): string[] {
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const place of places) {
+    if (seen.has(place.folded) || seen.has(foldPlace(place.name))) continue;
+    seen.add(place.folded);
+    seen.add(foldPlace(place.name));
+    names.push(place.name);
+  }
+  return names;
 }
 
 export function guessDestinationFromText(...parts: string[]): string {
   const text = parts.filter(Boolean).join('\n');
-  const region = matchRegion(text);
-  if (region) return region;
-
-  for (const place of KNOWN_CITIES) {
-    if (new RegExp(`\\b${escapeRegExp(place)}\\b`, 'i').test(text)) {
-      return place === 'Japan' ? 'Japan' : place;
-    }
-  }
-  const m = text.match(/\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b/);
-  return m ? m[1] : 'Your trip';
+  const names = uniquePlaceNames(guessPlacesFromText(text));
+  if (names.length === 1) return names[0];
+  if (names.length > 1) return names.join(' and ');
+  return '';
 }
 
 export function guessBudgetUsdFromText(text: string): number {
@@ -152,13 +266,55 @@ export function guessBudgetUsdFromText(text: string): number {
   return 3000;
 }
 
+/** True when the text names a dollar amount or a budget style, not the default guess. */
+export function budgetWasStated(text: string): boolean {
+  if (typedBudgetLabel(text)) return true;
+  const lower = text.toLowerCase();
+  if (/under\s*\$?\s*[\d,]+/.test(lower)) return true;
+  if (/luxury|splurge|high[-\s]?end/.test(lower)) return true;
+  if (/\bmid(?:[- ](?:range|budget))?|\bmoderate\b|\bcomfortable\b/.test(lower)) return true;
+  if (/\bbudget\b|\bcheap\b|\baffordable\b/.test(lower)) return true;
+  return false;
+}
+
+const WORD_COUNTS: Record<string, number> = {
+  a: 1,
+  an: 1,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+};
+
+function parseCountToken(token: string): number | null {
+  if (/^\d+$/.test(token)) {
+    const n = parseInt(token, 10);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  return WORD_COUNTS[token.toLowerCase()] ?? null;
+}
+
 export function guessTripDurationNights(text: string): number | null {
-  const week = text.match(/(\d+)\s*weeks?/i);
-  if (week) return Math.max(1, parseInt(week[1], 10) * 7);
+  const week = text.match(/\b(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*weeks?\b/i);
+  if (week) {
+    const n = parseCountToken(week[1]);
+    if (n != null) return Math.max(1, n * 7);
+  }
   const range = text.match(/(\d+)\s*[-–]\s*(\d+)\s*-?\s*days?/i);
   if (range) return Math.max(1, parseInt(range[2], 10));
-  const days = text.match(/(\d+)\s*-?\s*days?/i);
-  if (days) return Math.max(1, parseInt(days[1], 10));
+  const days = text.match(/\b(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*-?\s*days?\b/i);
+  if (days) {
+    const n = parseCountToken(days[1]);
+    if (n != null) return Math.max(1, n);
+  }
   return null;
 }
 
@@ -169,6 +325,39 @@ export function guessTripLengthLabel(text: string): string {
     return `${nights} days`;
   }
   return '7–14 days';
+}
+
+/** Dollar amount the person typed or the plan stated. Null when none was given. */
+export function typedBudgetLabel(text: string): string | null {
+  const kMatch = text.match(/\$\s*([\d.]+)\s*k\b/i);
+  if (kMatch) {
+    const amount = Math.round(parseFloat(kMatch[1]) * 1000);
+    if (amount > 0) return `$${amount.toLocaleString()}`;
+  }
+  const m = text.match(/\$\s*([\d,]+)/);
+  if (m) {
+    const amount = parseInt(m[1].replace(/,/g, ''), 10);
+    if (amount > 0) return `$${amount.toLocaleString()}`;
+  }
+  return null;
+}
+
+/** Style or pace only when the typed text or plan actually uses those words. */
+export function statedStylePaceFromText(text: string): { style: string | null; pace: string | null } {
+  const t = text.toLowerCase();
+  const style =
+    /luxury|splurge|high[-\s]?end/.test(t) ? 'Upscale' :
+    /\bmid(?:[- ](?:range|budget))?|\bmoderate\b|\bcomfortable\b/.test(t) ? 'Mid' :
+    /\bbudget\b|\bcheap\b|\baffordable\b/.test(t) ? 'Budget' :
+    /family|kids/.test(t) ? 'Family' :
+    /\bbalanced\b/.test(t) ? 'Balanced' :
+    null;
+  const pace =
+    /relax|slow|chill|easy|not rushed/.test(t) ? 'Relaxed' :
+    /pack|busy|adventure|hiking/.test(t) ? 'Active' :
+    /\bexplorer\b/.test(t) ? 'Explorer' :
+    null;
+  return { style, pace };
 }
 
 export function guessCountryCount(text: string): number | null {
@@ -194,13 +383,17 @@ export function guessStylePaceFromText(text: string): { style: string; pace: str
 
 export function guessHomeTripHints(prompt: string, aiResponse = ''): HomeTripHints {
   const combined = `${prompt}\n${aiResponse}`;
-  const destination = guessDestinationFromText(prompt, aiResponse);
-  const multi = isMultiCountryPrompt(combined);
+  const fromPrompt = guessDestinationFromText(prompt);
+  const destination = fromPrompt || guessDestinationFromText(aiResponse);
+  const promptPlaces = uniquePlaceNames(guessPlacesFromText(prompt));
+  const places = promptPlaces.length ? promptPlaces : uniquePlaceNames(guessPlacesFromText(aiResponse));
+  const multi = places.length > 1 || isMultiCountryPrompt(combined);
   return {
     destination,
     tripType: multi ? 'multi-city' : 'single',
     tripDurationNights: guessTripDurationNights(combined),
     budgetAmount: guessBudgetUsdFromText(combined),
+    budgetStated: budgetWasStated(combined),
     numberOfStops: guessCountryCount(combined),
     tripLengthLabel: guessTripLengthLabel(combined),
   };
@@ -228,13 +421,15 @@ export function buildPlanTripHrefFromHints(
   extra?: { additionalDetails?: string }
 ): string {
   const params = new URLSearchParams();
-  const dest = hints.destination === 'Your trip' ? '' : hints.destination;
+  const dest = hints.destination === 'Your trip' ? '' : hints.destination.trim();
   if (dest) params.set('destination', dest);
   params.set('tripType', hints.tripType);
   if (hints.tripDurationNights != null) {
     params.set('tripDuration', String(hints.tripDurationNights));
   }
-  params.set('budgetAmount', String(hints.budgetAmount));
+  if (hints.budgetStated) {
+    params.set('budgetAmount', String(hints.budgetAmount));
+  }
   if (hints.numberOfStops != null) {
     params.set('numberOfStops', String(hints.numberOfStops));
   }

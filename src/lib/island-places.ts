@@ -72,6 +72,11 @@ for (const place of CATALOG) {
   for (const key of place.keys) BY_KEY.set(key, place);
 }
 
+/** Towns and islands already in the stay catalog. */
+export function islandStayNames(): string[] {
+  return [...new Set(CATALOG.map((place) => place.city))];
+}
+
 export function lookupIslandPlace(label: string): IslandPlace | null {
   const head = cleanCityName(label.split(',')[0] ?? label);
   const primary = fold(head);

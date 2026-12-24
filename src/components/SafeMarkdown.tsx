@@ -25,11 +25,67 @@ function inline(text: string, keyPrefix: string): ReactNode[] {
   return nodes.length > 0 ? nodes : [clean];
 }
 
+type ListItem = {
+  text: string;
+  children: ListItem[];
+  childKind?: 'ul' | 'ol';
+};
+
 type Block =
   | { type: 'h'; level: number; text: string }
   | { type: 'p'; text: string }
-  | { type: 'ul'; items: string[] }
-  | { type: 'ol'; items: string[] };
+  | { type: 'ul'; items: ListItem[] }
+  | { type: 'ol'; items: ListItem[] };
+
+function leadingSpaces(raw: string): number {
+  const expanded = raw.replace(/\t/g, '  ');
+  const match = /^( *)/.exec(expanded);
+  return match ? match[1].length : 0;
+}
+
+function listMarker(trimmed: string): { kind: 'ul' | 'ol'; text: string } | null {
+  const bullet = /^[-*•]\s+(.+)$/.exec(trimmed);
+  if (bullet) return { kind: 'ul', text: bullet[1] };
+  const ordered = /^\d+[.)]\s+(.+)$/.exec(trimmed);
+  if (ordered) return { kind: 'ol', text: ordered[1] };
+  return null;
+}
+
+function parseListItems(
+  lines: string[],
+  start: number,
+  baseIndent: number,
+  kind: 'ul' | 'ol'
+): { items: ListItem[]; next: number } {
+  const items: ListItem[] = [];
+  let i = start;
+
+  while (i < lines.length) {
+    const raw = lines[i];
+    const trimmed = raw.trim();
+    if (!trimmed) break;
+
+    const indent = leadingSpaces(raw);
+    const marker = listMarker(trimmed);
+    if (!marker) break;
+    if (indent < baseIndent) break;
+
+    if (indent > baseIndent) {
+      if (!items.length) break;
+      const nested = parseListItems(lines, i, indent, marker.kind);
+      items[items.length - 1].children = nested.items;
+      items[items.length - 1].childKind = marker.kind;
+      i = nested.next;
+      continue;
+    }
+
+    if (marker.kind !== kind) break;
+    items.push({ text: marker.text, children: [] });
+    i += 1;
+  }
+
+  return { items, next: i };
+}
 
 function parseBlocks(source: string): Block[] {
   const lines = source.replace(/\r\n/g, '\n').split('\n');
@@ -43,7 +99,8 @@ function parseBlocks(source: string): Block[] {
   }
 
   for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i].trim();
+    const raw = lines[i];
+    const line = raw.trim();
     if (!line || line === '---') {
       flushParagraph();
       continue;
@@ -56,23 +113,12 @@ function parseBlocks(source: string): Block[] {
       continue;
     }
 
-    const bullet = /^[-*•]\s+(.+)$/.exec(line);
-    const ordered = /^\d+[.)]\s+(.+)$/.exec(line);
-    if (bullet || ordered) {
+    const marker = listMarker(line);
+    if (marker) {
       flushParagraph();
-      const items: string[] = [];
-      const kind = bullet ? 'ul' : 'ol';
-      while (i < lines.length) {
-        const current = lines[i].trim();
-        const item = kind === 'ul'
-          ? /^[-*•]\s+(.+)$/.exec(current)
-          : /^\d+[.)]\s+(.+)$/.exec(current);
-        if (!item) break;
-        items.push(item[1]);
-        i += 1;
-      }
-      i -= 1;
-      blocks.push(kind === 'ul' ? { type: 'ul', items } : { type: 'ol', items });
+      const parsed = parseListItems(lines, i, leadingSpaces(raw), marker.kind);
+      blocks.push({ type: marker.kind, items: parsed.items });
+      i = parsed.next - 1;
       continue;
     }
 
@@ -80,6 +126,24 @@ function parseBlocks(source: string): Block[] {
   }
   flushParagraph();
   return blocks;
+}
+
+function renderList(items: ListItem[], kind: 'ul' | 'ol', keyPrefix: string) {
+  const List = kind === 'ul' ? 'ul' : 'ol';
+  return (
+    <List
+      className={kind === 'ul' ? 'list-disc space-y-1 pl-5' : 'list-decimal space-y-1 pl-5'}
+    >
+      {items.map((item, itemIndex) => (
+        <li key={itemIndex}>
+          {inline(item.text, `${keyPrefix}-${itemIndex}`)}
+          {item.children.length > 0
+            ? renderList(item.children, item.childKind ?? 'ul', `${keyPrefix}-${itemIndex}-n`)
+            : null}
+        </li>
+      ))}
+    </List>
+  );
 }
 
 const headingClass = ['text-xl', 'text-lg', 'text-base', 'text-base'];
@@ -101,17 +165,7 @@ export default function SafeMarkdown({ text }: { text: string }) {
           );
         }
         if (block.type === 'ul' || block.type === 'ol') {
-          const List = block.type === 'ul' ? 'ul' : 'ol';
-          return (
-            <List
-              key={index}
-              className={block.type === 'ul' ? 'list-disc space-y-1 pl-5' : 'list-decimal space-y-1 pl-5'}
-            >
-              {block.items.map((item, itemIndex) => (
-                <li key={itemIndex}>{inline(item, `l${index}-${itemIndex}`)}</li>
-              ))}
-            </List>
-          );
+          return <div key={index}>{renderList(block.items, block.type, `l${index}`)}</div>;
         }
         return <p key={index}>{inline(block.text, `p${index}`)}</p>;
       })}

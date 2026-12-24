@@ -122,7 +122,7 @@ export default function RegisterForm({ blocked: blockedOnLoad }: { blocked: bool
             <h1 className="font-serif text-3xl text-ink">Where Next</h1>
           </Link>
           <h2 className="wn-h2 mt-6">Create your account</h2>
-          <p className="mt-2 text-sm text-muted">Join thousands of travelers planning their next adventure</p>
+          <p className="mt-2 text-sm text-muted">Create an account to save trips and come back to them later.</p>
         </div>
 
         {blocked ? (

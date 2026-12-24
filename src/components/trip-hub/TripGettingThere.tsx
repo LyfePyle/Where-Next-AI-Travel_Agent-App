@@ -18,6 +18,10 @@ const SCOPE_LABEL: Record<TravelScope, string> = {
   international: 'International',
 };
 
+function noteRepeatsMode(note: string): boolean {
+  return /^(fly|ferry|drive|train|bus)\.?$/i.test(note.trim());
+}
+
 interface TripGettingThereProps {
   originLabel: string;
   scope: TravelScope | null;
@@ -47,8 +51,8 @@ export default function TripGettingThere({
   const [returnDraft, setReturnDraft] = useState(returnFrom ?? '');
 
   return (
-    <section style={{ marginBottom: '1.75rem', paddingBottom: '4.5rem' }} aria-label="Getting there">
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
+    <section style={{ marginBottom: '1.75rem' }} aria-label="Getting there">
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 4 }}>
         <h2 className="wn-h2">Getting there</h2>
         {scope && (
           <span className="wn-meta">
@@ -56,6 +60,11 @@ export default function TripGettingThere({
           </span>
         )}
       </div>
+      {legs.length > 0 && (
+        <p className="wn-meta" style={{ margin: '0 0 10px' }}>
+          Tap any leg to change how you travel.
+        </p>
+      )}
 
       <div className="wn-card">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: scope === 'local' || legs.length ? 0 : 0 }}>
@@ -162,18 +171,11 @@ export default function TripGettingThere({
                   </div>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#57534E' }}>
                     <select
+                      className="wn-leg-mode"
                       aria-label={`How you get from ${leg.fromLabel.split(',')[0]} to ${leg.toLabel.split(',')[0]}`}
                       value={leg.mode}
                       disabled={saving}
                       onChange={(event) => onMode(leg.id, event.target.value as TravelMode)}
-                      style={{
-                        border: '1px solid #EAE3D5',
-                        background: '#fff',
-                        borderRadius: 8,
-                        padding: '6px 8px',
-                        fontSize: 14,
-                        color: '#1C1917',
-                      }}
                     >
                       {TRAVEL_MODES.map((mode) => (
                         <option key={mode.value} value={mode.value}>
@@ -183,7 +185,7 @@ export default function TripGettingThere({
                     </select>
                   </label>
                 </div>
-                {leg.note && (
+                {leg.note && !noteRepeatsMode(leg.note) && (
                   <p style={{ margin: '6px 0 0', fontSize: 13, color: '#57534E' }}>{leg.note}</p>
                 )}
               </li>

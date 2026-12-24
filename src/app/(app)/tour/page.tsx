@@ -243,9 +243,6 @@ function TourPageInner() {
                 {locationSubtitle ? (
                   <p className="mt-0.5 truncate text-xs text-muted">{locationSubtitle}</p>
                 ) : null}
-                {tripId ? (
-                  <TourTripActions tripId={tripId} city={city} title={title} stops={stops} stop={activeStop} />
-                ) : null}
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
                 <div className="flex rounded-full bg-white p-0.5 border border-line">
@@ -281,6 +278,9 @@ function TourPageInner() {
                 </button>
               </div>
             </div>
+            {tripId ? (
+              <TourTripActions tripId={tripId} city={city} title={title} stops={stops} stop={activeStop} />
+            ) : null}
           </div>
 
           {/* —— Desktop: title row —— */}

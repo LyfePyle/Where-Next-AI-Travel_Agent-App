@@ -122,6 +122,13 @@ describe('trip length and region bounds', () => {
     expect(trimStopsForNights(['Ubud', 'Canggu', 'Amed', 'Sanur'], 5, 'Ubud')).toEqual(['Ubud', 'Canggu']);
   });
 
+  it('accepts Bali dive towns that are missing from the short list backup', () => {
+    expect(routeFitsRegion('Bali, Indonesia', ['Ubud', 'Tulamben', 'Pemuteran'], 'Indonesia')).toBe(true);
+    expect(routeFitsRegion('Bali, Indonesia', ['Padangbai', 'Candidasa', 'Sidemen'], 'Indonesia')).toBe(true);
+    expect(routeFitsRegion('Bali, Indonesia', ['Ubud', 'Munduk', 'Amed'], 'Indonesia')).toBe(true);
+    expect(routeFitsRegion('Bali, Indonesia', ['Ubud', 'Senggigi', 'Amed'], 'Indonesia')).toBe(false);
+  });
+
   it('keeps Swiss Alps routes out of France', () => {
     expect(routeFitsRegion('Swiss Alps', ['Interlaken', 'Zermatt'], 'Switzerland')).toBe(true);
     expect(routeFitsRegion('Swiss Alps', ['Geneva', 'Chamonix'], 'Switzerland', 'Geneva and Chamonix')).toBe(false);
@@ -172,7 +179,7 @@ describe('suggestion cards', () => {
 });
 
 describe('suggestion cache key', () => {
-  it('uses v9 so old suggestion rows without city previews are skipped', () => {
+  it('uses v14 so old suggestion rows from the previous planner rules are skipped', () => {
     const key = generateCacheKey.suggestions({
       from: 'Vancouver',
       budget: 5500,
@@ -181,6 +188,6 @@ describe('suggestion cache key', () => {
       kids: 0,
       destination: 'Bali Island, Indonesia',
     });
-    expect(key.startsWith('suggestions_v9_')).toBe(true);
+    expect(key.startsWith('suggestions_v14_')).toBe(true);
   });
 });

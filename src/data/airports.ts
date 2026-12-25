@@ -66,6 +66,8 @@ export const airports: Airport[] = [
   { code: 'BOM', name: 'Chhatrapati Shivaji Maharaj International Airport', city: 'Mumbai', country: 'India', searchTerm: 'mumbai bom india' },
   { code: 'BLR', name: 'Kempegowda International Airport', city: 'Bangalore', country: 'India', searchTerm: 'bangalore blr india' },
   { code: 'KUL', name: 'Kuala Lumpur International Airport', city: 'Kuala Lumpur', country: 'Malaysia', searchTerm: 'kuala lumpur kul malaysia' },
+  { code: 'BKI', name: 'Kota Kinabalu International Airport', city: 'Kota Kinabalu', country: 'Malaysia', searchTerm: 'kota kinabalu bki malaysia' },
+  { code: 'PEN', name: 'Penang International Airport', city: 'Penang', country: 'Malaysia', searchTerm: 'penang pen malaysia' },
   { code: 'CGK', name: 'Soekarno–Hatta International Airport', city: 'Jakarta', country: 'Indonesia', searchTerm: 'jakarta cgk indonesia' },
   { code: 'DPS', name: 'Ngurah Rai International Airport', city: 'Denpasar', country: 'Indonesia', searchTerm: 'denpasar bali dps indonesia' },
   { code: 'LOP', name: 'Lombok International Airport', city: 'Praya', country: 'Indonesia', searchTerm: 'lombok praya lop indonesia' },

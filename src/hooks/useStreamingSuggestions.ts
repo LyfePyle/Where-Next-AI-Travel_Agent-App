@@ -26,6 +26,9 @@ export interface TripSuggestion {
   hotelBand: { min: number; max: number; style: string; area: string };
   highlights: string[];
   whyItFits: string;
+  hideFitScore?: boolean;
+  routeNote?: string;
+  stopRegions?: string[];
   /** Multi-destination: ordered list of city names */
   stops?: string[];
   /** Nights in each stop, same order as stops */
@@ -43,12 +46,9 @@ function mergeSuggestion(prev: TripSuggestion[], next: TripSuggestion): TripSugg
   const key = suggestionPlaceKey(next);
   const index = prev.findIndex((item) => suggestionPlaceKey(item) === key);
   if (index === -1) return [...prev, next];
-  if ((next.fitScore ?? 0) > (prev[index].fitScore ?? 0)) {
-    const copy = prev.slice();
-    copy[index] = next;
-    return copy;
-  }
-  return prev;
+  const copy = prev.slice();
+  copy[index] = { ...prev[index], ...next, id: prev[index].id };
+  return copy;
 }
 
 function dedupeSuggestions(list: TripSuggestion[]): TripSuggestion[] {
@@ -66,6 +66,7 @@ export type SuggestionsError = {
 interface UseStreamingSuggestionsReturn {
   suggestions: TripSuggestion[];
   compareSummary: CompareSummary | null;
+  refineMessage: string | null;
   isLoading: boolean;
   isStreaming: boolean;
   dataSource: DataSource;
@@ -77,6 +78,7 @@ interface UseStreamingSuggestionsReturn {
 export function useStreamingSuggestions(): UseStreamingSuggestionsReturn {
   const [suggestions, setSuggestions] = useState<TripSuggestion[]>([]);
   const [compareSummary, setCompareSummary] = useState<CompareSummary | null>(null);
+  const [refineMessage, setRefineMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [dataSource, setDataSource] = useState<DataSource>('mock');
@@ -92,6 +94,7 @@ export function useStreamingSuggestions(): UseStreamingSuggestionsReturn {
     setIsStreaming(false);
     setSuggestions([]);
     setCompareSummary(null);
+    setRefineMessage(null);
     setError(null);
 
     try {
@@ -144,6 +147,8 @@ export function useStreamingSuggestions(): UseStreamingSuggestionsReturn {
 
               if (event.type === 'compare' && event.data?.compare) {
                 setCompareSummary(event.data as CompareSummary);
+              } else if (event.type === 'refine' && event.message) {
+                setRefineMessage(String(event.message));
               } else if (event.type === 'suggestion' && event.data) {
                 const suggestion = event.data as TripSuggestion;
                 suggestion.id = suggestion.id || `stream_${Date.now()}_${Math.random()}`;
@@ -206,6 +211,7 @@ export function useStreamingSuggestions(): UseStreamingSuggestionsReturn {
   const clearSuggestions = useCallback(() => {
     setSuggestions([]);
     setCompareSummary(null);
+    setRefineMessage(null);
     setError(null);
     setDataSource('mock');
   }, []);
@@ -213,6 +219,7 @@ export function useStreamingSuggestions(): UseStreamingSuggestionsReturn {
   return {
     suggestions,
     compareSummary,
+    refineMessage,
     isLoading,
     isStreaming,
     dataSource,

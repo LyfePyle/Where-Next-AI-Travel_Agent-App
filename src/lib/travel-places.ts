@@ -43,6 +43,8 @@ const PLACES: TravelPlace[] = [
   { name: 'the Middle East', kind: 'Region', aliases: ['Middle East'] },
   { name: 'the South Pacific', kind: 'Region', aliases: ['South Pacific'] },
   { name: 'the Alps', kind: 'Region', aliases: ['Alps'] },
+  { name: 'Tuscany', kind: 'Region', aliases: ['Toscana'] },
+  { name: 'Sicily', kind: 'Region', aliases: ['Sicilia'] },
 ];
 
 const COUNTRY_NAMES = countryNames();

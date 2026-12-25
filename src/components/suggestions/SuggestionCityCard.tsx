@@ -42,13 +42,14 @@ export default function SuggestionCityCard({
               )}
             </div>
             {country && <p className="text-sm text-muted mt-0.5">{country}</p>}
-            {(preview?.description || preview?.whyItFits) && (
+            {(preview?.description || preview?.whyItFits) &&
+            !/is one of the stops on this route\.?$/i.test(preview.description || '') ? (
               <p className="text-sm text-body mt-2 line-clamp-2">
                 {preview.description || preview.whyItFits}
               </p>
-            )}
+            ) : null}
           </div>
-          {preview?.fitScore != null && (
+          {preview?.fitScore != null && preview.fitScore > 0 && (
             <div className="wn-chip is-selected flex-shrink-0">
               {preview.fitScore}/100
             </div>

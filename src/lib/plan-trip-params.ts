@@ -78,7 +78,7 @@ export function datesFromTripDuration(
 export function parseTripStyleParam(raw: string | null): PlanTripStyle | undefined {
   if (!raw) return undefined;
   const v = raw.trim().toLowerCase();
-  if (v === 'multi-city' || v === 'multi') return 'multi';
+  if (v === 'multi-city' || v === 'multi-country' || v === 'multi') return 'multi';
   if (v === 'surprise') return 'surprise';
   if (v === 'stay-local' || v === 'local') return 'local';
   if (v === 'single') return 'single';

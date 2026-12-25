@@ -8,6 +8,7 @@ import {
   planTripHrefFromPrompt,
   statedStylePaceFromText,
   typedBudgetLabel,
+  wantsMultiCountryTrip,
 } from '@/lib/home-trip-hints';
 import {
   parsePlanTripSearchParams,
@@ -35,10 +36,16 @@ describe('guessHomeTripHints', () => {
       'Start in Bali, then Bangkok, Singapore, and Hanoi on a six-week loop.'
     );
     expect(hints.destination).toBe('Southeast Asia');
-    expect(hints.tripType).toBe('multi-city');
+    expect(hints.tripType).toBe('multi-country');
     expect(hints.tripDurationNights).toBe(42);
     expect(hints.budgetAmount).toBe(4500);
     expect(hints.numberOfStops).toBe(6);
+  });
+
+  it('treats Southeast Asia as multi-country and keeps the Alps as a region', () => {
+    expect(wantsMultiCountryTrip('Southeast Asia', SEA_CHIP)).toBe(true);
+    expect(wantsMultiCountryTrip('Swiss Alps', 'Swiss Alps, 13 nights')).toBe(false);
+    expect(wantsMultiCountryTrip('Italy', 'Italy for two weeks')).toBe(false);
   });
 
   it('still picks a single city when the prompt is one destination', () => {
@@ -69,7 +76,7 @@ describe('guessHomeTripHints', () => {
 
   it('keeps both countries when the request names Japan and South Korea', () => {
     const hints = guessHomeTripHints('3 weeks in Japan and South Korea');
-    expect(hints.tripType).toBe('multi-city');
+    expect(hints.tripType).toBe('multi-country');
     expect(hints.destination).toContain('Japan');
     expect(hints.destination).toContain('South Korea');
   });
@@ -119,7 +126,7 @@ describe('buildPlanTripHrefFromHints', () => {
     const href = buildPlanTripHrefFromHints(hints, { additionalDetails: SEA_CHIP });
     const qs = new URLSearchParams(href.split('?')[1]);
     expect(qs.get('destination')).toBe('Southeast Asia');
-    expect(qs.get('tripType')).toBe('multi-city');
+    expect(qs.get('tripType')).toBe('multi-country');
     expect(qs.get('tripDuration')).toBe('42');
     expect(qs.get('budgetAmount')).toBe('4500');
     expect(qs.get('numberOfStops')).toBe('6');
@@ -136,7 +143,7 @@ describe('planTripHrefFromPrompt', () => {
     const href = planTripHrefFromPrompt(SEA_CHIP);
     const qs = new URLSearchParams(href.split('?')[1]);
     expect(qs.get('destination')).toBe('Southeast Asia');
-    expect(qs.get('tripType')).toBe('multi-city');
+    expect(qs.get('tripType')).toBe('multi-country');
     expect(qs.get('tripDuration')).toBe('42');
     expect(qs.get('budgetAmount')).toBe('4500');
     expect(qs.get('numberOfStops')).toBe('6');

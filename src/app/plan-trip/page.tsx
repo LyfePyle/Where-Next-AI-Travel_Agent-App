@@ -12,7 +12,7 @@ import VibeIcon from '@/components/VibeIcon';
 import type { PlaceSuggestion } from '@/lib/place-suggest';
 import type { HomePlace } from '@/lib/trip-context';
 import StopsBuilder, { makeEmptyStop } from '@/components/StopsBuilder';
-import { cleanDestinationText, isRegionDestination } from '@/lib/home-trip-hints';
+import { cleanDestinationText, isRegionDestination, wantsMultiCountryTrip } from '@/lib/home-trip-hints';
 import { regionTownsFor } from '@/lib/region-places';
 import { parsePlanTripSearchParams } from '@/lib/plan-trip-params';
 import { appendDateSearchParams, type AppliedDates, type FlexibleLength } from '@/lib/date-range';
@@ -350,7 +350,12 @@ export default function PlanTripPage() {
         params.set('stops', JSON.stringify([homeStop]));
       }
     } else if (isMulti) {
-      params.set('tripType', 'multi-city');
+      const details = additionalDetails || '';
+      const dest = destination.trim();
+      params.set(
+        'tripType',
+        wantsMultiCountryTrip(dest, details) ? 'multi-country' : 'multi-city'
+      );
       params.set('numberOfStops', String(Math.max(2, multiStops.length)));
     } else {
       params.set('tripType', 'single');

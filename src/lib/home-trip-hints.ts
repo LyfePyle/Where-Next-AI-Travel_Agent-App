@@ -7,7 +7,7 @@ import { isTravelPlaceName, travelPlaceKind, travelPlaceNames } from '@/lib/trav
  * Used to open /plan-trip with the same params Suggestions already understands.
  */
 
-export type HomeTripType = 'single' | 'multi-city' | 'surprise';
+export type HomeTripType = 'single' | 'multi-city' | 'multi-country' | 'surprise';
 
 export type HomeTripHints = {
   destination: string;
@@ -164,6 +164,49 @@ export function isMultiCountryPrompt(text: string): boolean {
   if (/\bmulti[- ]?(city|country|stop)s?\b/.test(t)) return true;
   if (/\bseveral (cities|countries|stops)\b/.test(t)) return true;
   return KNOWN_REGIONS.some((region) => new RegExp(`\\b${escapeRegExp(region)}\\b`, 'i').test(text));
+}
+
+const ONE_COUNTRY_OR_ALPS = new Set([
+  'tuscany',
+  'toscana',
+  'sicily',
+  'sicilia',
+  'swiss alps',
+  'the alps',
+  'alps',
+  'amalfi coast',
+  'patagonia',
+  'bali',
+]);
+
+/** True when the chosen place itself covers more than one country. The Alps stay a region trip. */
+export function destinationSpansCountries(destination: string | null | undefined): boolean {
+  const raw = cleanDestinationText(destination || '');
+  if (!raw) return false;
+  const head = raw.split(',')[0]?.trim() || raw;
+  const key = head.toLowerCase();
+  if (ONE_COUNTRY_OR_ALPS.has(key)) return false;
+  const kind = travelPlaceKind(head) ?? travelPlaceKind(raw);
+  return kind === 'Continent' || kind === 'Region';
+}
+
+export function askedCountryCount(text: string | null | undefined): number | null {
+  return guessCountryCount(text || '');
+}
+
+/** Several countries were asked for, or the destination itself spans countries. */
+export function wantsMultiCountryTrip(
+  destination: string | null | undefined,
+  details?: string | null
+): boolean {
+  const text = `${destination || ''} ${details || ''}`;
+  if (askedCountryCount(text) != null) return true;
+  if (/\bseveral countries\b|\bmulti[- ]country\b|\bmultiple countries\b/i.test(text)) return true;
+  const countries = uniquePlaceNames(guessPlacesFromText(text)).filter(
+    (name) => travelPlaceKind(name) === 'Country'
+  );
+  if (countries.length >= 2) return true;
+  return destinationSpansCountries(destination);
 }
 
 /** Drop a leftover comma from the place popup, then trim. */
@@ -388,9 +431,10 @@ export function guessHomeTripHints(prompt: string, aiResponse = ''): HomeTripHin
   const promptPlaces = uniquePlaceNames(guessPlacesFromText(prompt));
   const places = promptPlaces.length ? promptPlaces : uniquePlaceNames(guessPlacesFromText(aiResponse));
   const multi = places.length > 1 || isMultiCountryPrompt(combined);
+  const multiCountry = wantsMultiCountryTrip(destination, combined);
   return {
     destination,
-    tripType: multi ? 'multi-city' : 'single',
+    tripType: multiCountry ? 'multi-country' : multi ? 'multi-city' : 'single',
     tripDurationNights: guessTripDurationNights(combined),
     budgetAmount: guessBudgetUsdFromText(combined),
     budgetStated: budgetWasStated(combined),

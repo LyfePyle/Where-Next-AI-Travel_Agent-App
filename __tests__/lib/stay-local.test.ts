@@ -7,6 +7,7 @@ import {
   isHomePlace,
   normalizeStayLocalSuggestion,
   stayLocalChecklist,
+  stayLocalSystemPrompt,
 } from '@/lib/stay-local';
 
 describe('stay local plan steps', () => {
@@ -94,6 +95,15 @@ describe('stay local book tab', () => {
     expect(types).not.toContain('flights');
     expect(types).toContain('cars');
     expect(types).toContain('hotels');
+  });
+});
+
+describe('stay local route prompt', () => {
+  it('asks Terra for places only', () => {
+    const prompt = stayLocalSystemPrompt('weekend', 'Vancouver');
+    expect(prompt).toMatch(/places only/i);
+    expect(prompt).not.toMatch(/highlights \(3-4/);
+    expect(prompt).toMatch(/Do not write descriptions, highlights/);
   });
 });
 

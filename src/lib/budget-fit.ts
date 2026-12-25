@@ -3,9 +3,15 @@
  * Hotel ranges come from a destination price tier, not a leftover-budget squeeze.
  */
 
+import { AIRPORT_COORDS } from '@/lib/airport-coords';
 import { routeFlightsUsd } from '@/lib/flight-estimate';
-import { deriveTravelScope, suggestTripLegs } from '@/lib/trip-context';
+import { knownAirportCode } from '@/lib/flight-airports';
+import { distanceKm } from '@/lib/geocode-place';
+import { coordsForStop } from '@/lib/itinerary-coords';
+import { lookupIslandPlace } from '@/lib/island-places';
+import { deriveTravelScope, recognizePlace, suggestTripLegs } from '@/lib/trip-context';
 import { deriveNightsFromStop } from '@/lib/trip-stops';
+import { continentOfPlace, LONG_LEG_KM } from '@/lib/travel-reach';
 import {
   parseStoredSuggestions,
   type StopPreview,
@@ -171,6 +177,44 @@ function stopPlace(stop: { destination?: string; city?: string; country?: string
   return stop.destination || [stop.city, stop.country].filter(Boolean).join(', ');
 }
 
+/** Local coordinates only. A missing town is unknown, not a drive from home. */
+export function knownPlaceCoord(label: string | null | undefined): { lat: number; lng: number } | null {
+  const raw = (label || '').trim();
+  if (!raw) return null;
+  const island = lookupIslandPlace(raw);
+  if (island) return { lat: island.lat, lng: island.lng };
+  const city = raw.split(',')[0]?.trim() || raw;
+  const country = raw.split(',').slice(1).join(',').trim();
+  const itinerary = coordsForStop(city, country) ?? coordsForStop(city, '');
+  if (itinerary) return { lat: itinerary.lat, lng: itinerary.lon };
+  const known = recognizePlace(raw);
+  const airport = known?.airport || knownAirportCode(raw);
+  const airportCoord = airport ? AIRPORT_COORDS[airport] : null;
+  if (airportCoord) return { lat: airportCoord.lat, lng: airportCoord.lng };
+  return null;
+}
+
+function internationalGroundIsReal(
+  home: string,
+  stops: Array<{ destination?: string; city?: string; country?: string }>
+): boolean {
+  const homeCoord = knownPlaceCoord(home);
+  if (!homeCoord) return false;
+  const points = [home, ...stops.map(stopPlace), home];
+  const coords = points.map((label) => knownPlaceCoord(label));
+  if (coords.some((coord) => !coord)) return false;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const from = coords[i]!;
+    const to = coords[i + 1]!;
+    const km = distanceKm({ lat: from.lat, lon: from.lng }, { lat: to.lat, lon: to.lng });
+    if (km > LONG_LEG_KM) return false;
+    const fromContinent = continentOfPlace(points[i]);
+    const toContinent = continentOfPlace(points[i + 1]);
+    if (fromContinent && toContinent && fromContinent !== toContinent) return false;
+  }
+  return true;
+}
+
 /** Ferry, fuel, or a transfer when the trip never needs a flight. Null means fly. */
 export function groundTravelUsd(
   stops: Array<{ destination?: string; city?: string; country?: string }>,
@@ -190,6 +234,7 @@ export function groundTravelUsd(
   });
   if (scope === 'local') return 0;
   if (scope == null) return null;
+  if (scope === 'international' && !internationalGroundIsReal(home, stops)) return null;
   const returnCity =
     typeof returnFrom === 'string'
       ? returnFrom

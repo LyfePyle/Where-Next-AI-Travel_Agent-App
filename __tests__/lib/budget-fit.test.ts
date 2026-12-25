@@ -3,6 +3,7 @@ import {
   budgetFitHeadline,
   budgetFitState,
   dailyCostsUsd,
+  groundTravelUsd,
   heuristicFlightsUsd,
   hotelBandForPlace,
   planCostBreakdown,
@@ -117,6 +118,51 @@ describe('budget fit', () => {
     expect(state!.shortenToNights).not.toBeNull();
     expect(state!.shortenToNights!).toBeGreaterThanOrEqual(5);
     expect(state!.flightsLengthNote).toBeNull();
+  });
+
+  it('does not price an international trip as a drive from Vancouver', () => {
+    const cases = [
+      [
+        stop('bl', 'Bukit Lawang, Indonesia', 7, '2027-04-01', 'Indonesia'),
+        stop('y', 'Yogyakarta, Indonesia', 7, '2027-04-08', 'Indonesia'),
+        stop('u', 'Ubud, Indonesia', 7, '2027-04-15', 'Indonesia'),
+        stop('k', 'Kuta Lombok, Indonesia', 7, '2027-04-22', 'Indonesia'),
+        stop('lb', 'Labuan Bajo, Indonesia', 7, '2027-04-29', 'Indonesia'),
+      ],
+      [
+        stop('lf', 'La Fortuna, Costa Rica', 4, '2027-04-01', 'Costa Rica'),
+        stop('mv', 'Monteverde, Costa Rica', 4, '2027-04-05', 'Costa Rica'),
+      ],
+      [
+        stop('a', 'Antigua, Guatemala', 4, '2027-04-01', 'Guatemala'),
+        stop('f', 'Flores, Guatemala', 4, '2027-04-05', 'Guatemala'),
+      ],
+      [
+        stop('b', 'Boquete, Panama', 4, '2027-04-01', 'Panama'),
+        stop('bt', 'Bocas del Toro, Panama', 4, '2027-04-05', 'Panama'),
+      ],
+    ];
+    for (const stops of cases) {
+      for (const origin of ['Vancouver', 'Vancouver, Canada']) {
+        expect(groundTravelUsd(stops, 2, origin)).toBeNull();
+        expect(heuristicFlightsUsd(stops, 2, origin)).toBeGreaterThanOrEqual(700);
+      }
+      expect(heuristicFlightsUsd(stops, 2, 'Vancouver')).toBe(
+        heuristicFlightsUsd(stops, 2, 'Vancouver, Canada')
+      );
+    }
+  });
+
+  it('keeps Vancouver-Tofino-Victoria as a ground trip', () => {
+    const stops = [
+      stop('t', 'Tofino, Canada', 2, '2027-01-18', 'Canada'),
+      stop('v', 'Victoria, Canada', 2, '2027-01-20', 'Canada'),
+    ];
+    expect(groundTravelUsd(stops, 2, 'Vancouver')).not.toBeNull();
+    expect(groundTravelUsd(stops, 2, 'Vancouver, Canada')).toBe(
+      groundTravelUsd(stops, 2, 'Vancouver')
+    );
+    expect(heuristicFlightsUsd(stops, 2, 'Vancouver')).toBeLessThan(400);
   });
 
   it('prices a Tofino weekend from Vancouver without airfare', () => {

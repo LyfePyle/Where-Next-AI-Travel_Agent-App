@@ -259,6 +259,7 @@ export function normalizeStayLocalSuggestion(
 export function stayLocalSystemPrompt(range: LocalRange, from: string): string {
   const home = from.trim() || 'the home city';
   const shared = `You are planning a stay-local trip from ${home}. Output JSON only.
+Return places only. Do not write descriptions, highlights, hotel notes, prices, weather, or day teasers.
 No planes. Do not mention airports, airfare, flights, or flying.
 Each suggestion is ONE stop. Do not include a "stops" array.
 originCountry is the home country name (Canada, United States), not a province or state.
@@ -269,9 +270,7 @@ country is the destination country name, the same way.`;
 Output exactly 1 suggestion: a few days in ${home} itself, including nearby neighbourhoods in the same city.
 city and destination are ${home}.
 groundTravel is { "mode": "transit", "minutes": 20-40 }.
-hotelBand is an optional staycation hotel, not the point of the trip.
-itineraryTeaser has 3 short lines about neighbourhoods, food, and a walking tour.
-highlights include a walking tour.`;
+whyItFits is one sentence.`;
   }
 
   const radius =
@@ -323,8 +322,8 @@ export function stayLocalUserPrompt(args: {
     `Total budget for everyone: $${args.budgetAmount ?? 2000}. Do not reserve any of it for airfare.`,
     `Interests: ${args.vibes?.length ? args.vibes.join(', ') : 'general'}`,
     args.additionalDetails ? `Notes: ${args.additionalDetails}` : '',
-    'Each object needs: id, destination, country, city, originCountry, fitScore, description, weather{temp,condition,icon}, crowdLevel, seasonality, estimatedTotal, hotelBand{min,max,style,area}, highlights, whyItFits, itineraryTeaser, groundTravel{mode,minutes}.',
-    'Do not include flightBand.',
+    'Each object needs: destination, country, city, originCountry, whyItFits, groundTravel{mode,minutes}.',
+    'Do not include flightBand, prices, descriptions, or highlights.',
   ];
   return lines.filter(Boolean).join('\n');
 }

@@ -45,6 +45,7 @@ import {
 import { formatGroundTravel, parseLocalRange } from '@/lib/stay-local';
 import { planCostBreakdown } from '@/lib/budget-fit';
 import { cleanPlaceLabel } from '@/lib/place-display-name';
+import { wantsMultiCountryTrip } from '@/lib/home-trip-hints';
 function searchedTripTitle(
   destination: string,
   stops: Array<{ city?: string; country?: string; destination?: string }> = []
@@ -163,7 +164,7 @@ function SuggestionsContent({
 }) {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { suggestions, compareSummary, isLoading, isStreaming, dataSource, fetchSuggestions, error } =
+  const { suggestions, compareSummary, refineMessage, isLoading, isStreaming, dataSource, fetchSuggestions, error } =
     useStreamingSuggestions();
   const { toasts, addToast, removeToast } = useToast();
 
@@ -242,11 +243,14 @@ function SuggestionsContent({
   const tripType =
     tripTypeParam === 'stay-local'
       ? 'stay-local'
-      : tripTypeParam === 'multi-city' || tripTypeParam === 'multi-country'
-      ? tripTypeParam
-      : stops.length > 1
-        ? 'multi-city'
-        : 'single';
+      : tripTypeParam === 'multi-country' ||
+          wantsMultiCountryTrip(destination, additionalDetails)
+        ? 'multi-country'
+        : tripTypeParam === 'multi-city'
+          ? 'multi-city'
+          : stops.length > 1
+            ? 'multi-city'
+            : 'single';
   const localRange =
     tripType === 'stay-local'
       ? parseLocalRange(searchParams.get('localRange')) ??
@@ -1199,13 +1203,17 @@ function SuggestionsContent({
               This trip is the cities in the bar, in that order. Saving splits the nights evenly across them. On the trip you can still drag the night chips to adjust.
             </p>
           ) : (
+          <>
+          {refineMessage && (
+            <p className="text-sm text-ink mb-4">{refineMessage}</p>
+          )}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {suggestions.map((suggestion) => (
             <div key={suggestion.id} className="trip-card wn-card overflow-hidden" style={{ padding: 0 }}>
               {/* Header */}
               <div className="p-4 border-b border-line">
-                <div className="flex justify-between items-start gap-4">
-                  <div className="flex-1">
+                <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start sm:gap-4">
+                  <div className="w-full min-w-0 sm:flex-1">
                     {(suggestion.stops?.length ?? 0) >= 2 ? (
                       <>
                         <h3 className="text-xl font-bold text-ink leading-tight">{suggestion.destination}</h3>
@@ -1232,10 +1240,12 @@ function SuggestionsContent({
                     )}
                     <p className="text-sm text-body mt-2 line-clamp-2">{suggestion.description}</p>
                   </div>
-                  <div className="text-right shrink-0">
+                  <div className="w-full sm:w-auto sm:text-right sm:shrink-0">
+                    {suggestion.fitScore > 0 && !suggestion.hideFitScore && (
                     <div className="wn-chip is-selected mb-2">
                       {suggestion.fitScore}/100 Fit
                     </div>
+                    )}
                     <div className="text-2xl font-black text-ink">
                       {formatMoney(
                         suggestionPlanTotal(suggestion, travelerCount, from, startDate, tripDuration),
@@ -1352,7 +1362,7 @@ function SuggestionsContent({
                 {/* Highlights */}
               <div className="p-4 bg-cream">
                 <div className="flex flex-wrap gap-2 mb-3">
-                  {suggestion.highlights.slice(0, 4).map((highlight, index) => (
+                  {(suggestion.highlights ?? []).slice(0, 4).map((highlight, index) => (
                     <span
                       key={`${suggestion.id}-highlight-${index}`}
                       className="wn-chip"
@@ -1568,6 +1578,7 @@ function SuggestionsContent({
             </div>
           ))}
           </div>
+          </>
           )}
           </>
         ) : (

@@ -166,7 +166,7 @@ function previewForCity(
 ): StopPreview | undefined {
   const fallback = (): StopPreview => ({
     destination: cityName,
-    description: `${cityName} is one of the stops on this route.`,
+    description: '',
     highlights: [],
     hotelBand: hotelBandForPlace([cityName, country].filter(Boolean).join(', '), 'mid'),
   });
@@ -349,7 +349,7 @@ function previewsFromSuggestions(suggestions: TripSuggestion[], primary: TripSug
       if (rows.some((row) => row.destination.toLowerCase().trim() === city.toLowerCase())) continue;
       rows.push({
         destination: city,
-        description: `${city} is one of the stops on this route.`,
+        description: '',
         highlights: [],
         hotelBand: {
           ...hotelBandForPlace([city, suggestion.country].filter(Boolean).join(', '), 'mid'),
@@ -543,7 +543,7 @@ export function buildMultiStopSelectionPreview(
     estimatedTotal: breakdown.total,
     breakdown,
     currency: 'USD',
-    fitScore: primary.fitScore,
+    fitScore: primary.hideFitScore ? undefined : primary.fitScore,
     crowdLevel: primary.crowdLevel,
     seasonality: primary.seasonality,
     weather: primary.weather,

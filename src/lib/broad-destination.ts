@@ -1,3 +1,4 @@
+import { distanceKm } from '@/lib/geocode-place';
 import { lookupIslandPlace, stayTownsOnIsland } from '@/lib/island-places';
 import { cleanCityName, stripIslandAffixes } from '@/lib/place-display-name';
 import { isTravelPlaceName, travelPlaceKind } from '@/lib/travel-places';
@@ -50,6 +51,12 @@ const REGION_TOWNS: Record<string, { country: string; countries?: string[]; town
       'Lovina',
       'Jimbaran',
       'Nusa Dua',
+      'Tulamben',
+      'Pemuteran',
+      'Padangbai',
+      'Candidasa',
+      'Sidemen',
+      'Munduk',
     ],
   },
   tuscany: {
@@ -257,20 +264,75 @@ const TOWN_ALIASES: Record<string, string> = {
   penida: 'nusa penida',
 };
 
+function countryFitsListed(
+  listed: { country: string; countries?: string[] },
+  country?: string
+): boolean {
+  if (!country?.trim()) return true;
+  const allowedCountries = listed.countries?.length ? listed.countries : [listed.country];
+  return allowedCountries.some((name) => foldTown(country) === foldTown(name));
+}
+
+function townOnList(listed: { towns: string[] }, stop: string): boolean {
+  const town = foldTown(stop);
+  const alias = TOWN_ALIASES[town] ?? town;
+  return listed.towns.some((name) => {
+    const key = foldTown(name);
+    return key === town || key === alias || town.includes(key) || key.includes(town);
+  });
+}
+
+function regionRadiusKm(destination: string): number {
+  const key = foldTown(broadPlaceName(destination) || destination);
+  if (key === 'bali' || key === 'phuket' || key === 'maui' || key === 'koh samui' || key === 'ko samui') {
+    return 100;
+  }
+  if (key === 'swiss alps' || key === 'patagonia') return 280;
+  return 160;
+}
+
+function townCoord(stop: string): { lat: number; lng: number } | null {
+  const island = lookupIslandPlace(stop);
+  if (island) return { lat: island.lat, lng: island.lng };
+  return null;
+}
+
+function regionCenter(destination: string): { lat: number; lng: number } | null {
+  const island = lookupIslandPlace(broadPlaceName(destination) || destination);
+  if (island) return { lat: island.lat, lng: island.lng };
+  const listed = townsForPlace(destination);
+  if (!listed) return null;
+  const coords = listed.towns
+    .map((town) => townCoord(town))
+    .filter((place): place is { lat: number; lng: number } => Boolean(place));
+  if (!coords.length) return null;
+  return {
+    lat: coords.reduce((sum, place) => sum + place.lat, 0) / coords.length,
+    lng: coords.reduce((sum, place) => sum + place.lng, 0) / coords.length,
+  };
+}
+
+function stopNearRegion(destination: string, stop: string): boolean {
+  const stopPlace = lookupIslandPlace(stop);
+  const destIsland = lookupIslandPlace(broadPlaceName(destination) || destination);
+  if (destIsland && stopPlace && stopPlace.island === destIsland.island) return true;
+  const stopCoord = townCoord(stop);
+  const center = regionCenter(destination);
+  if (!stopCoord || !center) return false;
+  const km = distanceKm(
+    { lat: center.lat, lon: center.lng },
+    { lat: stopCoord.lat, lon: stopCoord.lng }
+  );
+  return km <= regionRadiusKm(destination);
+}
+
 /** True when a stop belongs in the requested island or region. Countries accept any town. */
 export function stopFitsRegion(destination: string, stop: string, country?: string): boolean {
   const listed = townsForPlace(destination);
   if (!listed) return true;
-  const town = foldTown(stop);
-  const alias = TOWN_ALIASES[town] ?? town;
-  const allowed = listed.towns.some((name) => {
-    const key = foldTown(name);
-    return key === town || key === alias || town.includes(key) || key.includes(town);
-  });
-  if (!allowed) return false;
-  if (!country?.trim()) return true;
-  const allowedCountries = listed.countries?.length ? listed.countries : [listed.country];
-  return allowedCountries.some((name) => foldTown(country) === foldTown(name));
+  if (!countryFitsListed(listed, country)) return false;
+  if (stopNearRegion(destination, stop)) return true;
+  return townOnList(listed, stop);
 }
 
 export function routeFitsRegion(

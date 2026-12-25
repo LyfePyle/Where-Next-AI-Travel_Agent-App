@@ -30,8 +30,8 @@ export default function MultiStopSelectionPreview({
   return (
     <div className="mb-4 trip-card wn-card overflow-hidden" style={{ padding: 0 }}>
       <div className="p-4 border-b border-line bg-card">
-        <div className="flex justify-between items-start gap-4">
-          <div className="flex-1 min-w-0">
+        <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start sm:gap-4">
+          <div className="w-full min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted mb-1">
               Your multi-stop trip preview
             </p>
@@ -45,7 +45,7 @@ export default function MultiStopSelectionPreview({
               </span>
             </p>
           </div>
-          <div className="text-right shrink-0">
+          <div className="w-full sm:w-auto sm:text-right sm:shrink-0">
             {preview.fitScore != null && preview.fitScore > 0 && (
               <div className="wn-chip is-selected mb-2">
                 {preview.fitScore}/100 Fit

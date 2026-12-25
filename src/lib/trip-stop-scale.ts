@@ -64,6 +64,17 @@ export function trimStopsForNights(stops: string[], nights: number, city?: strin
   return stops.filter((_, index) => kept.has(index));
 }
 
+/** Keep a broad route inside the stop range for this trip length. */
+export function capStopsForRange(stops: string[], nights: number, city?: string): string[] {
+  const trimmed = trimStopsForNights(stops, nights, city);
+  const max = stopCountRange(nights).max;
+  if (trimmed.length <= max) return trimmed;
+  const main = mainStopIndex(trimmed, city);
+  const kept = new Set<number>([main]);
+  for (let i = 0; i < trimmed.length && kept.size < max; i++) kept.add(i);
+  return trimmed.filter((_, index) => kept.has(index));
+}
+
 const BASE_STOPS = new Set(['ubud', 'florence', 'siena', 'interlaken', 'zermatt']);
 const ISLAND_STOPS = new Set([
   'nusa lembongan',
